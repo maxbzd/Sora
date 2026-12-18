@@ -1,0 +1,150 @@
+﻿Название;Файл;Номер;Запуск или значок;Секунды;Похож на №
+Focus;Focus-01.mp3;1;Вход;16.1;
+Focus;Focus-02.mp3;2;Смена варианта;16.1;
+Focus;Focus-03.mp3;3;Смена варианта;16.0;
+Focus;Focus-04.mp3;4;Перезагрузка;17.5;
+Focus;Focus-05.mp3;5;Смена варианта;16.2;
+Focus;Focus-06.mp3;6;Смена варианта;16.2;5
+Focus;Focus-07.mp3;7;Смена варианта;16.2;1
+Focus;Focus-08.mp3;8;Смена варианта;16.2;2
+Dynamic Focus;Dynamic-Focus-01.mp3;1;Вход;18.9;
+Dynamic Focus;Dynamic-Focus-02.mp3;2;Смена варианта;18.9;1
+Dynamic Focus;Dynamic-Focus-03.mp3;3;Смена варианта;18.9;1, 2
+Dynamic Focus;Dynamic-Focus-04.mp3;4;Перезагрузка;18.9;1, 2, 3
+Dynamic Focus;Dynamic-Focus-05.mp3;5;Смена варианта;18.9;1, 2, 3, 4
+Dynamic Focus;Dynamic-Focus-06.mp3;6;Смена варианта;18.9;1, 2, 3, 4, 5
+Deeper Focus;Deeper-Focus-01.mp3;1;Вход;17.8;
+Deeper Focus;Deeper-Focus-02.mp3;2;Смена варианта;17.9;1
+Deeper Focus;Deeper-Focus-03.mp3;3;Смена варианта;17.8;1
+Deeper Focus;Deeper-Focus-04.mp3;4;Перезагрузка;17.8;1, 3
+Deeper Focus;Deeper-Focus-05.mp3;5;Смена варианта;17.9;1, 2, 3, 4
+Deeper Focus;Deeper-Focus-06.mp3;6;Смена варианта;17.9;1, 2
+Study;Study-01.mp3;1;Вход;27.1;
+Study;Study-02.mp3;2;Смена варианта;17.9;
+Study;Study-03.mp3;3;Смена варианта;17.8;2
+Study;Study-04.mp3;4;Перезагрузка;18.3;2, 3
+Study;Study-05.mp3;5;Смена варианта;18.0;
+Study;Study-06.mp3;6;Смена варианта;17.8;
+8D Odyssey;8D-Odyssey-01.mp3;1;Вход;15.2;
+8D Odyssey;8D-Odyssey-02.mp3;2;Смена варианта;15.6;
+8D Odyssey;8D-Odyssey-03.mp3;3;Смена варианта;15.6;
+8D Odyssey;8D-Odyssey-04.mp3;4;Перезагрузка;16.8;2
+8D Odyssey;8D-Odyssey-05.mp3;5;Смена варианта;18.3;2, 4
+8D Odyssey;8D-Odyssey-06.mp3;6;Смена варианта;18.3;2, 4, 5
+Spatial Orbit;Spatial-Orbit-01.mp3;1;Вход;18.7;
+Spatial Orbit;Spatial-Orbit-03.mp3;3;Смена варианта;18.9;
+Spatial Orbit;Spatial-Orbit-05.mp3;5;Смена варианта;18.9;3
+Spatial Orbit;Spatial-Orbit-07.mp3;7;Повторный вход;18.8;1
+Spatial Orbit;Spatial-Orbit-08.mp3;8;Перезагрузка;18.9;3, 5
+Spatial Orbit;Spatial-Orbit-09.mp3;9;Смена варианта;18.9;1, 7
+Relax;Relax-01.mp3;1;Вход;23.8;
+Relax;Relax-02.mp3;2;Смена варианта;10.4;
+Relax;Relax-03.mp3;3;Повторный пуск;19.9;
+Relax;Relax-04.mp3;4;Перезагрузка;19.9;2
+Relax;Relax-05.mp3;5;Смена варианта;19.9;
+Relax;Relax-06.mp3;6;Смена варианта;17.9;
+Recovery;Recovery-01.mp3;1;Вход;16.8;
+Recovery;Recovery-02.mp3;2;Смена варианта;14.5;1
+Recovery;Recovery-03.mp3;3;Смена варианта;14.4;
+Recovery;Recovery-04.mp3;4;Перезагрузка;15.5;3
+Recovery;Recovery-05.mp3;5;Смена варианта;14.4;1, 2
+Recovery;Recovery-06.mp3;6;Смена варианта;14.6;1, 2, 5
+Hibernation;Hibernation-01.mp3;1;Вход;16.0;
+Hibernation;Hibernation-02.mp3;2;Смена варианта;16.2;1
+Hibernation;Hibernation-03.mp3;3;Смена варианта;16.2;1, 2
+Hibernation;Hibernation-04.mp3;4;Перезагрузка;16.8;
+Hibernation;Hibernation-05.mp3;5;Смена варианта;16.1;1, 2, 3
+Hibernation;Hibernation-06.mp3;6;Смена варианта;16.1;
+Wiggly Wisdom;Wiggly-Wisdom-01.mp3;1;Вход;21.3;
+Wiggly Wisdom;Wiggly-Wisdom-02.mp3;2;Смена варианта;14.8;
+Wiggly Wisdom;Wiggly-Wisdom-03.mp3;3;Смена варианта;15.5;1
+Wiggly Wisdom;Wiggly-Wisdom-04.mp3;4;Перезагрузка;16.4;
+Wiggly Wisdom;Wiggly-Wisdom-05.mp3;5;Смена варианта;15.2;2
+Wiggly Wisdom;Wiggly-Wisdom-06.mp3;6;Смена варианта;15.3;
+Nature Elements;Nature-Elements-01.mp3;1;Вход;16.3;
+Nature Elements;Nature-Elements-02.mp3;2;Смена варианта;15.9;1
+Nature Elements;Nature-Elements-03.mp3;3;Смена варианта;15.9;1, 2
+Nature Elements;Nature-Elements-04.mp3;4;Перезагрузка;17.2;1, 2, 3
+Nature Elements;Nature-Elements-05.mp3;5;Смена варианта;108.8;2, 4
+Nature Elements;Nature-Elements-06.mp3;6;Смена варианта;23.1;1, 2, 3, 4, 5
+Nature Elements;Nature-Elements-07.mp3;7;Повторный вход;23.7;1, 2, 3, 4, 5, 6
+Nature Elements;Nature-Elements-08.mp3;8;Дождь;14.0;
+Nature Elements;Nature-Elements-09.mp3;9;Солнце;12.9;
+Nature Elements;Nature-Elements-10.mp3;10;Лист;11.7;
+Nature Elements;Nature-Elements-11.mp3;11;Поток воды;13.2;
+Nature Elements;Nature-Elements-12.mp3;12;Огонь;13.3;
+Nature Elements;Nature-Elements-13.mp3;13;Месяц;16.0;
+Nature Elements;Nature-Elements-14.mp3;14;Гроза;14.5;
+Nature Elements;Nature-Elements-15.mp3;15;Круги на воде;13.1;
+Nature Elements;Nature-Elements-16.mp3;16;Ветер;13.7;
+Colored Noises;Colored-Noises-01.mp3;1;Центр · старт;18.0;
+Colored Noises;Colored-Noises-02.mp3;2;Розовый;13.6;
+Colored Noises;Colored-Noises-03.mp3;3;Белый;11.2;
+Colored Noises;Colored-Noises-04.mp3;4;Серый;11.5;
+Colored Noises;Colored-Noises-05.mp3;5;Синий;12.6;
+Colored Noises;Colored-Noises-06.mp3;6;Фиолетовый;11.7;
+Colored Noises;Colored-Noises-07.mp3;7;Внизу слева;12.0;
+Colored Noises;Colored-Noises-08.mp3;8;Зелёный;12.2;
+Colored Noises;Colored-Noises-09.mp3;9;Коричневый;13.3;
+Colored Noises;Colored-Noises-10.mp3;10;Центр;14.4;
+Sleep;Sleep-01.mp3;1;Вход;15.3;
+Sleep;Sleep-02.mp3;2;Смена варианта;15.5;1
+Sleep;Sleep-03.mp3;3;Смена варианта;15.7;1, 2
+Sleep;Sleep-04.mp3;4;Перезагрузка;16.7;1, 2, 3
+Sleep;Sleep-05.mp3;5;Смена варианта;15.6;1, 2, 3, 4
+Sleep;Sleep-06.mp3;6;Смена варианта;15.6;1, 2, 3, 4, 5
+Rainy Outside;Rainy-Outside-01.mp3;1;Вход;17.4;
+Rainy Outside;Rainy-Outside-02.mp3;2;Смена варианта;17.8;1
+Rainy Outside;Rainy-Outside-03.mp3;3;Смена варианта;17.8;2
+Rainy Outside;Rainy-Outside-04.mp3;4;Перезагрузка;17.9;2
+Rainy Outside;Rainy-Outside-05.mp3;5;Смена варианта;17.7;1, 2, 3
+Rainy Outside;Rainy-Outside-06.mp3;6;Смена варианта;17.8;1, 2, 4, 5
+Wind Down;Wind-Down-01.mp3;1;Вход;17.3;
+Wind Down;Wind-Down-02.mp3;2;Смена варианта;17.8;1
+Wind Down;Wind-Down-03.mp3;3;Смена варианта;17.1;1, 2
+Wind Down;Wind-Down-04.mp3;4;Перезагрузка;17.9;1, 2, 3
+Wind Down;Wind-Down-05.mp3;5;Смена варианта;17.8;1, 2, 3, 4
+Wind Down;Wind-Down-06.mp3;6;Смена варианта;17.2;1, 2, 3, 4, 5
+AI Lullaby;AI-Lullaby-01.mp3;1;Вход;14.7;
+AI Lullaby;AI-Lullaby-02.mp3;2;Смена варианта;15.0;1
+AI Lullaby;AI-Lullaby-03.mp3;3;Смена варианта;15.2;
+AI Lullaby;AI-Lullaby-04.mp3;4;Перезагрузка;16.2;1, 2
+AI Lullaby;AI-Lullaby-05.mp3;5;Смена варианта;15.1;3
+AI Lullaby;AI-Lullaby-06.mp3;6;Смена варианта;14.9;3, 5
+Deep Work;Deep-Work-01.mp3;1;Сценарий;79.6;
+Attention Boost;Attention-Boost-01.mp3;1;Сценарий;55.3;
+Focus Timer;Focus-Timer-01.mp3;1;Сценарий · Focus;26.8;
+Anxiety Relief;Anxiety-Relief-01.mp3;1;Сценарий;24.7;
+Arousal;Arousal-01.mp3;1;Сценарий;24.7;
+ASMR;ASMR-01.mp3;1;Сценарий;24.8;
+Baby Sleep;Baby-Sleep-01.mp3;1;Сценарий;24.5;
+Binaural Beats;Binaural-Beats-01.mp3;1;Сценарий;22.6;
+Brain Massage;Brain-Massage-01.mp3;1;Сценарий;22.7;
+Chores;Chores-01.mp3;1;Сценарий;22.7;
+Create;Create-01.mp3;1;Сценарий · Focus;22.6;
+Self Care;Self-Care-01.mp3;1;Сценарий;23.5;
+Read;Read-01.mp3;1;Сценарий;23.8;
+Power Nap;Power-Nap-01.mp3;1;Сценарий;23.7;
+Meditate;Meditate-01.mp3;1;Сценарий;23.7;
+Wake Up;Wake-Up-01.mp3;1;Сценарий;23.9;
+Tinnitus Relief;Tinnitus-Relief-01.mp3;1;Сценарий;23.8;
+Focus;Rise-01.mp3;9;Rise · Воздушный фон → Глубокий пульс;245.1;
+Focus;Rise-02.mp3;10;Rise · Мягкие щелчки;54.2;Peak-03, Rise-09
+Focus;Rise-03.mp3;11;Rise · Тёплые клавиши;63.9;Rise-05, Peak-07, Peak-10
+Focus;Rise-04.mp3;12;Rise · Светлое эхо;55.4;Rise-10
+Focus;Rise-05.mp3;13;Rise · Тёплые клавиши;54.4;Rise-03, Peak-07, Peak-10
+Focus;Rise-06.mp3;14;Rise · Чёткий такт;66.6;Peak-06, Peak-05, Peak-08
+Focus;Rise-07.mp3;15;Rise · Струны с битом;57.7;Peak-02
+Focus;Rise-08.mp3;16;Rise · От струн к перебору;50.1;
+Focus;Rise-09.mp3;17;Rise · Мягкие щелчки;48.0;Rise-02, Peak-03
+Focus;Rise-10.mp3;18;Rise · Светлое эхо;90.8;Rise-04
+Focus;Peak-01.mp3;19;Peak · Звонкий перебор;54.1;
+Focus;Peak-02.mp3;20;Peak · Струны с битом;60.0;Rise-07
+Focus;Peak-03.mp3;21;Peak · Мягкие щелчки;58.4;Rise-02, Rise-09
+Focus;Peak-04.mp3;22;Peak · Плотный бит;60.8;Peak-09
+Focus;Peak-05.mp3;23;Peak · Чёткий такт;59.8;Peak-06, Rise-06, Peak-08
+Focus;Peak-06.mp3;24;Peak · Чёткий такт;66.5;Peak-05, Rise-06, Peak-08
+Focus;Peak-07.mp3;25;Peak · Тёплые клавиши;59.8;Rise-03, Rise-05, Peak-10
+Focus;Peak-08.mp3;26;Peak · Чёткий такт;52.1;Peak-06, Peak-05, Rise-06
+Focus;Peak-09.mp3;27;Peak · Плотный бит;44.7;Peak-04
+Focus;Peak-10.mp3;28;Peak · Тёплые клавиши;54.7;Rise-03, Rise-05, Peak-07

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus · Дневные записи Endel</title>
+<style>
+*{box-sizing:border-box}body{color:#f5f3ea;background:#121413;margin:0 auto;padding:36px 20px 70px;width:min(880px,100%);font:16px/1.45 system-ui,sans-serif;color-scheme:dark}
+header{color:#c3dcaf;letter-spacing:.14em;font-size:12px}h1{font-size:clamp(35px,6vw,54px);font-weight:450;letter-spacing:-.045em;margin:9px 0}
+p{color:#bdc2ba;max-width:70ch;margin:8px 0 24px}section{position:sticky;top:0;padding:14px 16px;background:#252c26;border-radius:18px;z-index:1}
+#playing{margin:0 7px 10px;color:#dfefd6;font-weight:500}audio{display:block;width:100%;height:42px}
+button{font:inherit;cursor:pointer;border:0;background:transparent;color:inherit;text-align:left;padding:0}
+article{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-bottom:1px solid #303631;padding:15px 5px}
+.choice{display:flex;align-items:center;gap:14px;font-size:17px;min-height:40px}
+time,small{font-variant-numeric:tabular-nums;color:#a4b4a1;font-size:13px}
+button:hover,button:focus-visible,.chosen,.chosen time{color:#dcff98}
+.chip{color:#ccd2ca;font-size:13px;padding:7px 11px;border-radius:10px;border:1px solid #414940}
+.chip.chosen{background:#dcff98;color:#151a14;border-color:#dcff98}
+aside{display:flex;gap:6px;flex-wrap:wrap}
+footer{margin-top:25px;font-size:14px;color:#acb7ac}
+a{color:#dcff98}nav{display:flex;justify-content:space-between;gap:10px;margin:22px 5px 0}
+@media(max-width:610px){body{padding:20px 14px 60px}aside{width:100%}.choice{min-height:30px}nav small:last-child{display:none}}
+</style>
+<header>ENDEL &nbsp; / &nbsp; FOCUS &nbsp; · &nbsp; ДНЕВНЫЕ СЕАНСЫ</header>
+<h1>Десять звучаний Focus</h1>
+<p>Нажми на название, чтобы перейти к нужному месту в подборке. Кнопки Rise и Peak открывают полные фрагменты из двух вкладок. Похожие записи собраны в одной строке.</p>
+<section><div id="playing" aria-live="polite">Подборка · 2 минуты</div>
+<audio controls preload="auto"></audio></section>
+<nav><small>Подборка · по 12 секунд</small><small>Исходные фрагменты · 20 записей</small></nav>
+<main></main>
+<footer>Rise и Peak обозначают подписи Afternoon Energy Rise и Afternoon Energy Peak в плеере Endel. Названия звучаний даны на слух. Первые два примера взяты из одной непрерывной записи Rise-01 на 0:20 и 3:15. В исходных фрагментах местами слышны короткие сбои записи. В подборке громкость выровнена.<br><br><a href="Focus-sampler.mp3" download>Скачать подборку MP3</a> &nbsp; · &nbsp; <a href="catalog.csv" download>Таблица фрагментов</a></footer>
+<script>
+const [examples,files]=[[{"code": "Rise-01", "title": "Воздушный фон", "offset": 19.54, "others": []}, {"code": "Rise-01", "title": "Глубокий пульс", "offset": 194.8, "others": []}, {"code": "Rise-02", "title": "Мягкие щелчки", "offset": 11.72, "others": ["Peak-03", "Rise-09"]}, {"code": "Peak-06", "title": "Чёткий такт", "offset": 12.41, "others": ["Peak-05", "Rise-06", "Peak-08"]}, {"code": "Peak-04", "title": "Плотный бит", "offset": 5.91, "others": ["Peak-09"]}, {"code": "Rise-03", "title": "Тёплые клавиши", "offset": 49.87, "others": ["Rise-05", "Peak-07", "Peak-10"]}, {"code": "Rise-10", "title": "Светлое эхо", "offset": 30.39, "others": ["Rise-04"]}, {"code": "Peak-01", "title": "Звонкий перебор", "offset": 13.7, "others": []}, {"code": "Peak-02", "title": "Струны с битом", "offset": 8.29, "others": ["Rise-07"]}, {"code": "Rise-08", "title": "От струн к перебору", "offset": 35.2, "others": []}], [{"code": "Rise-01", "title": "Воздушный фон → Глубокий пульс", "seconds": 245.05, "start": 0.0, "groups": [0, 1]}, {"code": "Rise-02", "title": "Мягкие щелчки", "seconds": 54.18, "start": 247.08, "groups": [2]}, {"code": "Rise-03", "title": "Тёплые клавиши", "seconds": 63.94, "start": 303.31, "groups": [5]}, {"code": "Rise-04", "title": "Светлое эхо", "seconds": 55.4, "start": 369.27, "groups": [6]}, {"code": "Rise-05", "title": "Тёплые клавиши", "seconds": 54.38, "start": 426.7, "groups": [5]}, {"code": "Rise-06", "title": "Чёткий такт", "seconds": 66.62, "start": 483.11, "groups": [3]}, {"code": "Rise-07", "title": "Струны с битом", "seconds": 57.74, "start": 551.76, "groups": [8]}, {"code": "Rise-08", "title": "От струн к перебору", "seconds": 50.13, "start": 611.54, "groups": [9]}, {"code": "Rise-09", "title": "Мягкие щелчки", "seconds": 48.02, "start": 663.7, "groups": [2]}, {"code": "Rise-10", "title": "Светлое эхо", "seconds": 90.79, "start": 713.75, "groups": [6]}, {"code": "Peak-01", "title": "Звонкий перебор", "seconds": 54.11, "start": 0.0, "groups": [7]}, {"code": "Peak-02", "title": "Струны с битом", "seconds": 59.99, "start": 56.14, "groups": [8]}, {"code": "Peak-03", "title": "Мягкие щелчки", "seconds": 58.35, "start": 118.16, "groups": [2]}, {"code": "Peak-04", "title": "Плотный бит", "seconds": 60.84, "start": 178.54, "groups": [4]}, {"code": "Peak-05", "title": "Чёткий такт", "seconds": 59.83, "start": 241.41, "groups": [3]}, {"code": "Peak-06", "title": "Чёткий такт", "seconds": 66.51, "start": 303.27, "groups": [3]}, {"code": "Peak-07", "title": "Тёплые клавиши", "seconds": 59.81, "start": 371.8, "groups": [5]}, {"code": "Peak-08", "title": "Чёткий такт", "seconds": 52.11, "start": 433.64, "groups": [3]}, {"code": "Peak-09", "title": "Плотный бит", "seconds": 44.71, "start": 487.74, "groups": [4]}, {"code": "Peak-10", "title": "Тёплые клавиши", "seconds": 54.69, "start": 534.51, "groups": [5]}]];
+const player=document.querySelector('audio'),playing=document.querySelector('#playing'),main=document.querySelector('main');
+const clock=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
+let key='Focus-sampler',samplerUrl='Focus-sampler.mp3',rev=0;
+const sourceReady=location.protocol==='file:' ? Promise.resolve() : fetch(samplerUrl).then(r=>{if(!r.ok) throw Error();return r.blob()}).then(blob=>{samplerUrl=URL.createObjectURL(blob)}).catch(()=>{});
+sourceReady.then(()=>{if(key==='Focus-sampler')player.src=samplerUrl});
+function show(){
+ const i=Math.min(9,Math.floor(player.currentTime/12)),full=files.find(t=>t.code===key);
+ playing.textContent=full?full.code+' · '+full.title:'Подборка · '+examples[i].title;
+ document.querySelectorAll('button').forEach(b=>b.classList.toggle('chosen',full?b.dataset.file===key:b.dataset.index===String(i)));
+}
+async function listen(file,time=0){
+ const id=++rev;
+ if(file==='Focus-sampler')await sourceReady;
+ if(id!==rev)return;
+ if(file!==key || player.readyState===0){
+   key=file;player.src=file==='Focus-sampler'?samplerUrl:file+'.mp3';
+ }
+ player.currentTime=time;show();
+ player.play().catch(e=>{if(e.name!=='AbortError')playing.textContent='Не удалось открыть запись. Проверь, распакован ли архив.'})
+}
+examples.forEach(({title,code,others},i)=>{
+ const row=document.createElement('article'),b=document.createElement('button'),aside=document.createElement('aside');
+ b.className='choice';b.dataset.index=i;b.innerHTML='<time>'+clock(12*i)+'</time>'+title;
+ b.onclick=()=>listen('Focus-sampler',12*i);
+ for(const f of [code,...others]){
+ const c=document.createElement('button');c.className='chip';c.dataset.file=f;c.textContent=f+' · '+clock(Math.round(files.find(t=>t.code===f).seconds));c.onclick=()=>listen(f);aside.append(c)}
+ row.append(b,aside);main.append(row)
+});
+player.ontimeupdate=show;player.onplaying=show;player.onseeked=show;
+</script></html>

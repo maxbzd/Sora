@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+*.npy
+*.npz
+*.flac
+*.zip
+/Sona*.html
+/player.jpg
+/playing.jpg
+/Focus-hour/
+/Focus-long/
+.DS_Store

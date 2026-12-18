@@ -1,0 +1,4 @@
+*.mp3 binary
+*.opus binary
+*.wav binary
+*.csv text eol=lf

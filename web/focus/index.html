@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<title>Sona — Фокус из записи Endel</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="focus.css">
+</head>
+<body data-mode="0">
+<div class="aurora"></div>
+<header>
+  <div class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><g transform="rotate(26 20 20)" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 17v8M11 10v20M17 5v27M23 8v27M29 10v20M35 15v8"/></g></svg>Sona</div>
+  <nav aria-label="Режим">
+    <button data-scene="session" aria-pressed="true"><i data-i="focus"></i>Сеанс</button>
+    <button data-scene="pulse" aria-pressed="false"><i data-i="flow"></i>Пульс</button>
+    <button data-scene="recording" aria-pressed="false"><i data-i="file"></i>Запись</button>
+  </nav>
+  <div class="extras">
+    <button id="timer" class="pill" aria-expanded="false" aria-controls="timeBox"><i data-i="time"></i><span>25:00</span></button>
+    <button id="fullscreen" aria-label="На весь экран" title="На весь экран"><i data-i="open"></i></button>
+  </div>
+</header>
+<main>
+  <canvas aria-hidden="true"></canvas>
+  <div class="center"><small>ENDEL</small><strong>Фокус</strong></div>
+  <div id="notice" role="status"></div>
+</main>
+<footer>
+  <div class="clock"><div id="meter"></div><span id="elapsed">00:00</span><span class="slash">/</span><span id="limit">25:00</span></div>
+  <div class="actions">
+    <button id="shuffle" title="Новая вариация" aria-label="Новая вариация"><i data-i="shuffle"></i></button>
+    <button id="play" title="Играть" aria-label="Играть"><i data-i="play"></i></button>
+    <button id="mixer" title="Настроить звук" aria-label="Настроить звук" aria-controls="settings" aria-expanded="false"><i data-i="mix"></i></button>
+  </div>
+  <div class="volume"><button id="mute" aria-label="Выключить звук"><i data-i="volume"></i></button><input id="vol" type="range" aria-label="Громкость" value="74"></div>
+</footer>
+<section id="timeBox" hidden aria-label="Таймер">
+  <h2>Таймер<button aria-label="Закрыть"><i data-i="close"></i></button></h2>
+  <div id="times"></div>
+  <p>В конце сеанса звук плавно стихнет.</p>
+</section>
+<section id="settings" hidden aria-label="Настроить звук">
+  <h2>Настроить звук<button aria-label="Закрыть"><i data-i="close"></i></button></h2>
+  <div id="layers"></div>
+  <button id="reset">Сбросить настройки</button>
+  <div id="compare">
+    <p id="about"></p>
+    <p>Источник звука — твоя запись Endel Focus. Регуляторы меняют баланс частот.</p>
+    <a href="../" id="classic">Открыть синтезатор Sona ↗</a>
+  </div>
+</section>
+<script src="../visual.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

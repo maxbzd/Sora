@@ -1,0 +1,269 @@
+// A phase is a sequence of 50-second steps, each with a separate 6-second overlap.
+// Every step advances on the Web Audio clock. The queue is replenished by audio
+// callbacks, so a paused context cannot silently advance the composition.
+class FocusPlan {
+ constructor(seed,bank,errors=joinErrors) {
+  this.seed=seed|0||123
+  this.bank=bank
+  this.family=0
+  this.state=5
+  this.left=0
+  this.history=[]
+  this.count=0
+  this.uses=new Map()
+  this.errors=errors
+ }
+ random(){
+  let x=this.seed|0
+  x^=x<<13;x^=x>>>17;x^=x<<5
+  this.seed=x
+  return (x>>>0)/4294967296
+ }
+ next(){
+  // The two sustained textures were observed in runs of roughly 5, 10 or 15 minutes.
+  if(!this.left){
+   if(this.count)this.family=1-this.family
+   const p=this.random()
+   this.left=p<.43?6:p<.78?12:18
+   this.state=this.family?(this.random()<.6?3:4):(this.random()<.65?5:0)
+  }else if(this.random()<.32){
+   this.state=this.family?7-this.state:5-this.state
+  }
+  const last=this.history.at(-1)
+  let pool=this.bank.filter(t=>!this.history.includes(t)&&(this.family?(t.state===3||t.state===4):(t.state===0||t.state===5)))
+  const from=last?this.bank.indexOf(last):this.bank.length
+  const error=t=>this.errors[from+'-'+this.bank.indexOf(t)]
+  pool=pool.filter(t=>error(t)<=2.5)
+  const matching=pool.filter(t=>t.state===this.state)
+  if(matching.length)pool=matching
+  const diverse=pool.filter(t=>t.channel!==last?.channel)
+  if(diverse.length)pool=diverse
+  const score=t=>{
+   const d=last?t.color.reduce((s,v,i)=>s+(v-last.color[i])**2,0):0
+   return this.random()-.8*d-.36*(this.uses.get(t)||0)-.26*error(t)
+  }
+  let best=-Infinity,chosen
+  for(const t of pool){const v=score(t);if(v>best){best=v;chosen=t}}
+  if(!chosen)throw Error('Нет перехода Focus')
+  this.state=chosen.state;this.history.push(chosen)
+  this.uses.set(chosen,1+(this.uses.get(chosen)||0))
+  if(this.history.length>15)this.history.shift()
+  this.left--;this.count++
+  return chosen
+ }
+}
+if(typeof module!=='undefined')module.exports=FocusPlan
+
+function fromBase64(text){
+ if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text).buffer
+ const raw=atob(text),data=new Uint8Array(raw.length)
+ for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i)
+ return data.buffer
+}
+// Offsets in frames at 48 kHz. Each repair borrows a beat-aligned stereo
+// region from the same take, with correlation-compensated fades on both sides.
+// The intro's offsets are relative to the playback start at 6.45 s.
+const focusRepairs={
+ 1:[[609397,616789,633309,2640,0.72,1.291194,0.867695,0.870264],[1728661,1736053,960130,2640,0.779215,1.097488,0.284866,0.375715]],
+ 3:[[359833,367225,167834,2640,0.924941,0.72,0.365182,0.360434],[725392,732784,149874,2640,0.85922,1.235097,0.336759,0.716479],[2021377,2028769,1996948,2640,1.34,1.34,0.776693,0.668456]],
+ 4:[[775920,791760,1544113,2640,1.34,1.011334,0.493513,0.181119]],
+ 5:[[1851446,1858838,1659568,2640,0.867616,0.72,0.492931,0.491633]],
+ 7:[[1681577,1688969,2065601,2640,1.044885,1.162831,0.380389,0.462343]],
+ 8:[[403440,414480,595953,2640,1.020691,1.082924,0.318367,0.250326]],
+ 9:[[939509,946901,963645,2640,1.087919,1.144464,0.558618,0.450983]],
+ 10:[[1167919,1175311,1359584,2640,1.062662,0.879189,0.379307,0.3178],[1395056,1402448,627580,2640,1.00569,0.866604,0.759436,0.573192]],
+ 17:[[1381034,1388426,1476574,2640,1.039085,0.904926,0.494724,0.31072]],
+ 20:[[654000,669840,269965,2640,1.006315,0.92762,0.680033,0.202282]],
+ 21:[[614298,623294,806766,2640,0.74008,0.781919,0.674653,0.314525]],
+ 22:[[1253943,1261335,677803,2640,0.985528,0.72,0.432104,0.908656]],
+ 23:[[413520,429360,221557,2640,1.03499,1.081954,0.818879,0.408935],[686161,693553,662233,2640,1.025204,0.999308,0.542422,0.537346]],
+ 26:[[1274005,1281397,505616,2640,1.027176,1.230242,0.294237,0.267418]],
+ 27:[[1282144,1289536,514379,2640,0.987464,0.923084,0.333215,0.328807]],
+ 28:[[1323731,1331123,2091734,2640,0.94743,0.948989,0.972454,0.921727]],
+ 29:[[1477582,1484974,1861697,2640,1.004708,1.298809,0.277601,0.275106]],
+ 31:[[2140004,2147396,1948277,2640,1.000802,0.998995,0.155478,0.154359]],
+ 32:[[1095520,1102912,1191031,2640,0.994209,0.72,0.843061,-0.0195]],
+ 35:[[2379954,2387346,2571833,2640,0.72,1.036913,0.257065,0.260265]],
+ 36:[[937118,944510,1705074,2640,0.882352,0.95149,0.461615,0.788448]],
+ 37:[[124505,131897,315956,2640,1.34,1.274934,0.548501,0.547303]],
+ 38:[[2434683,2442075,2530649,2640,0.986877,1.123013,0.116828,0.860639]],
+ 39:[[1118113,1125505,1309944,2640,0.830132,0.974668,0.243545,0.249179]],
+ 40:[[1102320,1110960,1870810,2640,1.00634,0.72,0.298378,0.204803]]
+}
+function mendFocus(buf,index,offset=0){
+ if(buf.sampleRate!==48000)return buf
+ const regions=focusRepairs[index]
+ if(!regions)return buf
+ for(const [start,end,from,fade,g0,g1,c0,c1] of regions){
+  const n=end-start
+  if(offset+Math.max(end,from+n)>buf.length)continue
+  const channels=Array.from({length:buf.numberOfChannels},(_,k)=>buf.getChannelData(k))
+  for(let i=0;i<n;i++){
+   const edge=Math.min(i,n-1-i,fade-1)/(fade-1)
+   const w=.5-.5*Math.cos(Math.PI*edge)
+   const corr=Math.max(-.25,Math.min(1,i<n/2?c0:c1))
+   const norm=Math.sqrt(1-2*(1-corr)*w*(1-w))
+   const gain=g0+(g1-g0)*i/(n-1)
+   for(const y of channels){
+    const dest=offset+start+i
+    y[dest]=((1-w)*y[dest]+w*gain*y[offset+from+i])/norm
+   }
+  }
+ }
+ return buf
+}
+async function soundBytes(url){
+ const res=await fetch(url)
+ if(!res.ok)throw Error('Не удалось получить '+url)
+ return res.arrayBuffer()
+}
+let needsMP3=false
+async function readDeep(item){
+ const local=document.getElementById('long-'+item.file)
+ const decode=async()=>{
+  if(local)return ctx.decodeAudioData(fromBase64(local.textContent))
+  if(!needsMP3){
+   const bytes=await soundBytes('long/'+item.file)
+   try{return await ctx.decodeAudioData(bytes)}
+   catch(e){if(e.name!=='EncodingError'&&e.name!=='NotSupportedError')throw e}
+  }
+  const buf=await ctx.decodeAudioData(await soundBytes('compat/'+item.file.replace('.opus','.mp3')))
+  needsMP3=true
+  return buf
+ }
+ return mendFocus(await decode(),deepBank.indexOf(item))
+}
+// A complementary three-band split made with delayed, zero-phase offline low-pass
+// filters would require a full clip cache. Instead sum dry plus filtered differences.
+// At unity the dry stereo signal passes through without phase or level changes.
+function deepMix(u){
+ const input=ctx.createGain(),lo=ctx.createBiquadFilter(),hi=ctx.createBiquadFilter()
+ lo.type='lowpass';lo.frequency.value=142;lo.Q.value=-3
+ hi.type='highpass';hi.frequency.value=605;hi.Q.value=-3
+ const paths=[input.connect(lo),input,input.connect(hi)].map(n=>n.connect(ctx.createGain()))
+ paths.forEach((g,i)=>{g.gain.value=[0,1,0][i];g.connect(u.bus)})
+ u.deepInput=ctx.createGain()
+ u.deepInput.connect(input)
+ u.setMix=()=>{
+  const [l,m,h]=bands
+  ;[l-m,m,h-m].forEach((v,i)=>ramp(paths[i].gain,v,.06))
+ }
+ u.setMix()
+}
+async function deepStart(u,skipIntro=false){
+ const plan=new FocusPlan(seed,deepBank)
+ u.deep=true;u.seed=seed;u.skipIntro=skipIntro
+ deepMix(u)
+ const active=()=>!u.dead&&revision===u.serial
+ const first=plan.next()
+ const intro=async()=>{
+  const bytes=window.focusAudio?fromBase64(window.focusAudio):
+   await soundBytes('intro.mp3')
+  return mendFocus(await ctx.decodeAudioData(bytes),deepBank.length,Math.round(6.45*ctx.sampleRate))
+ }
+ const [b,start]=await Promise.all([readDeep(first),skipIntro?null:intro().catch(()=>{
+  if(active())toast('Вступление недоступно. Начинаем с основной части')
+  u.skipIntro=true
+  return null
+ })])
+ if(!active())return
+ const anchor=ctx.currentTime+.08
+ u.anchor=anchor
+ // The user's intro runs from 6.45 s to 192.02 s. Its pulse crests at 0.02 modulo 0.5.
+ const introSpan=start?185.57:0
+ const firstAt=anchor+Math.max(0,introSpan-6)
+ if(start){
+  const s=ctx.createBufferSource(),amp=ctx.createGain(),fade=ctx.createGain()
+  s.buffer=start
+  amp.gain.value=5.37
+  s.connect(amp).connect(fade).connect(u.deepInput)
+  fade.gain.setValueCurveAtTime(fadeOut,firstAt,6)
+  s.start(anchor,6.45,introSpan)
+  u.sources.push(s)
+  s.onended=()=>{s.disconnect();amp.disconnect();fade.disconnect();u.sources=u.sources.filter(x=>x!==s)}
+ }
+ function schedule(item,buf,when,overlap,prior){
+  if(!active())return
+  const s=ctx.createBufferSource(),amp=ctx.createGain(),fade=ctx.createGain()
+  const at=Math.max(ctx.currentTime+.02,when)
+  s.buffer=buf
+  s.playbackRate.value=item.speed
+  amp.gain.value=item.gain
+  if(item.phase+56*item.speed>buf.duration)throw Error('Короткий фрагмент Focus')
+  s.connect(amp).connect(fade).connect(u.deepInput)
+  if(overlap){
+   const curve=joins[(prior?deepBank.indexOf(prior):deepBank.length)+'-'+deepBank.indexOf(item)]
+   if(curve)u.deepInput.gain.setValueCurveAtTime(Float32Array.from(curve),at,6)
+   fade.gain.setValueCurveAtTime(fadeIn,at,6)
+  }
+  fade.gain.setValueCurveAtTime(fadeOut,at+50,6)
+  s.start(at,item.phase,56*item.speed)
+  u.sources.push(s)
+  s.onended=()=>{s.disconnect();amp.disconnect();fade.disconnect();u.sources=u.sources.filter(x=>x!==s)}
+  // Decode just one new clip at the start of this step. During the introduction
+  // the second step can wait until the last six seconds of the intro.
+  const cue=ctx.createConstantSource()
+  cue.offset.value=0;cue.connect(u.deepInput);cue.start(at);cue.stop(at+.05)
+  u.sources.push(cue)
+  cue.onended=async()=>{
+   cue.disconnect();u.sources=u.sources.filter(x=>x!==cue)
+   if(!active())return
+   u.part=item.state===0||item.state===5?'Глубина':'Движение'
+   show()
+   const following=plan.next()
+   try{schedule(following,await readDeep(following),at+50,true,item)}
+   catch{
+    if(active()){
+     toast('Повторяем фрагмент, пока загружается следующий')
+     schedule(item,buf,at+50,true,item)
+    }
+   }
+  }
+ }
+ u.part=start?'Вход':'Глубина'
+ schedule(first,b,firstAt,!!start)
+}
+
+// Keep only the current excerpt and the following one decoded. Each cycle
+// exhausts all four takes, including across a manual reshuffle.
+async function landscape(u,items){
+ const active=()=>!u.dead&&u.serial===revision
+ let pool=[],previous=unit?.current
+ function next(){
+  if(!pool.length)pool=items.slice()
+  const choices=pool.filter(t=>t!==previous)
+  const item=choices[Math.floor(Math.random()*choices.length)]
+  pool.splice(pool.indexOf(item),1)
+  previous=item
+  return item
+ }
+ const first=next(),buf=await readDeep(first)
+ if(!active())return
+ u.current=first
+ u.low=ctx.createBiquadFilter();u.low.type='lowshelf';u.low.frequency.value=250
+ u.high=ctx.createBiquadFilter();u.high.type='highshelf';u.high.frequency.value=2200
+ filter(u);u.low.connect(u.high).connect(u.bus)
+ function schedule(item,b,when,overlap){
+  if(!active())return
+  const at=Math.max(ctx.currentTime+.02,when)
+  const source=ctx.createBufferSource(),volume=ctx.createGain(),fade=ctx.createGain()
+  volume.gain.value=item.gain
+  source.buffer=b;source.connect(volume).connect(fade).connect(u.low)
+  if(overlap)fade.gain.setValueCurveAtTime(fadeIn,at,8)
+  fade.gain.setValueCurveAtTime(fadeOut,at+72,8)
+  source.start(at,.15,80)
+  const cue=ctx.createConstantSource()
+  cue.offset.value=0;cue.connect(u.low);cue.start(at);cue.stop(at+.05)
+  u.sources.push(source,cue)
+  source.onended=()=>{source.disconnect();volume.disconnect();fade.disconnect();u.sources=u.sources.filter(s=>s!==source)}
+  cue.onended=async()=>{
+   cue.disconnect();u.sources=u.sources.filter(s=>s!==cue)
+   if(!active())return
+   u.current=item
+   const following=next()
+   try{schedule(following,await readDeep(following),at+72,true)}
+   catch{if(active()){toast('Повторяем текущий фрагмент');schedule(item,b,at+72,true)}}
+  }
+ }
+ schedule(first,buf,ctx.currentTime+.04,false)
+}
