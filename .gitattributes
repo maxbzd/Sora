@@ -2,3 +2,4 @@
 *.opus binary
 *.wav binary
 *.csv text eol=lf
+*.webm filter=lfs diff=lfs merge=lfs -text
