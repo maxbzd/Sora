@@ -13,12 +13,17 @@ def read(v):
 clips=[read(v) for v in B]
 intro=load(base.parent/'reference.mp3')
 clips.append((None,intro[round(186.02*rate):round(192.02*rate)]*5.37))
+for entry in json.loads((base/'openings.js').read_text().split('=')[1]):
+ end=entry['offset']+entry['span']
+ assert all(r[1]<(end-6)*48000 for r in entry['patches'])
+ tail=load(base/entry['file'])[round(end*rate)-6*rate:round(end*rate)]
+ clips.append((None,tail*entry['gain']))
 theta=np.linspace(0,np.pi/2,6*rate)[:,None]
 a=np.cos(theta);b=np.sin(theta)
 from scipy.ndimage import gaussian_filter1d
 gains={};items=[];keys=np.linspace(0,6,49);knots=np.linspace(0,6,6*rate)
 for i,(_,x) in enumerate(clips):
- for j,(y,_) in enumerate(clips[:-1]):
+ for j,(y,_) in enumerate(clips[:len(B)]):
   if i==j:continue
   aa=a*x;bb=b*y;z=aa+bb
   power=lambda r:(r*r).reshape((24,-1)).mean(1)

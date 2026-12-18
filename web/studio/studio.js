@@ -26,8 +26,9 @@ let mode=0,record=null,shape=0,revision=0,ctx,analysis,master,unit,playing=false
 const profiles=['Focus','Dynamic Focus','Relax','Sleep','Nature Elements']
 const originals=profiles.map(name=>groups.find(g=>g.name===name))
 const positions=[0,0,0,3,4],bands=[1,1,1],field=[1]
-let originalBuffer,focusProfile='recording',seed=1+Math.floor(Math.random()*2147483646),loading=0
-let savedFocus,withIntro=true
+let originalBuffer,focusProfile='deep',loading=0
+let savedFocus,withIntro=true,earlyMix=false
+try{earlyMix=localStorage.getItem('sona.earlyMix')==='on'}catch{}
 try{withIntro=localStorage.getItem('sona.intro')!=='off'}catch{}
 try{savedFocus=JSON.parse(localStorage.getItem('sona.savedFocus'))}catch{}
 let auto=true,level=1,previous=1,notice,still=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -177,7 +178,7 @@ async function queueClip(u,item,when,overlap){
  }else ahead()
  src.onended=()=>{src.disconnect();env.disconnect();u.sources=u.sources.filter(x=>x!==src)}
 }
-// The default path plays one stereo capture at its native rate and original
+// The optional reference path plays one stereo capture at its native rate and original
 // channel balance. The only edits are skipping initial silence and a short
 // fade at the end of the loop. No frequency split or other layer is attached.
 async function playOriginal(u){
@@ -235,7 +236,7 @@ function init(){
 }
 function retire(u){
  if(!u)return
- u.dead=true;ramp(u.bus.gain,0,.21)
+ u.dead=true;u.request?.abort();ramp(u.bus.gain,0,.21)
 
  const clock=ctx.createConstantSource()
  clock.connect(u.bus);clock.offset.value=0;clock.start();clock.stop(ctx.currentTime+1.7)
@@ -268,7 +269,7 @@ function filter(u){
  ramp(u.low.gain,(.5-tone[0])*16)
  ramp(u.high.gain,(tone[0]-.5)*16)
 }
-async function build(skipIntro=!withIntro){
+async function build(session){
  const serial=++revision,selection=record,m=mode
  const scene=selection?null:m
  const longSet=extended[scene!==null?groups.indexOf(originals[m]):selection?.direct?selection.i:-1]
@@ -279,7 +280,9 @@ async function build(skipIntro=!withIntro){
   if(selection?.session){
    await sessionSound(u,selection)
   }else if(scene===0&&focusProfile==='deep'){
-   await deepStart(u,skipIntro)
+   const next=session||freshFocus(!withIntro)
+   await deepStart(u,next)
+   if(!session&&serial===revision)rememberFocus(next)
   }else if(scene===0){
    await playOriginal(u)
   }else if(longSet){
@@ -318,13 +321,13 @@ function change(){
  if(ctx)retire(unit)
  unit=null
 }
-async function start(skipIntro=undefined,restart=false){
+async function start(session,restart=false){
  init();playing=true;show()
  await ctx.resume()
  if(!playing)return
  if(!limit)clearCue()
  ramp(master.gain,level,.09)
- if(!unit||skipIntro||restart)await build(skipIntro)
+ if(!unit||restart)await build(session)
  else if(armed)resetClock(limit)
 }
 function pause(){
@@ -337,14 +340,13 @@ document.onkeydown=e=>{if(e.code==='Space'&&!dlg.open&&!e.repeat&&e.target.tagNa
 $('#next').onclick=()=>{
  if(timed())return browse(true)
  if(!record&&mode===0){
-  seed=1+Math.floor(Math.random()*2147483646)
   focusProfile='deep'
-  start(true)
+  start(undefined,true)
   toast('Новая вариация Endel Focus')
   return
  }
  if((record?.direct||!record)&&extended[mainIndex()]){
-  start(false,true)
+  start(undefined,true)
   return
  }
  if(record){
@@ -391,8 +393,8 @@ function mixer(){
   slider('Тембр',tone,0,()=>{if(unit?.high)filter(unit)})
   button(content,'Другие записи',()=>catalog(record.g.scenario))
  }else if(mode===0){
-  textLine(focusProfile==='recording'?'Запись Endel Focus проигрывается по кругу в исходном порядке. Громкость настроена по записям Endel.':'Сеанс соединяет фрагменты Endel Focus плавными переходами. Стрелки запускают новый вариант без вступления.')
-  for(const [key,label] of [['recording','Исходная запись Endel'],['deep','Длинный сеанс']]){
+  textLine(focusProfile==='recording'?'Запись Endel Focus проигрывается по кругу в исходном порядке. Громкость настроена по записям Endel.':'Стрелки запускают новую последовательность фрагментов Endel Focus. Пауза сохраняет место.')
+  for(const [key,label] of [['deep','Длинный сеанс'],['recording','Исходная запись Endel']]){
    button(content,label+(focusProfile===key?' <span>✓</span>':''),()=>{
     if(focusProfile===key)return
     focusProfile=key
@@ -400,8 +402,8 @@ function mixer(){
    },focusProfile===key)
   }
   button(content,'Фокус на 25 минут <span>▶</span>',()=>{
-   focusProfile='deep';seed=52120651;bands.fill(1)
-   dlg.close();resetClock(25,true);start(false,true)
+   focusProfile='deep';bands.fill(1)
+   dlg.close();resetClock(25,true);start({seed:52120651},true)
   })
   if(focusProfile==='deep'){
    content.append(document.createElement('hr'))
@@ -412,8 +414,14 @@ function mixer(){
     try{localStorage.setItem('sona.intro',withIntro?'on':'off')}catch{}
     mixer()
    })
+   if(withIntro)button(content,'Переходы с первых секунд <span>'+(earlyMix?'Вкл':'Выкл')+'</span>',()=>{
+    earlyMix=!earlyMix
+    try{localStorage.setItem('sona.earlyMix',earlyMix?'on':'off')}catch{}
+    mixer()
+   })
+   if(withIntro)textLine(earlyMix?'При следующем запуске через 2–4 секунды начнётся переход к другой части того же дубля.':'При следующем запуске вступление прозвучит целиком. Стрелки выбирают новый дубль.')
    if(unit?.deep&&!loading)button(content,savedFocus?'Заменить сохранённый сеанс':'Сохранить этот сеанс',()=>{
-    savedFocus={seed:unit.seed,skip:unit.skipIntro,bands:[...bands]}
+    savedFocus={seed:unit.seed,opening:unit.opening,route:unit.route,skip:unit.skipIntro,bands:[...bands]}
     try{localStorage.setItem('sona.savedFocus',JSON.stringify(savedFocus))}
     catch{toast('Сохранено до закрытия страницы')}
     mixer()
@@ -421,8 +429,8 @@ function mixer(){
     content.append(saved)
    })
    if(savedFocus&&Number.isInteger(savedFocus.seed)&&savedFocus.bands?.length===3)button(content,'Повторить сохранённый сеанс',()=>{
-    focusProfile='deep';seed=savedFocus.seed;bands.splice(0,3,...savedFocus.bands)
-    dlg.close();start(savedFocus.skip,true)
+    focusProfile='deep';bands.splice(0,3,...savedFocus.bands)
+    dlg.close();start(savedFocus,true)
    })
   }
   button(content,'Другие записи Focus',()=>takes(groups.indexOf(originals[0])))

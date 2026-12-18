@@ -18,7 +18,7 @@ with sync_playwright() as pw:
  p.click('#next');wait('unit?.deep&&!loading&&unit.seed!=='+str(seed))
  p.click('#mixer');p.get_by_text('Повторить сохранённый сеанс',exact=True).click()
  wait('unit?.seed==='+str(seed)+'&&!loading')
- assert ev('unit.skipIntro&&document.body.scrollWidth<=390')
+ assert ev('!unit.skipIntro&&document.body.scrollWidth<=390')
  p.screenshot(path='playing.jpg')
  print('replay passed',flush=True)
  for i in [1,2,3,4,5,6,7,12,8,9,10,11,13,14,15,0]:

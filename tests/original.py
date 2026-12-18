@@ -9,6 +9,7 @@ with sync_playwright() as pw:
  p.on('request',lambda req:requests.append(req.url))
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.goto(url);p.wait_for_selector('#play')
+ p.click('#mixer');p.get_by_text('Исходная запись Endel').click();p.click('#close')
  assert p.locator('#subtitle').inner_text()=='Endel Focus · Исходная запись'
  if url.startswith('http://localhost:3000'):
   with p.expect_response('**/reference.mp3') as resp:p.click('#play')

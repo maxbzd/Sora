@@ -15,3 +15,8 @@ for q in csv.reader((r/'Focus-hour/clips.csv').open(encoding='utf-8-sig'),delimi
  if q[0]=='Канал':continue
  f=r/'Focus-hour'/q[-2];assert hashlib.sha256(f.read_bytes()).hexdigest()==q[-1]
 print('verified',len(files+long),len(fallback),len(list((r/'Focus-hour/clips').glob('*.opus'))))
+
+new=[web/'long'/t['file'] for t in load('long/openings.js')]
+assert len(new)==4
+for f in new:
+ assert f.stat().st_size>1024 and (web/'compat'/f.with_suffix('.mp3').name).stat().st_size>1024

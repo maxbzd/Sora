@@ -10,7 +10,7 @@ with sync_playwright() as pw:
  p.wait_for_selector('#volumePct')
  print(p.url,p.title(),flush=True)
  p.click('#mixer');p.get_by_text('Фокус на 25 минут',exact=False).click()
- p.wait_for_function('unit?.deep&&unit.part==="Вход"&&!loading&&playing&&limit===25&&seed===52120651')
+ p.wait_for_function('unit?.deep&&unit.part==="Вход"&&!loading&&playing&&limit===25&&unit.seed===52120651')
  p.wait_for_timeout(1600)
  print(p.evaluate('[master.gain.value,unit.bus.gain.value,unit.sources.map(s=>s.buffer?.duration),document.body.scrollWidth]'),flush=True)
  p.screenshot(path='player.jpg')
@@ -37,6 +37,7 @@ with sync_playwright() as pw:
  p.click('#mixer');p.locator('label input').first.press('Home');p.wait_for_function('bands[0]===0')
  p.get_by_text('Восстановить баланс Focus').click();p.wait_for_function('bands.every(x=>x===1)')
  p.click('#close')
+ p.click('#mixer');p.get_by_text('Вступление при запуске').click();p.click('#close')
  p.click('#next');p.wait_for_function('unit?.part==="Глубина"&&!loading')
  print('reset, 25 min, gain and skip OK',flush=True)
  if 'localhost:3000' in p.url:

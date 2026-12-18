@@ -2,7 +2,7 @@
 // Every step advances on the Web Audio clock. The queue is replenished by audio
 // callbacks, so a paused context cannot silently advance the composition.
 class FocusPlan {
- constructor(seed,bank,errors=joinErrors) {
+ constructor(seed,bank,errors=joinErrors,opening=0) {
   this.seed=seed|0||123
   this.bank=bank
   this.family=0
@@ -12,6 +12,7 @@ class FocusPlan {
   this.count=0
   this.uses=new Map()
   this.errors=errors
+  this.entry=bank.length+opening
  }
  random(){
   let x=this.seed|0
@@ -31,7 +32,7 @@ class FocusPlan {
   }
   const last=this.history.at(-1)
   let pool=this.bank.filter(t=>!this.history.includes(t)&&(this.family?(t.state===3||t.state===4):(t.state===0||t.state===5)))
-  const from=last?this.bank.indexOf(last):this.bank.length
+  const from=last?this.bank.indexOf(last):this.entry
   const error=t=>this.errors[from+'-'+this.bank.indexOf(t)]
   pool=pool.filter(t=>error(t)<=2.5)
   const matching=pool.filter(t=>t.state===this.state)
@@ -90,9 +91,8 @@ const focusRepairs={
  39:[[1118113,1125505,1309944,2640,0.830132,0.974668,0.243545,0.249179]],
  40:[[1102320,1110960,1870810,2640,1.00634,0.72,0.298378,0.204803]]
 }
-function mendFocus(buf,index,offset=0){
+function mendFocus(buf,index,offset=0,regions=focusRepairs[index]){
  if(buf.sampleRate!==48000)return buf
- const regions=focusRepairs[index]
  if(!regions)return buf
  for(const [start,end,from,fade,g0,g1,c0,c1] of regions){
   const n=end-start
@@ -112,26 +112,26 @@ function mendFocus(buf,index,offset=0){
  }
  return buf
 }
-async function soundBytes(url){
- const res=await fetch(url)
+async function soundBytes(url,signal){
+ const res=await fetch(url,{signal})
  if(!res.ok)throw Error('Не удалось получить '+url)
  return res.arrayBuffer()
 }
 let needsMP3=false
-async function readDeep(item){
+async function readDeep(item,signal){
  const local=document.getElementById('long-'+item.file)
  const decode=async()=>{
   if(local)return ctx.decodeAudioData(fromBase64(local.textContent))
   if(!needsMP3){
-   const bytes=await soundBytes('long/'+item.file)
+   const bytes=await soundBytes('long/'+item.file,signal)
    try{return await ctx.decodeAudioData(bytes)}
    catch(e){if(e.name!=='EncodingError'&&e.name!=='NotSupportedError')throw e}
   }
-  const buf=await ctx.decodeAudioData(await soundBytes('compat/'+item.file.replace('.opus','.mp3')))
+  const buf=await ctx.decodeAudioData(await soundBytes('compat/'+item.file.replace('.opus','.mp3'),signal))
   needsMP3=true
   return buf
  }
- return mendFocus(await decode(),deepBank.indexOf(item))
+ return mendFocus(await decode(),deepBank.indexOf(item),0,item.patches)
 }
 // A complementary three-band split made with delayed, zero-phase offline low-pass
 // filters would require a full clip cache. Instead sum dry plus filtered differences.
@@ -150,18 +150,54 @@ function deepMix(u){
  }
  u.setMix()
 }
-async function deepStart(u,skipIntro=false){
- const plan=new FocusPlan(seed,deepBank)
- u.deep=true;u.seed=seed;u.skipIntro=skipIntro
+// Rotate through actual takes across reloads. Keep the phrase selection separate
+// from the main PRNG so that older saved seeds still replay the same plan.
+let recentStarts={}
+function freshFocus(skip){
+ try{recentStarts=JSON.parse(localStorage.getItem('sona.starts.v1'))||{}}catch{}
+ const random=n=>Math.floor(Math.random()*n)
+ const pick=pool=>pool[random(pool.length)]
+ const options=focusBranches.map((_,i)=>i)
+ const used=Array.isArray(recentStarts.used)?recentStarts.used:[]
+ let available=options.filter(i=>!used.includes(i))
+ if(!available.length)available=options.filter(i=>i!==used.at(-1))
+ const opening=skip?0:pick(available)
+ const routes=focusBranches[opening]
+ const previous=recentStarts['route'+opening]
+ const jump=i=>routes[i][1]-routes[i][0]
+ const route=skip||!earlyMix?-1:pick(routes.map((_,i)=>i).filter(i=>!routes[previous]||jump(i)!==jump(previous)))
+ let seed,first
+ for(let n=0;n<20;n++){
+  seed=1+random(2147483646)
+  first=new FocusPlan(seed,deepBank,joinErrors,opening).next().file
+  if(first!==recentStarts.first&&first!==unit?.current?.file)break
+ }
+ return {seed,opening,route,skip,first}
+}
+function rememberFocus(session){
+ const {opening,route,skip,first}=session
+ const used=Array.isArray(recentStarts.used)?recentStarts.used:[]
+ recentStarts.first=first
+ if(!skip){
+  recentStarts.used=used.length>=focusBranches.length?[opening]:[...used,opening]
+  recentStarts['route'+opening]=route
+ }
+ try{localStorage.setItem('sona.starts.v1',JSON.stringify(recentStarts))}catch{}
+}
+async function deepStart(u,session){
+ const {seed,opening=0,route=-1,skip=false}=session
+ const plan=new FocusPlan(seed,deepBank,joinErrors,opening)
+ u.deep=true;u.seed=seed;u.skipIntro=skip;u.opening=opening;u.route=route
  deepMix(u)
  const active=()=>!u.dead&&revision===u.serial
  const first=plan.next()
+ const entry=focusOpenings[opening-1]||{offset:6.45,span:185.57,gain:5.37}
  const intro=async()=>{
-  const bytes=window.focusAudio?fromBase64(window.focusAudio):
-   await soundBytes('intro.mp3')
+  if(opening)return readDeep(entry)
+  const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('intro.mp3')
   return mendFocus(await ctx.decodeAudioData(bytes),deepBank.length,Math.round(6.45*ctx.sampleRate))
  }
- const [b,start]=await Promise.all([readDeep(first),skipIntro?null:intro().catch(()=>{
+ const [b,start]=await Promise.all([readDeep(first),skip?null:intro().catch(()=>{
   if(active())toast('Вступление недоступно. Начинаем с основной части')
   u.skipIntro=true
   return null
@@ -169,18 +205,28 @@ async function deepStart(u,skipIntro=false){
  if(!active())return
  const anchor=ctx.currentTime+.08
  u.anchor=anchor
- // The user's intro runs from 6.45 s to 192.02 s. Its pulse crests at 0.02 modulo 0.5.
- const introSpan=start?185.57:0
- const firstAt=anchor+Math.max(0,introSpan-6)
+ const splice=start&&focusBranches[opening][route]
+ const span=start?entry.span-(splice?splice[1]-splice[0]:0):0
+ const firstAt=anchor+Math.max(0,span-6)
+ u.bodyAt=firstAt
  if(start){
-  const s=ctx.createBufferSource(),amp=ctx.createGain(),fade=ctx.createGain()
-  s.buffer=start
-  amp.gain.value=5.37
-  s.connect(amp).connect(fade).connect(u.deepInput)
-  fade.gain.setValueCurveAtTime(fadeOut,firstAt,6)
-  s.start(anchor,6.45,introSpan)
-  u.sources.push(s)
-  s.onended=()=>{s.disconnect();amp.disconnect();fade.disconnect();u.sources=u.sources.filter(x=>x!==s)}
+  function phrase(at,offset,duration,overlap){
+   const s=ctx.createBufferSource(),amp=ctx.createGain(),fade=ctx.createGain()
+   s.buffer=start
+   amp.gain.value=entry.gain
+   s.connect(amp).connect(fade).connect(u.deepInput)
+   if(overlap)fade.gain.setValueCurveAtTime(fadeIn,at,6)
+   fade.gain.setValueCurveAtTime(fadeOut,at+duration-6,6)
+   s.start(at,entry.offset+offset,duration)
+   u.sources.push(s)
+   s.onended=()=>{s.disconnect();amp.disconnect();fade.disconnect();u.sources=u.sources.filter(x=>x!==s)}
+  }
+  if(splice){
+   const [left,right,curve]=splice
+   phrase(anchor,0,left+6,false)
+   phrase(anchor+left,right,entry.span-right,true)
+   u.deepInput.gain.setValueCurveAtTime(Float32Array.from(curve),anchor+left,6)
+  }else phrase(anchor,0,span,false)
  }
  function schedule(item,buf,when,overlap,prior){
   if(!active())return
@@ -192,7 +238,7 @@ async function deepStart(u,skipIntro=false){
   if(item.phase+56*item.speed>buf.duration)throw Error('Короткий фрагмент Focus')
   s.connect(amp).connect(fade).connect(u.deepInput)
   if(overlap){
-   const curve=joins[(prior?deepBank.indexOf(prior):deepBank.length)+'-'+deepBank.indexOf(item)]
+   const curve=joins[(prior?deepBank.indexOf(prior):plan.entry)+'-'+deepBank.indexOf(item)]
    if(curve)u.deepInput.gain.setValueCurveAtTime(Float32Array.from(curve),at,6)
    fade.gain.setValueCurveAtTime(fadeIn,at,6)
   }
@@ -208,16 +254,27 @@ async function deepStart(u,skipIntro=false){
   cue.onended=async()=>{
    cue.disconnect();u.sources=u.sources.filter(x=>x!==cue)
    if(!active())return
+   u.current=item
    u.part=item.state===0||item.state===5?'Глубина':'Движение'
    show()
-   const following=plan.next()
-   try{schedule(following,await readDeep(following),at+50,true,item)}
-   catch{
+   // A failed download must not advance the plan past an unplayed clip.
+   // Leave headroom to schedule the cached take even on a stalled connection.
+   const following=u.pending||plan.next()
+   u.pending=following
+   const request=new AbortController()
+   u.request=request
+   const timeout=setTimeout(()=>request.abort(),35000)
+   try{
+    const audio=await readDeep(following,request.signal)
+    if(!active())return
+    schedule(following,audio,at+50,true,item)
+    u.pending=null
+   }catch{
     if(active()){
      toast('Повторяем фрагмент, пока загружается следующий')
      schedule(item,buf,at+50,true,item)
     }
-   }
+   }finally{clearTimeout(timeout);u.request=null}
   }
  }
  u.part=start?'Вход':'Глубина'

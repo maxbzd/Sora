@@ -10,11 +10,11 @@ with sync_playwright() as pw:
  p.on('console',lambda msg:print('Error',msg.text[:200],flush=True) if msg.type=='error' else None)
  p.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:3000/')
  play=p.locator('#play'); wait=p.wait_for_function; ev=p.evaluate
- play.click();wait('unit?.original && unit.sources.length===1 && playing && !loading')
+ play.click();wait('unit?.deep && unit.part==="Вход" && playing && !loading')
  print('start',ev('[unit.part,ctx.currentTime,ctx.state,document.body.scrollWidth,unit.sources.map(s=>s.buffer?.duration)]'),flush=True)
  p.locator('#timer').click();p.get_by_text('240 мин',exact=True).click();wait('limit===240')
  play.click();wait("ctx.state==='suspended'")
- p.locator('#next').click();wait('playing&&unit?.deep&&!loading&&unit.part==="Глубина"&&unit.sources.filter(s=>s.buffer).length===2')
+ p.locator('#next').click();wait('playing&&unit?.deep&&!loading&&unit.part==="Вход"&&unit.sources.filter(s=>s.buffer).length===2')
  print('skip',ev('[unit.part,ctx.currentTime,ctx.state,unit.sources.map(s=>s.buffer?.duration),limit,deadline]'),flush=True)
  p.locator('#mixer').click()
  p.locator('label input').first.press('Home');wait("bands[0]===0");p.locator('label input').first.press('End')
@@ -25,7 +25,7 @@ with sync_playwright() as pw:
   p.locator('#quick button').nth(i).click()
   wait('unit?.scene==='+str(i)+'&&loading===0')
   print(i,ev('[ctx.state, unit.sources.length,document.querySelector("#subtitle").innerText]'),flush=True)
- p.locator('#next').click();wait('unit?.deep &&!loading&&unit.part==="Глубина"&&unit.sources.filter(s=>s.buffer).length===2')
+ p.locator('#next').click();wait('unit?.deep &&!loading&&unit.part==="Вход"&&unit.sources.filter(s=>s.buffer).length===2')
  if len(sys.argv)==1:
   ev('''()=>{window.readings=[];let data=new Float32Array(2048);window.testInterval=setInterval(()=>{analysis.getFloatTimeDomainData(data);readings.push([ctx.currentTime,Math.sqrt(data.reduce((a,x)=>a+x*x,0)/data.length)])},100)}''')
   p.wait_for_timeout(108000)
