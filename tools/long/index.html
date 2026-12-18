@@ -1,0 +1,69 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><title>Sona • продолжение</title>
+<style>body{margin:5px auto;max-width:820px;background:#141416;color:#ebe8e6;font:16px system-ui}button,select{background:#ffc199;border:0;padding:5px 12px;border-radius:16px;font:inherit}button:disabled{opacity:.5}div{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #393936;padding:6px 0}p{color:#b6b3ac}</style>
+<select id="number" aria-label="Канал"></select> <button id="add">Продолжить</button> <span id="info"></span>
+<p>Стереозвук вкладки Endel · до конца четвёртого часа · почасовое сохранение</p><main></main>
+<script>
+const $=q=>document.querySelector(q), select=$('#number')
+const names=Array(6).fill('Focus').concat(['Relax','Sleep','Dynamic Focus','Deeper Focus','Study','Recovery','8D Odyssey','Spatial Orbit'])
+const origins=[1797585928266, 1797585970275, 1797586105933, 1797586161680, 1797586185570, 1797586194755, 1797586336052, 1797586351819, 1797586378703, 1797586480663, 1797586651476, 1797586671101, 1797586690973, 1797586698604]
+names.forEach((name,i)=>select.add(new Option((i+1)+' · '+name,i+1)))
+const nap=ms=>new Promise(r=>setTimeout(r,ms))
+$('#add').onclick=async()=>{
+ let stream
+ try{
+ const n=+select.value,tag=select.selectedOptions[0].text
+ if(!n||select.selectedOptions[0].disabled)return
+ stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:1},audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2},preferCurrentTab:false,selfBrowserSurface:'exclude',systemAudio:'exclude',monitorTypeSurfaces:'exclude'})
+ const v=stream.getVideoTracks()[0],a=stream.getAudioTracks()[0]
+ if(v.getSettings().displaySurface!=='browser'||!a)throw Error('Нужна вкладка со звуком')
+ v.stop()
+ const media=new MediaStream([a]), start=Date.now(), row=document.createElement('div')
+ const firstEnd=origins[n-1]+3600000
+ // Align to original session clock. Preserve any overlap with the first recorder.
+ const end=Math.max(firstEnd+10800000,start+7200000)
+ row.innerHTML='<strong>'+tag+'</strong><span></span><button>Завершить '+n+'</button>'
+ $('main').prepend(row)
+ let total=0,err='',done=false,queue=Promise.resolve(),current,block=2,clock
+ const status=()=>row.querySelector('span').textContent=err||(done?'Завершено':'Часть '+block)+' · '+Math.round((Date.now()-start)/1000)+' с · '+Math.round(total/1024)+' КБ'
+ function stop(){
+  if(done)return
+  done=true;clearTimeout(clock)
+  if(current?.state==='recording')current.stop()
+  a.stop();row.querySelector('button').disabled=true;status()
+ }
+ function part(){
+  let offset=0
+  const id=String(n).padStart(2,'0')+'-'+block+'-'+Date.now()+'.webm'
+  const recorder=new MediaRecorder(media,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:144000})
+  recorder.onerror=()=>{err='Ошибка записи';stop()}
+  recorder.ondataavailable=e=>{
+   if(!e.data.size||err)return
+   queue=queue.then(async()=>{
+    if(err)return
+    for(let i=0;;i++)try{
+      const r=await fetch('/'+id+'?offset='+offset,{method:'POST',body:e.data,signal:AbortSignal.timeout(8500)})
+      if(!r.ok)throw Error(r.status)
+      break
+    }catch(e){if(i>=4)throw e;await nap(500*(i+1))}
+    offset+=e.data.size;total+=e.data.size;status()
+   }).catch(e=>{err=String(e);stop()})
+   if(Date.now()>=end)stop()
+  }
+  recorder.start(3000);current=recorder
+  const deadline=block===4?end:firstEnd+(block-1)*3600000
+  clock=setTimeout(()=>{
+   if(done)return
+   if(block===4)return stop()
+   block++;part()
+   setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},1500)
+  },Math.max(0,deadline-Date.now()))
+  status()
+ }
+ row.querySelector('button').onclick=stop;a.onended=stop;part()
+ select.options[n-1].disabled=true
+ const next=Array.from(select.options).find(o=>!o.disabled)
+ if(next)select.value=next.value
+ $('#info').textContent=tag+' · '+a.getSettings().channelCount+' канала'
+ }catch(e){stream?.getTracks().forEach(t=>t.stop());$('#info').textContent=e.name+' '+e.message}
+}
+</script></html>

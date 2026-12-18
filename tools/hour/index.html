@@ -1,0 +1,46 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><title>Sona • запись звука</title>
+<style>body{margin:6vw auto;max-width:800px;background:#141416;color:#ebe8e6;font:17px system-ui}button{font-size:16px;cursor:pointer;padding:12px 22px;background:#ffc199;border:none;border-radius:20px}button:disabled{opacity:.5}article{border-top:1px solid #645448;padding:18px 0;display:flex;align-items:center;justify-content:space-between}small,p{color:#aa9d95}</style>
+<h1>Звук вкладок</h1><p>Выбери вкладку Endel и включи передачу звука. Сохраняется только стереозвук. Общий экран, окно и микрофон не записываются.</p>
+<button id="add">Добавить вкладку</button> <button id="stop">Завершить все</button>
+<p id="info"></p><main></main>
+<script>
+const $=q=>document.querySelector(q), jobs=[]
+$('#stop').onclick=()=>jobs.forEach(j=>j.stop())
+$('#add').onclick=async()=>{
+ let stream
+ try{
+ const options={video:{displaySurface:'browser',frameRate:1},audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2},preferCurrentTab:false,selfBrowserSurface:'exclude',systemAudio:'exclude',monitorTypeSurfaces:'exclude'}
+ stream=await navigator.mediaDevices.getDisplayMedia(options)
+ const v=stream.getVideoTracks()[0],a=stream.getAudioTracks()[0]
+ if(v.getSettings().displaySurface!=='browser'||!a)throw Error('Выбери вкладку со звуком')
+ v.stop()
+ const x=new MediaStream([a])
+ const n=jobs.length+1,id=Date.now()+'-'+n
+ const main=document.createElement('article')
+ main.innerHTML='<strong>Канал '+n+'</strong><span></span><button>Остановить '+n+'</button>'
+ $('main').append(main)
+ const recorder=new MediaRecorder(x,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:256000})
+ let bytes=0,err='',busy=Promise.resolve(),t=0,final=false
+ const display=()=>{main.querySelector('span').textContent=(err|| (final?'Сохранено ':'Запись '))+t.toFixed(0)+' с · '+Math.round(bytes/1024)+' КБ'}
+ recorder.ondataavailable=e=>{
+   if(!e.data.size)return; if(performance.now()-started>=3660000 && !final)stop()
+   t=(performance.now()-started)/1000
+   busy=busy.then(async()=>{
+    const res=await fetch('/take-'+id+'.webm',{method:'POST',body:e.data})
+    if(!res.ok)throw Error(res.status)
+    bytes+=e.data.size;display()
+   }).catch(e=>{err=e.message;display();stop()})
+ }
+ function stop(){if(recorder.state==='recording')recorder.stop();a.stop()}
+ recorder.onstop=()=>{final=true;display();main.querySelector('button').disabled=true}
+ main.querySelector('button').onclick=stop
+ a.onended=stop
+ const started=performance.now()
+ recorder.start(3000)
+ jobs.push({stop})
+ setTimeout(stop,61*60*1000)
+ $('#info').textContent='Автостоп через 61 мин. '+a.getSettings().channelCount+' канала.'
+ display()
+ }catch(e){stream?.getTracks().forEach(t=>t.stop());$('#info').textContent=e.name+' '+e.message}
+}
+</script></html>

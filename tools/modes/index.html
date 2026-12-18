@@ -1,0 +1,58 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><title>Sona • запись звука</title>
+<style>body{margin:6vw auto;max-width:800px;background:#141416;color:#ebe8e6;font:17px system-ui}button{font-size:16px;cursor:pointer;padding:12px 22px;background:#ffc199;border:none;border-radius:20px}button:disabled{opacity:.5}article{border-top:1px solid #645448;padding:18px 0;display:flex;align-items:center;justify-content:space-between}small,p{color:#aa9d95}</style>
+<h1>Звук вкладок</h1><p>Выбери вкладку Endel и включи передачу звука. Сохраняется только стереозвук. Общий экран, окно и микрофон не записываются.</p>
+<button id="add">Добавить вкладку</button> <button id="stop">Завершить все</button>
+<p id="info"></p><main></main>
+<script>
+const $=s=>document.querySelector(s)
+let source, current
+const labels="Relax|Focus|Colored Noises|Dynamic Focus|Study|Deeper Focus|8D Odyssey|Nature Elements|Spatial Orbit|Hibernation|Recovery|Wiggly Wisdom|Sleep|Rainy Outside|Wind Down|AI Lullaby|Deep Work|Attention Boost|Focus Timer|Anxiety Relief|Arousal|ASMR|Baby Sleep|Binaural Beats|Brain Massage|Chores|Create|Self Care|Read|Power Nap|Meditate|Wake Up|Tinnitus Relief".split('|')
+function finish(){if(current?.state==='recording')current.stop()}
+function stop(){finish();source?.stop();$('#info').textContent='Передача остановлена'}
+$('#stop').onclick=stop
+let index={}
+function begin(name){
+ finish()
+ if(source?.readyState!=='live')return
+ index[name]=(index[name]||0)+1;name+='-'+String(index[name]).padStart(2,'0');let id=Date.now()+'-'+name.replaceAll(' ','-')
+ const r=current=new MediaRecorder(new MediaStream([source]),{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:224000})
+ let chain=Promise.resolve(), bytes=0,t=performance.now()
+ let p=document.createElement('div')
+ p.style='padding:4px'
+ const meter=new AudioContext()
+ let a=meter.createMediaStreamSource(r.stream), ana=meter.createAnalyser()
+ a.connect(ana);ana.fftSize=2048
+ let buf=new Float32Array(2048),heard=0
+ const interval=setInterval(()=>{
+  ana.getFloatTimeDomainData(buf)
+  if(buf.some(v=>Math.abs(v)>.001))heard+=.1
+  if(r.state!=='recording'){clearInterval(interval);meter.close()}
+ },100)
+ 
+ $('main').prepend(p)
+ p.textContent=name+' • начало'
+ r.ondataavailable=ev=>{if(ev.data.size)chain=chain.then(async()=>{
+ let res=await fetch('/take-'+id+'.webm',{method:'POST',body:ev.data})
+ if(!res.ok)throw Error(res.status)
+ bytes+=ev.data.size;p.textContent=name+' • '+Math.round((performance.now()-t)/1000)+' с • '+Math.round(bytes/1024)+' КБ • '+Math.round(heard)+' звучит'
+ }).catch(err=>{p.textContent=name+' • '+err;stop()})}
+ r.start(1000)
+ setTimeout(()=>{if(r.state==='recording')r.stop()},155000)
+}
+$('#add').onclick=async()=>{
+ let stream
+ try{
+ const options={video:{displaySurface:'browser',frameRate:1},audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2},preferCurrentTab:false,selfBrowserSurface:'exclude',systemAudio:'exclude',monitorTypeSurfaces:'exclude'}
+ stream=await navigator.mediaDevices.getDisplayMedia(options)
+ const v=stream.getVideoTracks()[0],a=stream.getAudioTracks()[0]
+ if(v.getSettings().displaySurface!=='browser'||!a)throw Error('Выбери вкладку со звуком')
+ v.stop()
+ source=a;a.onended=stop;$('#add').disabled=true
+ $('#info').textContent='Звук подключён • до 73 мин • '+a.getSettings().channelCount+' канала'
+ for(let name of [...labels,'Завершить фрагмент']){
+ let b=document.createElement('button');b.style='font-size:14px;margin:2px;padding:10px';b.textContent=name;b.onclick=name===labels.at(-1)?()=>begin(name):name==='Завершить фрагмент'?finish:()=>begin(name);$('#info').before(b)
+ }
+ begin(labels[0]);setTimeout(stop,4400000)
+ }catch(e){stream?.getTracks().forEach(t=>t.stop());$('#info').textContent=e.message}
+}
+</script></html>
