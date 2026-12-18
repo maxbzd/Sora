@@ -1,0 +1,54 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Архив Focus</title>
+<style>body{background:#11121a;color:#fff;font:16px system-ui;max-width:760px;margin:32px auto}button{color:white;background:#47406e;border:0;padding:9px 16px;border-radius:20px;cursor:pointer}article{display:flex;justify-content:space-between;align-items:center;padding:5px;border-bottom:1px solid #313545}p{color:#ccc}#status{color:#e4d1ff}</style>
+<h1>Endel Focus · архив</h1><p>5 часов на канал · части по 30 минут · только звук выбранной вкладки</p>
+<button id="add">Добавить вкладку</button> <button id="end">Завершить все</button><p id="status"></p><main></main>
+<script>
+const $=s=>document.querySelector(s),jobs=[]
+const pad=n=>String(n).padStart(2,'0')
+$('#end').onclick=()=>jobs.forEach(j=>j.stop())
+$('#add').onclick=async()=>{
+ let stream
+ try{
+ const n=jobs.length+1
+ if(n>10)return
+ stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:1},audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2},selfBrowserSurface:'exclude',systemAudio:'exclude',monitorTypeSurfaces:'exclude'})
+ const v=stream.getVideoTracks()[0],a=stream.getAudioTracks()[0]
+ if(v.getSettings().displaySurface!=='browser'||!a)throw Error('Выбери вкладку Endel со звуком')
+ v.stop()
+ const media=new MediaStream([a]),id=Date.now()+'-'+pad(n)
+ const row=document.createElement('article')
+ row.innerHTML='<b>Focus '+pad(n)+'</b><span></span><button>Стоп '+n+'</button>'
+ $('main').append(row)
+ const rate=n===1?128000:48000,started=performance.now(),elapsed=()=>Math.round(performance.now()-started)
+ let current,done=false,error='',total=0,part=0
+ const render=()=>row.querySelector('span').textContent=(error||(done?'Сохранено':'Запись'))+' · '+Math.floor(elapsed()/1000)+' с · '+Math.round(total/1024)+' КБ · '+rate/1000+' кбит/с'
+ function stop(){if(done)return;done=true;if(current?.state==='recording')current.stop();a.stop();render()}
+ function run(){
+  const rec=new MediaRecorder(media,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:rate})
+  const index=++part
+  let busy=Promise.resolve(),offset=0,seq=0
+  rec.ondataavailable=e=>{
+   if(!e.data.size)return
+   const now=elapsed()
+   busy=busy.then(async()=>{
+    for(let k=0;;k++){
+     try{
+      const r=await fetch('/'+id+'/'+pad(index)+'/'+seq,{method:'POST',body:e.data,headers:{'X-ms':String(now),'X-offset':String(offset)}})
+      if(!r.ok)throw Error(r.status)
+      break
+     }catch(ex){if(k>=4||ex.message==='507')throw ex;await new Promise(r=>setTimeout(r,750))}
+    }
+    seq++;offset+=e.data.size;total+=e.data.size;render()
+   }).catch(ex=>{error=ex.message;stop();render()})
+   if(now>=18000000)stop()
+   else if(!done&&rec===current&&now>=index*1800000){run();rec.stop()}
+  }
+  rec.onerror=()=>{error='Ошибка записи';stop()}
+  current=rec;rec.start(4000)
+ }
+ row.querySelector('button').onclick=stop;a.onended=stop
+ run();jobs.push({stop});render()
+ $('#status').textContent='Каналов подключено — '+n
+ }catch(e){stream?.getTracks().forEach(t=>t.stop());$('#status').textContent=e.message}
+}
+</script>

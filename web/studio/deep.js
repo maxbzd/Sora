@@ -159,7 +159,8 @@ function deepMix(u){
  const paths=[input.connect(lo),input,input.connect(hi)].map(n=>n.connect(ctx.createGain()))
  paths.forEach((g,i)=>{g.gain.value=[0,1,0][i];g.connect(u.bus)})
  u.deepInput=ctx.createGain()
- u.deepInput.connect(input)
+ u.entrance=ctx.createGain()
+ u.deepInput.connect(u.entrance).connect(input)
  u.setMix=()=>{
   const [l,m,h]=bands
   ;[l-m,m,h-m].forEach((v,i)=>ramp(paths[i].gain,v,.06))
@@ -200,6 +201,32 @@ function rememberFocus(session){
  }
  try{localStorage.setItem('sona.starts.v1',JSON.stringify(recentStarts))}catch{}
 }
+// Alternate takes start mid-phrase. Keep the real first two seconds, then
+// hand off at the same playback position so every later join stays in time.
+// Only the short reference is cached. Each take is freshly decoded in readDeep.
+let entranceBuffer
+function focusEntrance(){
+ if(!entranceBuffer)entranceBuffer=(async()=>{
+  const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('entrance.mp3',AbortSignal.timeout(8000))
+  return ctx.decodeAudioData(bytes)
+ })().catch(()=>{entranceBuffer=null;return null})
+ return entranceBuffer
+}
+const referenceEntry={offset:6.45,span:185.57,gain:5.37}
+function blendEntrance(take,entry,reference){
+ const rate=take.sampleRate
+ if(!reference||reference.sampleRate!==rate||reference.duration<referenceEntry.offset+6)return false
+ const src=Math.round(rate*referenceEntry.offset),dst=Math.round(rate*entry.offset)
+ const scale=referenceEntry.gain/entry.gain
+ for(let ch=0;ch<take.numberOfChannels;ch++){
+  const a=reference.getChannelData(ch),b=take.getChannelData(ch)
+  for(let i=0;i<6*rate;i++){
+   const angle=Math.max(0,i-2*rate)*Math.PI/(8*rate)
+   b[dst+i]=a[src+i]*scale*Math.cos(angle)+b[dst+i]*Math.sin(angle)
+  }
+ }
+ return true
+}
 async function deepStart(u,session){
  const {seed,opening=0,route=-1,skip=false,version=1}=session
  const plan=new FocusPlan(seed,deepBank,joinErrors,opening,version)
@@ -208,11 +235,15 @@ async function deepStart(u,session){
  deepMix(u)
  const active=()=>!u.dead&&revision===u.serial
  const first=plan.next()
- const entry=focusOpenings[opening-1]||{offset:6.45,span:185.57,gain:5.37}
+ const entry=focusOpenings[opening-1]||referenceEntry
  const intro=async()=>{
-  if(opening)return readDeep(entry)
+  if(opening){
+   const [take,reference]=await Promise.all([readDeep(entry),focusEntrance()])
+   if(active())u.hasEntrance=blendEntrance(take,entry,reference)
+   return take
+  }
   const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('intro.mp3')
-  return mendFocus(await ctx.decodeAudioData(bytes),40,Math.round(6.45*ctx.sampleRate))
+  return mendFocus(await ctx.decodeAudioData(bytes),40,Math.round(entry.offset*ctx.sampleRate))
  }
  const [b,start]=await Promise.all([readDeep(first),skip?null:intro().catch(()=>{
   if(active())toast('Вступление недоступно. Начинаем с основной части')
@@ -222,6 +253,12 @@ async function deepStart(u,session){
  if(!active())return
  const anchor=ctx.currentTime+.08
  u.anchor=anchor
+ // Protect direct starts too, including a missing intro. The reference
+ // already has its own dynamics and needs no second fade.
+ if(!start||(opening&&!u.hasEntrance)){
+  u.entrance.gain.setValueAtTime(0,anchor)
+  u.entrance.gain.setValueCurveAtTime(fadeIn,anchor,6)
+ }
  const splice=start&&focusBranches[opening][route]
  const span=start?entry.span-(splice?splice[1]-splice[0]:0):0
  const firstAt=anchor+Math.max(0,span-6)
