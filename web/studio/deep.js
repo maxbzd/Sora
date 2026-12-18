@@ -2,9 +2,13 @@
 // Every step advances on the Web Audio clock. The queue is replenished by audio
 // callbacks, so a paused context cannot silently advance the composition.
 class FocusPlan {
- constructor(seed,bank,errors=joinErrors,opening=0) {
+ constructor(seed,bank,errors=joinErrors,opening=0,version=2) {
   this.seed=seed|0||123
-  this.bank=bank
+  // Preserve historical seeds and the fixed 25-minute export. The entry
+  // rows in the transition matrix always follow the complete current bank.
+  this.legacy=version===1
+  this.bank=this.legacy?bank.slice(0,40):bank
+  this.recent=this.legacy?15:24
   this.family=0
   this.state=5
   this.left=0
@@ -35,6 +39,18 @@ class FocusPlan {
   const from=last?this.bank.indexOf(last):this.entry
   const error=t=>this.errors[from+'-'+this.bank.indexOf(t)]
   pool=pool.filter(t=>error(t)<=2.5)
+  if(!this.legacy){
+   // Prefer material not heard in this pass through the current texture.
+   // Relax the longer history only when all remaining joins failed QC.
+   for(let window=this.recent-1;!pool.length&&window>=15;window--){
+    pool=this.bank.filter(t=>!this.history.slice(-window).includes(t)&&
+     (this.family?[3,4]:[0,5]).includes(t.state)&&error(t)<=2.5)
+   }
+   const min=Math.min(...pool.map(t=>this.uses.get(t)||0))
+   const unused=pool.filter(t=>(this.uses.get(t)||0)===min)
+   const smooth=unused.filter(t=>error(t)<=1.5)
+   pool=smooth.length?smooth:unused
+  }
   const matching=pool.filter(t=>t.state===this.state)
   if(matching.length)pool=matching
   const diverse=pool.filter(t=>t.channel!==last?.channel)
@@ -48,7 +64,7 @@ class FocusPlan {
   if(!chosen)throw Error('Нет перехода Focus')
   this.state=chosen.state;this.history.push(chosen)
   this.uses.set(chosen,1+(this.uses.get(chosen)||0))
-  if(this.history.length>15)this.history.shift()
+  if(this.history.length>this.recent)this.history.shift()
   this.left--;this.count++
   return chosen
  }
@@ -172,7 +188,7 @@ function freshFocus(skip){
   first=new FocusPlan(seed,deepBank,joinErrors,opening).next().file
   if(first!==recentStarts.first&&first!==unit?.current?.file)break
  }
- return {seed,opening,route,skip,first}
+ return {seed,opening,route,skip,first,version:2}
 }
 function rememberFocus(session){
  const {opening,route,skip,first}=session
@@ -185,8 +201,9 @@ function rememberFocus(session){
  try{localStorage.setItem('sona.starts.v1',JSON.stringify(recentStarts))}catch{}
 }
 async function deepStart(u,session){
- const {seed,opening=0,route=-1,skip=false}=session
- const plan=new FocusPlan(seed,deepBank,joinErrors,opening)
+ const {seed,opening=0,route=-1,skip=false,version=1}=session
+ const plan=new FocusPlan(seed,deepBank,joinErrors,opening,version)
+ u.version=version
  u.deep=true;u.seed=seed;u.skipIntro=skip;u.opening=opening;u.route=route
  deepMix(u)
  const active=()=>!u.dead&&revision===u.serial
@@ -195,7 +212,7 @@ async function deepStart(u,session){
  const intro=async()=>{
   if(opening)return readDeep(entry)
   const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('intro.mp3')
-  return mendFocus(await ctx.decodeAudioData(bytes),deepBank.length,Math.round(6.45*ctx.sampleRate))
+  return mendFocus(await ctx.decodeAudioData(bytes),40,Math.round(6.45*ctx.sampleRate))
  }
  const [b,start]=await Promise.all([readDeep(first),skip?null:intro().catch(()=>{
   if(active())toast('Вступление недоступно. Начинаем с основной части')

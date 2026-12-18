@@ -1,6 +1,6 @@
 const fs=require('fs'),Plan=require('../../web/studio/deep.js')
 const [b,e]=['bank','errors'].map(x=>JSON.parse(fs.readFileSync('web/studio/long/'+x+'.js','utf8').split('=')[1]))
-const p=new Plan(52120651,b,e)
+const p=new Plan(52120651,b,e,0,1)
 let seq=Array.from({length:27},()=>[b.indexOf(p.next()),p.family])
 fs.writeFileSync('tools/audio/plan.json',JSON.stringify(seq))
 console.log(seq.map(x=>x[0]))

@@ -14,7 +14,7 @@ code=code.replace("""  const r=await fetch('audio/'+t.file)
   for(let i=0;i<data.length;i++)data[i]=raw.charCodeAt(i)
   const b=await ctx.decodeAudioData(data.buffer)""")
 code="window.focusAudio='"+base64.b64encode((root/'reference.mp3').read_bytes()).decode()+"';\n"+code
-html=read('index.html').replace('?v=38','').replace('<link rel="stylesheet" href="studio.css">','<style>'+read('studio.css')+'</style>')
+html=read('index.html').replace('?v=39','').replace('<link rel="stylesheet" href="studio.css">','<style>'+read('studio.css')+'</style>')
 for name,v in [('library.js',read('library.js')),('long/bank.js',read('long/bank.js')),('long/openings.js',read('long/openings.js')),('long/branches.js',read('long/branches.js')),('long/errors.js',read('long/errors.js')),('long/joins.js',read('long/joins.js')),('long/extended.js',read('long/extended.js')),('deep.js',read('deep.js')),('scenes.js',read('scenes.js')),('studio.js',code),('art.js',read('art.js'))]:
  html=html.replace('<script src="'+name+'"></script>','<script>\n'+v+'\n</script>')
 with open('Sona-Studio.html','wb') as out:

@@ -421,7 +421,7 @@ function mixer(){
    })
    if(withIntro)textLine(earlyMix?'При следующем запуске через 2–4 секунды начнётся переход к другой части того же дубля.':'При следующем запуске вступление прозвучит целиком. Стрелки выбирают новый дубль.')
    if(unit?.deep&&!loading)button(content,savedFocus?'Заменить сохранённый сеанс':'Сохранить этот сеанс',()=>{
-    savedFocus={seed:unit.seed,opening:unit.opening,route:unit.route,skip:unit.skipIntro,bands:[...bands]}
+    savedFocus={version:unit.version,seed:unit.seed,opening:unit.opening,route:unit.route,skip:unit.skipIntro,bands:[...bands]}
     try{localStorage.setItem('sona.savedFocus',JSON.stringify(savedFocus))}
     catch{toast('Сохранено до закрытия страницы')}
     mixer()

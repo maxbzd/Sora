@@ -28,11 +28,12 @@ for name,var in [('bank','deepBank'),('extended','extended')]:
    t['gain']=trim(int(i),t['file'],l,peak)
  store('long/'+name+'.js','const '+var+'=',obj)
  if name=='bank':
+  focus_bank=obj
   p=root/'long/sources.csv'
   lines=list(csv.reader(p.open(encoding='utf-8-sig'),delimiter=';'))
   for row,t in zip(lines[1:],obj):row[-1]=t['gain']
-  with p.open('w',encoding='utf-8-sig') as h:csv.writer(h,delimiter=';').writerows(lines)
+  with p.open('w',encoding='utf-8-sig') as h:csv.writer(h,delimiter=';',lineterminator='\n').writerows(lines)
 with (root/'balance.csv').open('w',encoding='utf-8-sig') as h:
- w=csv.writer(h,delimiter=';');w.writerow(['Режим','Файл','До, LUFS','Пик, дБFS','Поправка, дБ','После, LUFS (расчёт)']);w.writerows(out)
+ w=csv.writer(h,delimiter=';',lineterminator='\n');w.writerow(['Режим','Файл','До, LUFS','Пик, дБFS','Поправка, дБ','После, LUFS (расчёт)']);w.writerows(out)
 print(len(out))
-for q in [out[:149],out[149:189],out[189:]]:print(np.percentile([i[-1] for i in q],[0,50,100]),max(x[3]+x[4] for x in q))
+for q in [out[:149],out[149:149+len(focus_bank)],out[149+len(focus_bank):]]:print(np.percentile([i[-1] for i in q],[0,50,100]),max(x[3]+x[4] for x in q))
