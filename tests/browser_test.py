@@ -12,7 +12,7 @@ with sync_playwright() as pw:
  play=p.locator('#play'); wait=p.wait_for_function; ev=p.evaluate
  play.click();wait('unit?.original && unit.sources.length===1 && playing && !loading')
  print('start',ev('[unit.part,ctx.currentTime,ctx.state,document.body.scrollWidth,unit.sources.map(s=>s.buffer?.duration)]'),flush=True)
- p.locator('#timer').click();p.get_by_text('240 мин',exact=True).click();wait('limit===240')
+ p.click('#mixer');p.locator('#timer').click();p.get_by_text('240 мин',exact=True).click();wait('limit===240')
  play.click();wait("ctx.state==='suspended'")
  p.locator('#next').click();wait('playing&&unit?.deep&&!loading&&unit.part==="Глубина"&&unit.sources.filter(s=>s.buffer).length===2')
  print('skip',ev('[unit.part,ctx.currentTime,ctx.state,unit.sources.map(s=>s.buffer?.duration),limit,deadline]'),flush=True)
@@ -22,6 +22,7 @@ with sync_playwright() as pw:
  p.locator('#content button').filter(has_text='Длинный сеанс').click();wait('unit?.deep&&unit.part==="Вход"&&!loading')
  p.locator('#close').click()
  for i in [2,3,4,1,0]:
+  if p.locator('#choose').is_visible():p.click('#choose')
   p.locator('#quick button').nth(i).click()
   wait('unit?.scene==='+str(i)+'&&loading===0')
   print(i,ev('[ctx.state, unit.sources.length,document.querySelector("#subtitle").innerText]'),flush=True)

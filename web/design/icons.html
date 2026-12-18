@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080808">
+<link rel="icon" href="data:,">
+<title>Sona · Выбор иконок</title>
+<link rel="stylesheet" href="icons.css">
+<style id="motion">
+.sample g[class]{transform-origin:24px 24px}
+.sample .layer{--pose:translateY(-4px)}
+.sample .align{--pose:scale(.86)}
+.sample .inward{--pose:scale(.76)}
+.sample .iris{--pose:rotate(42deg)}
+.sample .field{--pose:scaleX(.78)}
+.sample g.twinkle{--pose:scale(.55);transform-origin:34px 13px}
+.sample .rise{--pose:translateY(-3px)}
+.sample .wave{--pose:translateX(3px)}
+.sample .orbit{--pose:rotate(-18deg)}
+.sample .dream{--pose:translateY(-4px)}
+.sample .buoy{--pose:translate(-2px,-2px)}
+@media(prefers-reduced-motion:no-preference){
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g[class]{animation:traceIcon 3.6s ease-in-out infinite}
+ @keyframes traceIcon{50%{transform:var(--pose,none)}}
+}
+</style>
+<body>
+<header>
+ <a href="./" aria-label="Открыть плеер Sona">SONA</a>
+ <div class="sizes" role="group" aria-label="Размер иконок">
+  <button aria-pressed="true">Крупно</button>
+  <button aria-pressed="false">Как в плеере</button>
+ </div>
+</header>
+<main>
+ <div class="intro">
+  <h1>Выбор иконок</h1>
+  <p>Наведи курсор или коснись иконки.<br>Выбери по одному знаку для каждого режима.</p>
+ </div>
+ <div id="sheet"></div>
+ <footer>
+  <output aria-live="polite"></output>
+  <button class="copy" disabled>Скопировать выбор</button>
+ </footer>
+</main>
+<dialog aria-label="Примерка в плеере">
+ <iframe title="Плеер Sona" allow="fullscreen"></iframe>
+ <div class="trybar">
+  <button id="back">← <span>К сравнению</span></button>
+  <div id="mini"></div>
+  <button id="choose">Выбрать</button>
+ </div>
+</dialog>
+<script src="icons.js"></script>
+</body></html>

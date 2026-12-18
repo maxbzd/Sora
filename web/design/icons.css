@@ -1,0 +1,74 @@
+@font-face{font-family:Manrope;src:url(../studio/Manrope.ttf)}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1240px;padding:0 5vw;color:#fafafa;background:#080808;font:14px Manrope,sans-serif;min-height:100dvh}
+button,a{font:inherit;color:inherit;cursor:pointer;border:none;background:none;text-decoration:none;padding:0}
+button:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:3px}
+header,.intro,.heading,footer,.trybar{display:flex;align-items:center;justify-content:space-between}
+header{padding:clamp(18px,3vh,38px) 0}
+header a{font-weight:650;letter-spacing:.43em}
+.sizes{border-radius:30px;padding:3px;background:#181818;display:flex}
+.sizes button{border-radius:24px;padding:9px 17px;color:#aaa;font-size:13px}
+.sizes [aria-pressed=true]{background:#353535;color:white}
+.intro{margin:2vh 0 4vh;align-items:end}
+h1,h2,p{margin:0}
+h1{font-size:clamp(32px,3.6vw,56px);font-weight:450;letter-spacing:-.05em;line-height:1.15}
+p{color:#aaa;line-height:1.6}
+.row{border-top:1px solid #303030;padding:2.4vh 0}
+h2{font-size:clamp(20px,1.7vw,26px);font-weight:500;letter-spacing:-.04em}
+.try{color:#bbb;font-size:13px;padding:7px 0}
+.try:hover{color:white}
+.try span{margin-left:5px}
+.options{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:1.7vh}
+.option{display:grid;position:relative;grid-template-rows:1fr auto;align-items:center;justify-items:center;background:#101010;border-radius:14px;padding:16px 5px;height:clamp(144px,20vh,222px);color:#bbb;font-size:13px;border:1px solid #1b1b1b;transition:background .3s,border-color .3s}
+.option:hover{background:#181818;color:white;border-color:#474747}
+.number{position:absolute;top:13px;left:16px;color:#888;font-size:12px;font-variant-numeric:tabular-nums}
+.drawing{color:white;display:grid;place-items:center}
+.sample{display:block;width:clamp(58px,7.8vh,86px);overflow:visible;transition:width .3s;stroke-width:1.75}
+.small .sample,#mini .sample{width:clamp(26px,2.2vw,38px);stroke-width:1.95}
+.option[aria-pressed=true]{border-color:#eee;color:white;background:#191919}
+.option[aria-pressed=true]::after{content:"✓";color:black;background:white;border-radius:50%;position:absolute;top:12px;right:12px;width:18px;line-height:18px;font-size:12px}
+.option[aria-pressed=true] .number{color:white}
+footer{border-top:1px solid #303030;margin-top:1.6vh;padding:2.4vh 0 4vh}
+output{white-space:pre;color:#ccc}
+.copy,#choose{padding:12px 20px;background:white;color:#111;border-radius:30px;font-weight:600}
+.copy:disabled{background:#1c1c1c;color:#888;cursor:default}
+body:has(dialog[open]){overflow:hidden}
+dialog{width:100%;height:100dvh;max-height:none;max-width:none;background:black;border:0;color:white;padding:0}
+dialog[open]{display:grid;grid-template-rows:1fr auto}
+iframe{border:0;width:100%;height:100%;min-height:0}
+.trybar{padding:10px 4vw;background:#101010;border-top:1px solid #333}
+#mini{display:flex;gap:8px}
+#mini button{color:#999;padding:10px;border-radius:9px}
+#mini button:hover,#mini [aria-pressed=true]{color:white;background:#303030}
+@media(max-width:740px){
+ body{padding:0 4vw}
+ .sizes button,.try{font-size:11px}
+ .sizes button{padding:7px 10px}
+ .intro{display:block;margin:14px 0 24px}
+ p{font-size:12px;margin-top:12px}
+ .options{gap:5px}
+ .option{padding:12px 0;height:136px;font-size:clamp(8px,2.1vw,12px);border-radius:8px}
+ .number{top:8px;left:7px;font-size:10px}
+ .option[aria-pressed=true]::after{top:7px;right:5px;width:13px;line-height:13px;font-size:9px}
+ .sample{width:10.5vw;stroke-width:2}
+ .small .sample{width:26px}
+ footer{font-size:11px;gap:10px}
+ .copy,#choose{padding:10px 12px}
+ #back span{display:none}
+ #back{font-size:22px}
+ #mini{gap:0}
+ #mini button{padding:7px}
+ #mini .sample{width:21px}
+ #choose{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#mini button{display:flex;align-items:center;gap:8px}
+#mini span{font:12px Manrope;opacity:.8}
+@media(max-width:740px){
+ #mini button{flex-direction:column-reverse;gap:3px;padding:5px 7px}
+ #mini span{font-size:10px}
+}
+@media(max-width:360px){
+ #mini button{padding:4px}
+ .trybar{padding-inline:8px}
+}

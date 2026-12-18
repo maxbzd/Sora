@@ -52,10 +52,23 @@ function updateElapsed(){
  const el=$('#elapsed')
  if(el&&unit?.anchor!=null)el.textContent=format(Math.max(0,ctx.currentTime-unit.anchor)%(unit.period||Infinity))
 }
+// Listening mode fades the controls only on fine-pointer displays.
+let idleTimer
+function resetIdle(){
+ document.body.classList.remove('listening')
+ clearTimeout(idleTimer)
+ if(playing&&!dlg.open)idleTimer=setTimeout(()=>{
+  if(playing&&!document.querySelector('dialog[open]')&&!nav?.classList.contains('expanded')&&!document.querySelector(':focus-visible'))document.body.classList.add('listening')
+ },5200)
+}
+for(const event of ['pointermove','pointerdown','keydown','focusin'])document.addEventListener(event,resetIdle,{passive:true})
+dlg.addEventListener('close',resetIdle)
 function show(){
  shape=families[mainIndex()]
  document.documentElement.style.setProperty('--accent',hues[mainIndex()])
- $('h1').textContent=record&&!record.direct&&!timed()?record.g.name:titles[mainIndex()]
+ $('#modeTitle').textContent=record&&!record.direct&&!timed()?record.g.name:titles[mainIndex()]
+
+ if(!playing||!document.body.classList.contains('listening'))resetIdle()
  const caption=timed()?'Endel · '+record.g.name+' · '+record.minutes+' мин':record?.direct?(record.i===11?'Endel · Colored Noises · '+record.t.label:'Записи Endel · '+record.g.name):record?'Endel · Запись '+pad(record.t.n)+' · '+format(record.t.seconds)
   :mode===0?'Endel Focus · '+(focusProfile==='recording'?'Исходная запись':unit?.deep?unit.part:'Длинный сеанс')
   :'Записи Endel · '+profiles[mode]
@@ -66,19 +79,20 @@ function show(){
  }
  $$('#quick button').forEach((b,i)=>b.setAttribute('aria-pressed',!record&&i===mode))
  $('#library').classList.toggle('active',!!record&&!record.direct&&!timed())
- $('#allModes').setAttribute('aria-pressed',!timed()&&(!record||!!record.direct))
- $('#scenarios').setAttribute('aria-pressed',timed())
+ if($('#scenarios'))$('#allModes').setAttribute('aria-pressed',!timed()&&(!record||!!record.direct))
+ $('#scenarios')?.setAttribute('aria-pressed',timed())
  updateProgress()
  $('#play').innerHTML=svg(playing?'pause':'play');$('#play').title=playing?'Пауза':'Играть'
  $('#next').innerHTML=svg(timed()?'library':'mix')
- $('#next').title=!record&&mode===0&&focusProfile==='recording'?'Перейти к длинному сеансу Endel':timed()?'Выбрать сценарий':record?'Следующая запись':'Новый вариант'
+ if($('#next').closest('.volume'))$('#next').hidden=timed()
+ else $('#next').title=!record&&mode===0&&focusProfile==='recording'?'Перейти к длинному сеансу Endel':timed()?'Выбрать сценарий':record?'Следующая запись':'Новый вариант'
  $('#mute').innerHTML=svg(level?'volume':'muted');$('#mute').title=level?'Выключить звук':'Включить звук'
  $('#volumePct').textContent=Math.round(level*100)+'%'
  $('#vol').value=Math.round(level*100);$('#vol').style.setProperty('--v',$('#vol').value+'%')
 }
 $('#allModes').onclick=()=>browse(false)
-$('#scenarios').onclick=()=>browse(true)
-modes.forEach((n,i)=>button(nav,svg(icons[i])+n,()=>{if(!record&&i===mode)return;leaveSession();record=null;mode=i;change()}))
+if($('#scenarios'))$('#scenarios').onclick=()=>browse(true)
+if(nav)modes.forEach((n,i)=>button(nav,svg(icons[i])+n,()=>{if(!record&&i===mode)return;leaveSession();record=null;mode=i;change()}).setAttribute('aria-label',n))
 function setVolume(v){
  if(level)previous=level
  level=v;try{localStorage.setItem('sona.volume.v2',String(v))}catch{}
@@ -378,7 +392,8 @@ function slider(name,arr,i,fn){
  content.append(label)
 }
 function mixer(){
- openPanel('Микшер')
+ openPanel(window.sonaStage?.addSettings?'Настройки':'Микшер')
+ window.sonaStage?.addSettings?.(content)
  if(timed()){
   textLine('Вступление проигрывается один раз. Основной фрагмент повторяется с плавным переходом.')
   button(content,'Настроить сценарий',()=>configure(record.i,record.minutes))
@@ -438,6 +453,7 @@ function mixer(){
   }))
  }
  content.append(document.createElement('hr'))
+ if(!timed()){content.append(timerControl);tick()}
  button(content,'Анимация <span>'+(still?'Выкл':'Вкл')+'</span>',()=>{still=!still;mixer()})
 }
 $('#mixer').onclick=mixer
@@ -451,7 +467,7 @@ function takes(i){
  g.takes.forEach((t,j)=>button(content,'<span>'+pad(t.n)+'　'+t.label+(t.similar?'<small>Похожие фрагменты · '+t.similar+'</small>':'')+'</span><small>'+format(t.seconds)+'</small>',()=>choose(i,j),record?.t===t))
 }
 function catalog(scenario=false){
- openPanel('Записи Endel')
+ openPanel('Фонотека')
  const tabs=document.createElement('div');tabs.className='tabs';content.append(tabs)
  button(tabs,'Режимы · 16',()=>catalog(false),!scenario)
  button(tabs,'Сценарии · 17',()=>catalog(true),scenario)
@@ -459,6 +475,54 @@ function catalog(scenario=false){
  groups.forEach((g,i)=>{if(g.scenario===scenario)button(content,g.name+'<small>'+(scenario?format(g.takes[0].seconds):g.takes.length+'　›')+'</small>',()=>scenario?choose(i,0):takes(i),record?.i===i)})
 }
 $('#library').onclick=()=>catalog(record?.g.scenario)
-$('#timer').onclick=timerPanel
+const timerControl=document.createElement('button')
+timerControl.id='timer'
+timerControl.innerHTML='<span id="time">Таймер</span>'+svg('chevron')
+timerControl.onclick=timerPanel
 setInterval(tick,250)
 show()
+
+if(nav){
+const chooser=$('#choose')
+function quickOpen(open){
+ chooser.setAttribute('aria-expanded',open)
+ nav.classList.toggle('expanded',open)
+ resetIdle()
+}
+chooser.onclick=()=>{
+ const open=!nav.classList.contains('expanded')
+ quickOpen(open)
+ if(open)(nav.querySelector('[aria-pressed=true]')||nav.firstElementChild).focus({preventScroll:true})
+}
+document.addEventListener('click',e=>{
+ if(nav.classList.contains('expanded')&&!chooser.contains(e.target))quickOpen(false)
+})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&nav.classList.contains('expanded')){quickOpen(false);chooser.focus()}
+})
+nav.addEventListener('focusout',e=>{
+ if(!nav.contains(e.relatedTarget)&&e.relatedTarget!==chooser)quickOpen(false)
+})
+
+// Match the five shortcuts without starting sound while the player is paused.
+function stepMode(direction){
+ const buttons=[...nav.children]
+ const i=buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true')
+ buttons[i<0?(direction>0?0:buttons.length-1):(i+direction+buttons.length)%buttons.length].click()
+}
+$('#previousMode').onclick=()=>stepMode(-1)
+$('#followingMode').onclick=()=>stepMode(1)
+document.addEventListener('keydown',e=>{
+ if(dlg.open||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.matches('input,textarea,select'))return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault()
+  if(!e.repeat)stepMode(e.key==='ArrowLeft'?-1:1)
+ }
+ if((e.key==='ArrowDown'||e.key==='ArrowUp')&&nav.classList.contains('expanded')){
+  e.preventDefault()
+  const buttons=[...nav.children]
+  buttons[(buttons.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()
+ }
+})
+
+}

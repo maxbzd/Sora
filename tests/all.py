@@ -30,6 +30,7 @@ with sync_playwright() as pw:
   p.click('#scenarios');p.click('[data-index="%s"]'%i);p.click('.primary')
   wait('mainIndex()==='+str(i)+'&&playing&&!loading&&unit?.serial===revision&&timed()')
   print('scene',i,ev('[unit.sources.length,limit]'),flush=True)
+ if p.locator('#choose').is_visible():p.click('#choose')
  p.click('#quick button');wait('unit?.deep&&!loading&&!timed()')
  assert ev('unit.skipIntro&&limit===0&&unit.part==="Глубина"')
  assert not errors, errors

@@ -1,0 +1,490 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>Sona · Коллекция движений</title>
+<style>
+*{box-sizing:border-box}body{background:#000;color:white;margin:0 auto;padding:3vw;max-width:1560px;font:16px Arial}
+header,nav{display:flex;align-items:center;gap:15px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:30px}
+strong{font-size:30px;letter-spacing:-1px}a,button{color:#bbb;font:inherit;background:none;border:none;cursor:pointer;text-decoration:none;padding:6px}
+button[aria-pressed=true],button:hover,a:hover{color:white;text-decoration:underline;text-underline-offset:6px}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1px;background:black}
+figure{border-top:1px solid #222;background:black;margin:0;padding:10px 0 25px;text-align:center}canvas{width:100%;display:block}figcaption{margin-top:6px}
+</style><header><strong>sona</strong><nav><button aria-pressed=true>Режимы · 16</button><button>Сценарии · 17</button><button id=toggle></button></nav><a href="studio/">Открыть плеер ↗</a></header><section></section>
+<script>
+const {sin,cos,PI,exp}=Math,tau=PI*2
+let pen,width=640,r=155,energy=1,f0=0,f1=0,f2=0
+const titles=[
+ 'Фокус','Поток','Глубокий фокус','Учёба','8D Одиссея','Орбита',
+ 'Покой','Восстановление','Спячка','Игра форм','Природа','Цветные шумы',
+ 'Сон','Дождь за окном','Вечерний покой','Колыбельная',
+ 'Глубокая работа','Быстрый фокус','Таймер фокуса','Снятие тревоги','Пробуждение чувств','АСМР',
+ 'Детский сон','Бинауральные ритмы','Массаж для мозга','Домашние дела','Творчество',
+ 'Забота о себе','Чтение','Дневной сон','Медитация','Пробуждение','Шум в ушах'
+]
+let opacity=1
+function stroke(alpha,w=1){
+ pen.globalAlpha=alpha*opacity
+ pen.lineWidth=w*1.65/r
+ pen.stroke()
+}
+function line(x,y,X,Y,a=.35,w=1){
+ pen.beginPath();pen.moveTo(x,y);pen.lineTo(X,Y);stroke(a,w)
+}
+function ring(x,y,R,a=.5,w=1,start=0,end=tau){
+ pen.beginPath();pen.arc(x,y,R,start,end);stroke(a,w)
+}
+function point(x,y,R,a=1){
+ pen.beginPath();pen.arc(x,y,R,0,tau)
+ pen.globalAlpha=a*opacity;pen.fill()
+}
+function cross(x,y,d,a){
+ line(x-d,y,x+d,y,a);line(x,y-d,x,y+d,a)
+}
+let focusTime=0, accent=0, baseline=0
+// Independent layers share a lattice. Leading and trailing edges have
+// separate arrival times so that the incoming marks stretch in flight.
+function instrument(){
+ const cycle=Math.floor(focusTime/15)
+ const t=focusTime%15
+ const c=Math.min(.65,width/(5.2*r))
+ const clamp=x=>Math.min(1,Math.max(0,x))
+ const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
+ const mix=(a,b,u)=>a+(b-a)*u
+ const gate=(s,len)=>ease(s/.14)*ease((len-s)/.24)
+ const pulse=energy*accent
+ const box=(x,y,w,h,a,angle=0)=>{
+  if(a<=0)return
+  pen.save()
+  pen.translate(x*c,y*c);pen.rotate(angle)
+  pen.beginPath();pen.rect(-w*c/2,-h*c/2,w*c,h*c)
+  stroke(a,1.23+.65*pulse)
+  pen.restore()
+ }
+ pen.beginPath();pen.rect(-2.32*c,-1.56*c,4.64*c,3.12*c);pen.clip()
+ for(let i=-1.5;i<=1.5;i++){
+  line(i*c,-1.56*c,i*c,1.56*c,.18)
+  line(-2.32*c,i*c,2.32*c,i*c,.18)
+ }
+
+ function arrival(s,axis,lane,dir){
+  if(s<0||s>1.35)return
+  const edge=axis?1.7:2.46
+  const head=mix(edge,.926,1-(1-clamp(s/.46))**3)
+  const tail=mix(edge,1.074,ease((s-.105)/.42))
+  const pos=dir*(head+tail)/2
+  const length=tail-head, thin=.047+.1*ease((s-.42)/.22)
+  const angle=PI/4*ease((s-.64)/.4)
+  box(axis?lane:pos,axis?pos:lane,axis?thin:length,axis?length:thin,.92*gate(s,1.35),angle)
+ }
+ function flight(s,dir){
+  for(let i=-1;i<=1;i++){
+   arrival(s-.076*(1+i),true,i,dir)
+   arrival(s-.31-.065*(1-i),true,i,-dir)
+  }
+  arrival(s-.14,false,0,-1)
+  arrival(s-.26,false,0,1)
+ }
+ function field(s,len,mode){
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+   const u=s-.085*(i+j+2),a=gate(u,len)
+   if(!a)continue
+   const x=i*c,y=j*c
+   if(mode===0){
+    const d=c*(.018+.07*ease(u/.33)+pulse*.032)
+    pen.save();pen.translate(x,y);pen.rotate(PI/4*ease((u-len+.68)/.43))
+    cross(0,0,d,.79*a);pen.restore()
+   }else if(mode===1){
+    if((i+j)%2===0)continue
+    const d=.15*c*a
+    for(let k=-1;k<=1;k++){
+     const Y=y+k*c*.115*ease(u/.45)
+     line(x-d,Y,x+d,Y,.81*a,1.25)
+    }
+   }else point(x,y,c*(.014+.014*pulse),a*.84)
+  }
+ }
+ function fall(s,x,dir){
+  if(s<0||s>2.15)return
+  const front=mix(-2,1.49,clamp(s/.58)**2)
+  const back=mix(-2,.51,ease((s-.32)/.68))
+  const y=dir*((front+back)/2-ease((s-1.16)/.36))
+  const shrink=ease((s-1.54)/.53)
+  box(x*(1-shrink),y,(1-.85*shrink),Math.max(.02,front-back)*(1-.85*shrink),.94*gate(s,2.15),shrink*PI/4)
+ }
+ function pair(s,dir){
+  for(const side of [-1,1]){
+   const u=s-(side+1)*.07
+   if(u<0||u>2.28)continue
+   const open=ease(u/.4), close=ease((u-.52)/.48)
+   const travel=ease((u-1.1)/.93)
+   const d=mix(.5,1.1,close)*(1-travel)
+   const size=.15+1.82*open*(1-close)
+   box(side*d,side*dir*d,size,size,.9*gate(u,2.28),travel*PI*.75)
+  }
+ }
+ function chain(s){
+  for(let i=-2;i<=2;i++){
+   const u=s-.084*(i+2)
+   if(u<0||u>2.65)continue
+   const x=i*.38,y=.42*sin(i*1.4+u*5)*ease(u/.5)*(1-ease((u-1.32)/.51))
+   const a=gate(u,2.65),d=.065+.09*ease(u/.46)
+   if(i%2)point(x*c,y*c,c*.035,a)
+   else box(x,y,d,d,a,ease((u-.46)/.94)*PI/2)
+  }
+ }
+ // A travelling crest hands the motion to five separate notes.
+ function ribbon(s,dir){
+  if(s<0||s>2.84)return
+  const front=mix(-2.65,2.65,ease(s/1.73))
+  const tail=mix(-2.65,2.65,ease((s-.54)/1.73))
+  const amplitude=.31+.12*pulse+.08*f1
+  const wave=x=>amplitude*sin(x*3.6-s*4)*cos(x*.62)
+  pen.save()
+  pen.scale(dir,1)
+  for(let j=0;j<2;j++){
+   pen.beginPath()
+   for(let i=0;i<=64;i++){
+    const u=i/64,x=mix(tail,front,u)
+    pen.lineTo(x*c,(wave(x)+j*.12*sin(PI*u))*c)
+   }
+   stroke(j?.46:.92,1.35)
+  }
+  point(front*c,wave(front)*c,(.038+.024*pulse)*c)
+  for(let i=-2;i<=2;i++){
+   const x=i*.77
+   const a=ease((front-x)/.46)*ease((2.64+i*.09-s)/.39)
+   if(!a)continue
+   const lift=1-ease((tail-x+.36)/.77)
+   const y=wave(x)*lift*c,d=c*a*(.058+.043*pulse)
+   if(i%2)ring(x*c,y,d,.92*a,1.4)
+   else line(x*c,y-d,x*c,y+d,a,1.6)
+  }
+  pen.restore()
+ }
+ // Carry the previous ending over the seam, including the initial still.
+ // Keep the outgoing layer in its original coordinate system at the seam.
+ for(const offset of [0,1]){
+  const s=t+15*offset, phrase=cycle-offset
+  if(s>16.6)continue
+  const dir=phrase%2?-1:1
+  pen.save()
+  pen.scale(dir,1)
+  field(s-14.17,2.03,1);fall(s-14.53,0,1)
+  if(offset===0){
+   const variation=Math.abs(phrase%3)
+   flight(s-1.22,1);field(s-2.48,1.98,0)
+   pair(s-3.01,-1)
+   if(variation===1)chain(s-4.63)
+   else ribbon(s-4.48,variation===2?-1:1)
+   if(variation===2){
+    field(s-6.54,1.42,2);fall(s-6.99,0,-1)
+   }else{
+    fall(s-6.61,-1,1);fall(s-6.97,1,-1)
+   }
+   field(s-7.77,1.49,1);flight(s-8.91,-1)
+   pair(s-10.06,1);field(s-10.96,1.87,0)
+   if(variation===1)ribbon(s-11.92,-1)
+   else chain(s-12.02)
+  }
+  pen.restore()
+ }
+}
+// The order below matches the catalogue in scenes.js. Distances are in
+// stage radii. Clocks advance in seconds only while a scene is visible.
+const pictures=(()=>{
+ const loop=x=>x-Math.floor(x)
+ const bell=x=>sin(PI*x)**2
+ const tilt=(a,draw)=>{pen.save();pen.rotate(a);draw();pen.restore()}
+ function path(at,a=.8,w=1,n=96){
+  pen.beginPath()
+  for(let j=0;j<=n;j++)pen.lineTo(...at(j/n))
+  stroke(a,w)
+ }
+ function ellipse(x,y,w,h,a=.7,angle=0){
+  pen.beginPath();pen.ellipse(x,y,w,h,angle,0,tau);stroke(a)
+ }
+ function polygon(n,R,angle,a){
+  path(u=>[R*cos(angle+tau*u),R*sin(angle+tau*u)],a,1.25,n)
+ }
+ function stars(t,count=20){
+  for(let i=1;i<=count;i++){
+   const x=1.16*sin(23*i),y=.92*cos(47*i)
+   if(x*x+y*y>.45)point(x,y,.006+.005*sin(i)**2,.58+.35*cos(i+t))
+  }
+ }
+ function flow(t){
+  // Three packets chase each other, briefly aligning on each downstroke.
+  for(let i=0;i<3;i++){
+   const u=loop(t*.32+i/3),d=.18+.8*u
+   const a=t*1.25+i*tau/3
+   ring(0,0,d,.55*bell(u))
+   for(let k=0;k<2;k++){
+    const b=a+k*PI
+    ring(0,0,d,bell(u),2+(9+8*f0)*bell(u),b,b+.18+1.8*bell(u))
+    point(d*cos(b-.15),d*sin(b-.15),.026,bell(u))
+   }
+  }
+  point(0,0,.027+.05*f0)
+ }
+ function tunnel(t){
+  for(let i=0;i<7;i++){
+   const u=loop(i/7+t*.16)
+   polygon(6,.09+.95*u*u,.24*sin(t*.47-u*3),bell(u)**.4)
+  }
+  cross(0,0,.04,1)
+ }
+ function study(t){
+  for(let j=0;j<5;j++){
+   const y=(j-2)*.29,u=loop(t*.22-j*.2)
+   line(-.86,y,.86,y,.23)
+   line(-.86,y,-.86+1.72*Math.min(1,u*4),y,(1-u)**2,2)
+   point(-.86+1.72*Math.min(1,u*4),y,.035,Math.max(0,1-4*u))
+  }
+ }
+ function odyssey(t){
+  for(let j=0;j<3;j++){
+   const at=u=>[1.04*cos(tau*u),(.49+.06*f0)*sin(2*tau*u+j*.33+.46*sin(t*.6))]
+   path(at,.88-.27*j,1.15,160)
+   point(...at(t*.1+j*.28),.03)
+  }
+ }
+ function orbit(t){
+  point(0,0,.09+.02*f0)
+  for(let j=0;j<3;j++)tilt(j*PI/3+.13*t,()=>{
+   const a=t*(1+j*.23)+j*2
+   ellipse(0,0,.96,.34,.58)
+   ring(.96*cos(a),.34*sin(a),.052,1,1.7)
+  })
+ }
+ function calm(t){
+  for(let i=0;i<6;i++){
+   const a=i*1.04+t*.38
+   const at=u=>[(.28+.29*bell(t*.11)+.05*f0)*sin(a+u*6)*sin(PI*u)+.17*cos(9*u-a),2*u-1]
+   path(at,.52+.38*cos(a))
+   const u=loop(t*.085+i/6)
+   point(...at(u),.015+.01*f2,bell(u))
+  }
+ }
+ function recovery(t){
+  for(let j=0;j<4;j++){
+   const u=loop(j/4+t*.21)
+   ellipse(0,.29,.11+u,.045+.45*u,bell(u))
+  }
+  const u=loop(t*.84)
+  point(0,.29-1.18*(1-u*u),.036+.027*f0,1-u**8)
+ }
+ function hibernate(t){
+  stars(t*.18,12)
+  for(let i=0;i<7;i++){
+   const R=.17+i*.108
+   ring(0,0,R,.88-i*.08,1.2,-.65+i*.19,PI*1.52+.27*sin(t*.38+i*.3))
+  }
+  point(0,0,.049+.022*cos(t*.61))
+ }
+ function shapes(t){
+  for(let i=0;i<3;i++)polygon(i+3,.86-i*.18,(i%2?-.5:.35)*t+i,.92-.18*i)
+ }
+ function nature(t){
+  // Unfurl pairs of leaves from the centre vein.
+  const stem=u=>[.15*sin(t*.64+3*u)+.38*u-.19,.94-1.85*u]
+  path(stem,.8,1.45)
+  for(let j=1;j<=9;j++){
+   const u=j/11,[x,y]=stem(u),side=j%2?1:-1
+   const span=(.16+.52*sin(PI*u))*(.76+.24*sin(t*.85-j*.68)+.06*f0)
+   const tip=x+side*span,top=y-.34*span-.12
+   for(const sign of [-1,1])path(v=>[x+(tip-x)*v,y+(top-y)*v+sign*.18*span*sin(v*PI)],.84,1,28)
+   const v=loop(t*.21+j*.213)
+   point(x+(tip-x)*v,y+(top-y)*v,.015,bell(v))
+  }
+ }
+ function noise(t){
+  for(let j=-15;j<=15;j++){
+   const x=j*.07,d=.06+(.25+.48*f1)*(.5+.5*sin(j*14+t*2.8)*cos(t+j))
+   line(x,-d,x,d,.45+.46*sin(j*2+t)**2,1.6)
+   point(x,-d-.08,.009+.009*f2)
+  }
+ }
+ function night(t){
+  stars(t*.42)
+  const u=.5+.5*cos(t*.28)
+  // Two intersecting arcs share their tips as the lunar phase changes.
+  const angle=-PI/4,shift=.24+.12*u,cut=Math.acos(shift/1.06)
+  ring(-.25,.04,.53,.96,1.4,angle+cut,angle+tau-cut)
+  ring(-.25+shift*cos(angle),.04+shift*sin(angle),.53,.87,1.2,angle+PI-cut,angle+PI+cut)
+  const nodes=[[.14,-.48],[.42,-.76],[.77,-.61],[.62,-.24],[.93,.06],[.71,.44]]
+  nodes.forEach(([x,y],i)=>{
+   point(x,y,.013+.009*sin(i+t*.52)**2)
+   if(i){
+    const [a,b]=nodes[i-1],v=Math.max(0,Math.min(1,u*7-i))
+    line(a,b,a+(x-a)*v,b+(y-b)*v,.75*v)
+   }
+  })
+ }
+ function rain(t){
+  for(let i=0;i<17;i++){
+   const x=1.08*sin(i*42),u=loop(i*.618+t*(.45+.055*(i%4))),y=-1+u*2
+   if(u<.82)line(x-.15*y,y,x-.15*y+.024,y-.16,.55+.4*bell(u),1.4)
+   else ellipse(x-.096,.64,(u-.82)*1.17,(u-.82)*.38,(1-u)*5)
+  }
+ }
+ function horizon(t){
+  const y=.17+.23*sin(t*.38)
+  ring(0,y-.36,.36,.94,1.5,PI,tau)
+  for(let i=0;i<9;i++){
+   const d=(1-i*.09)*(.86+.21*cos(i+t))
+   line(-d,y-.36+i*.118,d,y-.36+i*.118,.91-i*.081)
+  }
+ }
+ function lullaby(t){
+  stars(t*.35,14)
+  tilt(.32*sin(t*.95),()=>{
+   for(let i=0;i<3;i++)ring(0,-.33,.75+i*.11,.93-.2*i,1.4,.42,PI-.42)
+   point(.33*cos(t*.95),.19,.104)
+  })
+ }
+ function deepWork(t){
+  // Opposing rails converge to a single vanishing point.
+  for(const s of [-1,1]){
+   line(0,0,1.08*s,.8,.38)
+   line(0,0,1.08*s,-.8,.38)
+   for(let j=0;j<6;j++){
+    const u=loop(j/6-t*.16),d=u*u
+    line(1.08*s*d,-.8*d,1.08*s*d,.8*d,bell(u)**.4,1.4)
+   }
+  }
+  point(0,0,.021+.015*f0)
+ }
+ function sprint(t){
+  for(let j=0;j<5;j++){
+   const u=loop(t*.44+j*.2),x=2.6*u-1.3
+   for(const s of [-1,1])line(x-.35,s*.37,x,0,bell(u),1.8+f0*2)
+  }
+ }
+ function dial(t){
+  for(let j=0;j<60;j++){
+   const a=tau*j/60-PI/2,d=j%5?.83:.7
+   line(d*cos(a),d*sin(a),.91*cos(a),.91*sin(a),j/60<loop(t/60)?.96:.39)
+  }
+  const a=t*tau/60-PI/2
+  line(0,0,.74*cos(a),.74*sin(a),1,1.5);point(0,0,.038)
+ }
+ function exhale(t){
+  const u=.5-.5*cos(t*tau/9)
+  for(let j=0;j<4;j++)ring(0,0,.21+.48*u+j*.085,1-j*.22,1.3)
+  for(let j=0;j<6;j++){
+   const d=.98-.27*u,a=j*PI/3
+   point(d*cos(a),d*sin(a),.024)
+  }
+ }
+ function senses(t){
+  for(let j=0;j<20;j++){
+   const a=j*tau/20,d=.4+.39*bell(t*.26-j/10)
+   line(.24*cos(a),.24*sin(a),d*cos(a),d*sin(a),.73)
+   point((d+.08)*cos(a),(d+.08)*sin(a),.022+.012*f2)
+  }
+ }
+ function whisper(t){
+  for(let i=0;i<72;i++){
+   const u=i/71,x=2*u-1
+   const y=.51*sin(6*u+t)*sin(PI*u)
+   point(x,y+.09*sin(i*7+t*3),.009+.016*bell(u-t*.2))
+   point(x,-y,.008,.58)
+  }
+ }
+ function mobile(t){
+  line(-.85,-.69,.85,-.69,.65)
+  for(let i=-1;i<=1;i++){
+   const x=i*.64,y=.23+.19*cos(i*3)
+   line(x,-.69,x,y-.18,.59)
+   pen.save();pen.translate(x,y)
+   if(i===0)ring(0,0,.18,.94)
+   else polygon(i<0?3:5,.2,t*.32*i,.93)
+   pen.restore()
+  }
+ }
+ function stereo(t){
+  for(const s of [-1,1])for(let j=0;j<4;j++){
+   const u=loop(t*(.3+s*.03)+j*.25)
+   ring(.45*s,0,.07+.67*u,bell(u),1.4)
+  }
+ }
+ function massage(t){
+  for(let j=0;j<9;j++)ellipse(.58*sin(t*.74+j*.34),0,.36,.75,.57,.27*cos(t+j*.22))
+ }
+ function tasks(t){
+  for(let j=0;j<4;j++){
+   const y=(j-1.5)*.42,x=1.54*loop(t*.27+j*.25)-.77
+   line(-.87,y,.87,y,.36)
+   point(j%2?x:-x,y,.065+.014*f0)
+  }
+ }
+ function create(t){
+  path(u=>[.79*cos(3*tau*u+t*.42)+.2*cos(tau*u),.77*sin(4*tau*u)+.18*sin(tau*u+t*.53)],.91,1.25,240)
+ }
+ function care(t){
+  for(let j=0;j<6;j++)tilt(j*PI/3,()=>{
+   const d=.4+.07*sin(t*.81)
+   ellipse(0,d,.24,d,.86)
+  })
+ }
+ function reading(t){
+  for(let j=0;j<4;j++)for(const s of [-1,1]){
+   path(u=>[s*u*.91,.28-j*.12-.19*sin(PI*u)-.22*u+.12*u*sin(t+j*.6)],.87,1.1,44)
+  }
+  line(0,-.08,0,.28,.88)
+ }
+ function nap(t){
+  for(const s of [-1,1])path(u=>[2*u-1,s*.36*sin(PI*u)*(.54+.46*cos(t*.79))],.92)
+  ring(0,0,.14,.72)
+  for(let i=-2;i<=2;i++)line(i*.32,.5,i*.32,.66+.06*cos(t+i),.62)
+ }
+ function meditation(t){
+  for(let i=0;i<3;i++)tilt(i*tau/3,()=>ring(0,.28+.14*cos(t*.54),.54,.83,1.23))
+  point(0,0,.03+.015*f0)
+ }
+ function morning(t){
+  const d=.36+.11*sin(t*.66)
+  ring(0,.34,d,1,1.5,PI,tau);line(-1,.34,1,.34,.82)
+  for(let i=1;i<=11;i++){
+   const a=PI*i/12,h=.77+.14*cos(i+t)
+   line((d+.09)*cos(a),.34-(d+.09)*sin(a),h*cos(a),.34-h*sin(a),.91)
+  }
+ }
+ function hush(t){
+  for(let i=-2;i<=2;i++)path(u=>[2.2*u-1.1,i*.105+.34*sin(19*u+t*.94+i*.52)*sin(PI*u)**2],1-.24*Math.abs(i))
+ }
+ return [instrument,flow,tunnel,study,odyssey,orbit,calm,recovery,hibernate,shapes,nature,noise,night,rain,horizon,lullaby,
+  deepWork,sprint,dial,exhale,senses,whisper,mobile,stereo,massage,tasks,create,care,reading,nap,meditation,morning,hush]
+})()
+
+const grid=document.querySelector('section'),buttons=[...document.querySelectorAll('button')]
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,time=0,last=0,items=[]
+const visible=new Set()
+const watch=new IntersectionObserver(entries=>entries.forEach(e=>e.isIntersecting?visible.add(e.target):visible.delete(e.target)))
+function paint({canvas,i}){
+ pen=canvas.getContext('2d')
+ pen.setTransform(1,0,0,1,320,190)
+ pen.fillStyle='#000';pen.fillRect(-320,-190,640,380)
+ pen.strokeStyle=pen.fillStyle='#fff';pen.lineCap='round'
+ pen.scale(r,r);pen.save();focusTime=time;pictures[i](time);pen.restore()
+}
+function select(page){
+ watch.disconnect();visible.clear();grid.replaceChildren()
+ buttons.slice(0,2).forEach((b,j)=>b.setAttribute('aria-pressed',page===j))
+ items=titles.flatMap((title,i)=>{
+  if((i>=16)!==!!page)return []
+  const fig=document.createElement('figure'),canvas=document.createElement('canvas'),label=document.createElement('figcaption')
+  canvas.width=640;canvas.height=380;label.textContent=title
+  fig.append(canvas,label);grid.append(fig);watch.observe(canvas);paint({canvas,i})
+  return [{canvas,i}]
+ })
+}
+buttons[0].onclick=()=>select(0);buttons[1].onclick=()=>select(1)
+function label(){buttons[2].textContent=playing?'Пауза':'Запустить'}
+buttons[2].onclick=()=>{playing=!playing;label()}
+function tick(now){
+ requestAnimationFrame(tick)
+ if(now-last<33)return
+ if(playing){time+=Math.min(.08,(now-last)/1000);items.forEach(item=>{if(visible.has(item.canvas))paint(item)})}
+ last=now
+}
+select(0);label();requestAnimationFrame(tick)
+</script></html>
