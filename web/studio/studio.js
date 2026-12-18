@@ -22,15 +22,14 @@ const svg=id=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(['pause','pl
 $$('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',svg(el.dataset.i)))
 const modes=['Фокус','Поток','Покой','Сон','Природа'], icons=['focus','flow','calm','sleep','leaf']
 const nav=$('#quick'),dlg=$('dialog'),content=$('#content')
-let mode=0,record=null,shape=0,revision=0,ctx,analysis,master,unit,ready,playing=false,deadline=0,limit=0
+let mode=0,record=null,shape=0,revision=0,ctx,analysis,master,unit,playing=false,deadline=0,limit=0
 const profiles=['Focus','Dynamic Focus','Relax','Sleep','Nature Elements']
 const originals=profiles.map(name=>groups.find(g=>g.name===name))
-const synthModes=[false,false,false,false],positions=[0,0,0,3,4],bands=[1,1,1],field=[1]
-let focusReady,focusProfile='deep',seed=1+Math.floor(Math.random()*2147483646),loading=0
+const positions=[0,0,0,3,4],bands=[1,1,1],field=[1]
+let originalBuffer,focusProfile='recording',seed=1+Math.floor(Math.random()*2147483646),loading=0
 let savedFocus,withIntro=true
 try{withIntro=localStorage.getItem('sona.intro')!=='off'}catch{}
 try{savedFocus=JSON.parse(localStorage.getItem('sona.savedFocus'))}catch{}
-const reference=()=>!record&&!synthModes[mode]
 let auto=true,level=1,previous=1,notice,still=matchMedia('(prefers-reduced-motion: reduce)').matches
 try{
  const stored=localStorage.getItem('sona.volume.v2')
@@ -39,7 +38,7 @@ try{
   if(level)previous=level
  }
 }catch{}
-const mix=[.83,.88,.93,.82,.83],nature=Array(9).fill(0),extras=[0,0,0,0],tone=[.5]
+const nature=Array(9).fill(0),tone=[.5]
 const elements=groups.find(g=>g.name==='Nature Elements').takes.slice(-9)
 const button=(parent,html,fn,active=false)=>{
  const el=document.createElement('button');el.innerHTML=html;el.onclick=fn
@@ -51,17 +50,17 @@ const format=n=>Math.floor(n/60)+':'+pad(Math.floor(n%60))
 const toast=t=>{clearTimeout(notice);$('#toast').hidden=false;$('#toast').textContent=t;notice=setTimeout(()=>$('#toast').hidden=true,2100)}
 function updateElapsed(){
  const el=$('#elapsed')
- if(el&&unit?.deep)el.textContent=format(Math.max(0,ctx.currentTime-unit.anchor))
+ if(el&&unit?.anchor!=null)el.textContent=format(Math.max(0,ctx.currentTime-unit.anchor)%(unit.period||Infinity))
 }
 function show(){
  shape=families[mainIndex()]
  document.documentElement.style.setProperty('--accent',hues[mainIndex()])
  $('h1').textContent=record&&!record.direct&&!timed()?record.g.name:titles[mainIndex()]
- const caption=timed()?record.g.name+' · '+record.minutes+' мин':record?.direct?(record.i===11?'Colored Noises · '+record.t.label:'Записи Endel · '+record.g.name):record?'Endel · Запись '+pad(record.t.n)+' · '+format(record.t.seconds)
-  :!reference()?'Синтез Sona':mode===0?'Endel Focus · '+({deep:(unit?.deep?unit.part:'Длинный сеанс'),session:'Сеанс',pulse:'Пульс',recording:'Оригинал'})[focusProfile]
+ const caption=timed()?'Endel · '+record.g.name+' · '+record.minutes+' мин':record?.direct?(record.i===11?'Endel · Colored Noises · '+record.t.label:'Записи Endel · '+record.g.name):record?'Endel · Запись '+pad(record.t.n)+' · '+format(record.t.seconds)
+  :mode===0?'Endel Focus · '+(focusProfile==='recording'?'Исходная запись':unit?.deep?unit.part:'Длинный сеанс')
   :'Записи Endel · '+profiles[mode]
  $('#subtitle').innerHTML=svg('signal')+(playing&&loading===revision&&loading?'Подготовка звука…':caption)
- if(unit?.deep&&reference()&&mode===0&&focusProfile==='deep'&&!loading){
+ if((unit?.deep||unit?.original)&&!record&&mode===0&&!loading){
   const elapsed=document.createElement('span');elapsed.id='elapsed'
   $('#subtitle').append(elapsed);updateElapsed()
  }
@@ -72,7 +71,7 @@ function show(){
  updateProgress()
  $('#play').innerHTML=svg(playing?'pause':'play');$('#play').title=playing?'Пауза':'Играть'
  $('#next').innerHTML=svg(timed()?'library':'mix')
- $('#next').title=timed()?'Выбрать сценарий':record?'Следующая запись':'Новый вариант'
+ $('#next').title=!record&&mode===0&&focusProfile==='recording'?'Перейти к длинному сеансу Endel':timed()?'Выбрать сценарий':record?'Следующая запись':'Новый вариант'
  $('#mute').innerHTML=svg(level?'volume':'muted');$('#mute').title=level?'Выключить звук':'Включить звук'
  $('#volumePct').textContent=Math.round(level*100)+'%'
  $('#vol').value=Math.round(level*100);$('#vol').style.setProperty('--v',$('#vol').value+'%')
@@ -178,27 +177,28 @@ async function queueClip(u,item,when,overlap){
  }else ahead()
  src.onended=()=>{src.disconnect();env.disconnect();u.sources=u.sources.filter(x=>x!==src)}
 }
-// Keep the decoded bank on the worklet thread. Reuse it after changing modes.
-async function originalFocus(){
- if(!focusReady)focusReady=(async()=>{
-  const url=window.focusCode?URL.createObjectURL(new Blob([window.focusCode],{type:'text/javascript'})):'focus.js'
-  try{
-   const bytes=window.focusAudio?fromBase64(window.focusAudio):
-    await fetch('reference.mp3').then(r=>{if(!r.ok)throw Error('Focus MP3');return r.arrayBuffer()})
-   const [audio]=await Promise.all([ctx.decodeAudioData(bytes),ctx.audioWorklet.addModule(url)])
-   const channels=[0,1].map(ch=>audio.getChannelData(ch).slice())
-   const bank=await new Promise((resolve,reject)=>{
-    const worker=new Worker(url)
-    worker.onmessage=e=>{worker.terminate();resolve(e.data)}
-    worker.onerror=e=>{worker.terminate();reject(e)}
-    worker.postMessage(channels,channels.map(a=>a.buffer))
-   })
-   const node=new AudioWorkletNode(ctx,'focus',{numberOfInputs:0,outputChannelCount:[2]})
-   node.port.postMessage({bank},bank.flat().map(a=>a.buffer))
-   return node
-  }finally{if(window.focusCode)URL.revokeObjectURL(url)}
- })().catch(e=>{focusReady=null;throw e})
- return focusReady
+// The default path plays one stereo capture at its native rate and original
+// channel balance. The only edits are skipping initial silence and a short
+// fade at the end of the loop. No frequency split or other layer is attached.
+async function playOriginal(u){
+ if(!originalBuffer)originalBuffer=(async()=>{
+  const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('reference.mp3')
+  const buffer=await ctx.decodeAudioData(bytes)
+  const fade=Math.round(.025*buffer.sampleRate)
+  for(let ch=0;ch<buffer.numberOfChannels;ch++){
+   const pcm=buffer.getChannelData(ch)
+   for(let i=0;i<fade;i++)pcm[pcm.length-1-i]*=i/fade
+  }
+  return buffer
+ })().catch(e=>{originalBuffer=null;throw e})
+ const buf=await originalBuffer
+ if(u.dead||u.serial!==revision)return
+ const source=ctx.createBufferSource(),trim=ctx.createGain()
+ source.buffer=buf;source.loop=true;source.loopStart=6.45;source.loopEnd=buf.duration
+ trim.gain.value=5.37
+ source.connect(trim).connect(u.bus)
+ u.anchor=ctx.currentTime+.04;u.original=true;u.period=buf.duration-source.loopStart
+ u.sources.push(source);source.start(u.anchor,source.loopStart)
 }
 // Sleep takes share a long opening swell. Compensate only its broad envelope.
 function sleepBody(buffer){
@@ -240,11 +240,9 @@ function retire(u){
  const clock=ctx.createConstantSource()
  clock.connect(u.bus);clock.offset.value=0;clock.start();clock.stop(ctx.currentTime+1.7)
  clock.onended=()=>{
-  if(u.focus){
-   u.focus.disconnect(u.focusDest||u.bus)
-   if(unit?.focus!==u.focus)u.focus.port.postMessage({stop:true})
-  }
-  u.sources.forEach(s=>{if(s.port)s.port.postMessage({stop:true});else s.stop();s.disconnect()});u.bus.disconnect();clock.disconnect()}
+  u.sources.forEach(s=>{s.stop();s.disconnect()})
+  u.bus.disconnect();clock.disconnect()
+ }
 }
 async function bed(u,t,i,v){
  let layer=u.layers[i]
@@ -262,9 +260,9 @@ async function bed(u,t,i,v){
 }
 async function beds(u){
  const a=u.values
- u.factor=(u.natural?1:.6)/Math.sqrt(1+a.reduce((s,v)=>s+v*v,0))
- if(u.natural)ramp(u.low.gain,field[0]*u.factor,.39)
- await Promise.all(a.map((v,i)=>bed(u,elements[u.natural?i:[0,3,4,8][i]],i,v*u.factor)))
+ u.factor=1/Math.sqrt(1+a.reduce((s,v)=>s+v*v,0))
+ ramp(u.low.gain,field[0]*u.factor,.39)
+ await Promise.all(a.map((v,i)=>bed(u,elements[i],i,v*u.factor)))
 }
 function filter(u){
  ramp(u.low.gain,(.5-tone[0])*16)
@@ -272,10 +270,10 @@ function filter(u){
 }
 async function build(skipIntro=!withIntro){
  const serial=++revision,selection=record,m=mode
- const scene=!selection&&!synthModes[m]?m:null
+ const scene=selection?null:m
  const longSet=extended[scene!==null?groups.indexOf(originals[m]):selection?.direct?selection.i:-1]
  loading=serial;show()
- const u={serial,scene,pool:[],bus:ctx.createGain(),sources:[],layers:[],loading:new Set(),natural:m===4,values:m===4?nature:extras}
+ const u={serial,scene,pool:[],bus:ctx.createGain(),sources:[],layers:[],loading:new Set(),values:nature}
  u.bus.gain.value=0
  try{
   if(selection?.session){
@@ -283,11 +281,7 @@ async function build(skipIntro=!withIntro){
   }else if(scene===0&&focusProfile==='deep'){
    await deepStart(u,skipIntro)
   }else if(scene===0){
-   const focus=await originalFocus()
-   if(serial!==revision)return
-   if(unit?.focus===focus){unit.bus.gain.cancelScheduledValues(ctx.currentTime);unit.bus.gain.value=0}
-   u.focus=focus;focus.connect(u.bus)
-   focus.port.postMessage({start:true,profile:focusProfile,seed,mix:bands})
+   await playOriginal(u)
   }else if(longSet){
    await landscape(u,longSet)
   }else if(scene!==null){
@@ -308,14 +302,6 @@ async function build(skipIntro=!withIntro){
     const s=ctx.createBufferSource();s.buffer=b;s.loop=true
     s.connect(u.low);u.sources.push(s);s.start()
    }
-  }else{
-   if(m!==4){
-    if(!ready)ready=ctx.audioWorklet.addModule('sound.js').catch(e=>{ready=null;throw e})
-    await ready
-    const s=new AudioWorkletNode(ctx,'sona',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{mode:m,seed:1+Math.floor(Math.random()*2147483646)}})
-    s.connect(u.bus);u.synth=s;u.sources.push(s);s.port.postMessage({mix})
-   }
-   await beds(u)
   }
   if(serial!==revision){retire(u);return}
   const switching=!!unit
@@ -350,20 +336,14 @@ $('#play').onclick=()=>finished?begin(record.i,record.minutes):playing?pause():s
 document.onkeydown=e=>{if(e.code==='Space'&&!dlg.open&&!e.repeat&&e.target.tagName!=='INPUT'&&!(e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))){e.preventDefault();$('#play').click()}}
 $('#next').onclick=()=>{
  if(timed())return browse(true)
- if(reference()&&mode===0){
+ if(!record&&mode===0){
   seed=1+Math.floor(Math.random()*2147483646)
-  if(focusProfile==='deep'){
-   start(true)
-   toast('Новая вариация без вступления')
-   return
-  }
-  if(!playing)start()
-  if(unit?.focus)unit.focus.port.postMessage({shuffle:seed})
-  else if(playing)originalFocus().then(node=>{if(reference()&&mode===0)node.port.postMessage({shuffle:seed})}).catch(()=>{})
-  toast(focusProfile==='recording'?'Запись с начала':'Вариация на следующем такте')
+  focusProfile='deep'
+  start(true)
+  toast('Новая вариация Endel Focus')
   return
  }
- if((record?.direct||reference())&&extended[mainIndex()]){
+ if((record?.direct||!record)&&extended[mainIndex()]){
   start(false,true)
   return
  }
@@ -399,14 +379,8 @@ function slider(name,arr,i,fn){
 }
 function mixer(){
  openPanel('Микшер')
- if(!record&&mode<4){
-  const tabs=document.createElement('div');tabs.className='tabs';content.append(tabs)
-  for(const useSynth of [false,true])button(tabs,useSynth?'Синтез Sona':'Запись Endel',()=>{
-   if(useSynth!==synthModes[mode]){synthModes[mode]=useSynth;change();mixer()}
-  },synthModes[mode]===useSynth)
- }
  if(timed()){
-  textLine(record.i===18||record.i===26?'Вступление и сеанс Focus.':'Вступление проигрывается один раз. Основной фрагмент повторяется с плавным переходом.')
+  textLine('Вступление проигрывается один раз. Основной фрагмент повторяется с плавным переходом.')
   button(content,'Настроить сценарий',()=>configure(record.i,record.minutes))
   if(!finished)button(content,'Завершить сеанс',()=>{dlg.close();finishClock()})
  }else if(record){
@@ -416,25 +390,23 @@ function mixer(){
   textLine((longMode?'Четыре отрывка по 80 секунд сменяют друг друга в разном порядке. ':record.g.takes.length>1&&auto?'Записи режима плавно сменяют друг друга. ':'Фрагмент играет по кругу с плавным переходом. ')+'Сдвигай ползунок вправо, чтобы сделать звук светлее.')
   slider('Тембр',tone,0,()=>{if(unit?.high)filter(unit)})
   button(content,'Другие записи',()=>catalog(record.g.scenario))
- }else if(reference()&&mode===0){
-  textLine(focusProfile==='deep'?'Громкость настроена по записям Endel Focus. Для исходного баланса оставь все три полосы на максимуме. Стрелки запускают новый вариант без вступления.':'Твой MP3 Focus. В сеансе три частотных слоя меняются независимо.')
-  for(const [key,label] of [['deep','Длинный сеанс'],['session','Сеанс'],['pulse','Пульс'],['recording','Исходный порядок']]){
+ }else if(mode===0){
+  textLine(focusProfile==='recording'?'Запись Endel Focus проигрывается по кругу в исходном порядке. Громкость настроена по записям Endel.':'Сеанс соединяет фрагменты Endel Focus плавными переходами. Стрелки запускают новый вариант без вступления.')
+  for(const [key,label] of [['recording','Исходная запись Endel'],['deep','Длинный сеанс']]){
    button(content,label+(focusProfile===key?' <span>✓</span>':''),()=>{
     if(focusProfile===key)return
-    const reload=key==='deep'||focusProfile==='deep'||!unit?.focus
     focusProfile=key
-    if(reload)change()
-    else if(unit?.focus)unit.focus.port.postMessage({profile:key})
-    show();mixer()
+    change();mixer()
    },focusProfile===key)
   }
-  content.append(document.createElement('hr'))
-  ;['Низкие','Средние','Высокие'].forEach((label,i)=>slider(label,bands,i,()=>unit?.deep?unit.setMix():unit?.focus?.port.postMessage({mix:bands})))
+  button(content,'Фокус на 25 минут <span>▶</span>',()=>{
+   focusProfile='deep';seed=52120651;bands.fill(1)
+   dlg.close();resetClock(25,true);start(false,true)
+  })
   if(focusProfile==='deep'){
-   button(content,'Фокус на 25 минут <span>▶</span>',()=>{
-    seed=52120651;bands.fill(1)
-    dlg.close();resetClock(25,true);start(false,true)
-   })
+   content.append(document.createElement('hr'))
+   ;['Низкие','Средние','Высокие'].forEach((label,i)=>slider(label,bands,i,()=>unit?.setMix?.()))
+   button(content,'Восстановить баланс Focus',()=>{bands.fill(1);unit?.setMix?.();mixer()})
    button(content,'Вступление при запуске <span>'+(withIntro?'Вкл':'Выкл')+'</span>',()=>{
     withIntro=!withIntro
     try{localStorage.setItem('sona.intro',withIntro?'on':'off')}catch{}
@@ -449,32 +421,21 @@ function mixer(){
     content.append(saved)
    })
    if(savedFocus&&Number.isInteger(savedFocus.seed)&&savedFocus.bands?.length===3)button(content,'Повторить сохранённый сеанс',()=>{
-    seed=savedFocus.seed;bands.splice(0,3,...savedFocus.bands)
+    focusProfile='deep';seed=savedFocus.seed;bands.splice(0,3,...savedFocus.bands)
     dlg.close();start(savedFocus.skip,true)
    })
   }
-  button(content,'Восстановить баланс Focus',()=>{
-   bands.fill(1)
-   if(unit?.deep)unit.setMix()
-   else unit?.focus?.port.postMessage({mix:bands})
-   mixer()
-  })
   button(content,'Другие записи Focus',()=>takes(groups.indexOf(originals[0])))
- }else if(reference()&&mode<4){
+ }else if(mode<4){
   textLine(profiles[mode]+' · Четыре отрывка по 80 секунд с плавными переходами.')
   slider('Тембр',tone,0,()=>{if(unit?.high)filter(unit)})
   button(content,'Выбрать запись',()=>takes(groups.indexOf(originals[mode])))
  }else{
-  if(mode<4){
-   const fields=['Ритм','Клавиши','Аккорды','Эхо','Бас']
-   for(const i of [0,4,1,2,3])if(i||mode<2)slider(fields[i],mix,i,()=>unit?.synth?.port.postMessage({mix}))
-   content.append(document.createElement('hr'));textLine('Фон из записей Nature Elements')
-  }else{
-   textLine('Основная запись Nature Elements и девять дополнительных звуков.')
-   slider('Основа',field,0,()=>{if(unit?.scene===4)ramp(unit.low.gain,field[0]*(unit.factor??1))})
-  }
-  const a=mode===4?nature:extras
-  a.forEach((v,i)=>slider(elements[mode===4?i:[0,3,4,8][i]].label,a,i,()=>{if(unit?.values===a&&(!unit.low||unit.scene===4))beds(unit).catch(()=>toast('Не удалось загрузить фон'))}))
+  textLine('Основная запись Endel Nature Elements и девять дополнительных записей Endel.')
+  slider('Основа',field,0,()=>{if(unit?.scene===4)ramp(unit.low.gain,field[0]*(unit.factor??1))})
+  nature.forEach((v,i)=>slider(elements[i].label,nature,i,()=>{
+   if(unit?.scene===4)beds(unit).catch(()=>toast('Не удалось загрузить фон'))
+  }))
  }
  content.append(document.createElement('hr'))
  button(content,'Анимация <span>'+(still?'Выкл':'Вкл')+'</span>',()=>{still=!still;mixer()})

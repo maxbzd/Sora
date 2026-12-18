@@ -10,5 +10,5 @@ for name in ('../visual.js','player.js'):
     if name=='player.js':
         js='window.focusCode='+json.dumps((web/'engine.js').read_text())+';\nwindow.focusAudio="'+base64.b64encode((web/'reference.mp3').read_bytes()).decode()+'";\n'+js
     html=html.replace(f'<script src="{name}"></script>','<script>'+js+'</script>')
-html=html.replace('<a href="../" id="classic">Открыть синтезатор Sona ↗</a>','')
+html=html.replace('<a href="../" id="classic">Открыть Sona Studio ↗</a>','')
 (root.parent/'Sona-Focus.html').write_text(html)

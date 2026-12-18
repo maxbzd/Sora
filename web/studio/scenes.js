@@ -50,7 +50,6 @@ function selectMode(i){
  leaveSession()
  if(m>=0){
   mode=m;record=null
-  if(m<4)synthModes[m]=false
  }else{
   auto=i!==11
   record={i,g,t:g.takes[i===11?colorIndex:Math.floor(Math.random()*g.takes.length)],direct:true}
@@ -63,7 +62,7 @@ function configure(i,minutes=lengths[i-16]){
  const info=document.createElement('div')
  info.className='intro';info.innerHTML=emblem(i)+'<span>'+groups[i].name+'</span>'
  content.append(info)
- textLine(i===18||i===26?'После вступления зазвучит сеанс Focus из твоей записи.':'Вступление прозвучит один раз, затем основной фрагмент будет плавно повторяться.')
+ textLine('Вступление прозвучит один раз, затем основной фрагмент будет плавно повторяться.')
  const options=document.createElement('div');options.className='durations';content.append(options)
  const input=document.createElement('input');input.type='range';input.min=1;input.max=120
  const label=document.createElement('label');label.className='duration'
@@ -173,26 +172,12 @@ function sustain(raw,i){
  return {data,loopStart:(start+k)/sr}
 }
 async function sessionSound(u,item){
- const i=item.i,withFocus=i===18||i===26
- const [raw,node]=await Promise.all([sample(item.t,false),withFocus?originalFocus():null])
+ const raw=await sample(item.t,false)
  if(u.serial!==revision)return
- const src=ctx.createBufferSource(),intro=ctx.createGain()
- src.connect(intro).connect(u.bus);u.sources.push(src)
- if(node){
-  src.buffer=raw
-  const duration=raw.duration-.3
-  const bridge=ctx.createGain()
-  u.focus=node;u.focusDest=bridge
-  node.connect(bridge).connect(u.bus)
-  node.port.postMessage({start:true,profile:'session',mix:[1,1,1],seed,delay:duration-3})
-  const t=ctx.currentTime+duration-3
-  bridge.gain.value=0;bridge.gain.setValueCurveAtTime(fadeIn,t,3)
-  intro.gain.setValueCurveAtTime(fadeOut,t,3)
- }else{
-  const {data,loopStart}=sustain(raw,i)
-  src.buffer=data;src.loop=true;src.loopStart=loopStart;src.loopEnd=data.duration
- }
- src.start()
+ const {data,loopStart}=sustain(raw,item.i)
+ const src=ctx.createBufferSource()
+ src.buffer=data;src.loop=true;src.loopStart=loopStart;src.loopEnd=data.duration
+ src.connect(u.bus);u.sources.push(src);src.start()
 }
 function sessionEnvelope(u){
  const t=ctx.currentTime,end=t+limit*60,g=u.bus.gain,kind=stageOf(record.i)
