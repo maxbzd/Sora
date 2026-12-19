@@ -31,6 +31,20 @@
 .sample .tab{--pose:scaleY(1.16);transform-origin:28px 5px}
 .sample .write{--pose:translate(2px,-2px)}
 .sample .tassel{--pose:rotate(9deg);transform-origin:44px 18px}
+.sample .bloom{--pose:scale(.84) rotate(8deg)}
+.sample .lotus{--pose:scaleX(.84)}
+.sample .poise{--pose:translateY(-2.2px)}
+.sample .settle{--pose:translateY(2.5px)}
+.sample .float{--pose:translateY(-3px)}
+.sample .pendulum{--pose:rotate(-8deg)}
+.sample .sprout{--pose:rotate(-7deg)}
+.sample .renew{--pose:rotate(32deg)}
+.sample .beat{--pose:scaleY(.62)}
+.sample .frost{--pose:rotate(15deg) scale(.92)}
+.sample .snout{--pose:translateY(-1.5px)}
+.sample g.flurry{--pose:rotate(32deg);transform-origin:35px 14px}
+.sample .snowfall{--pose:translateY(3px) rotate(9deg)}
+.sample g.cabin{--pose:scale(.65);transform-origin:37px 10px}
 @media(prefers-reduced-motion:no-preference){
  button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g[class]{animation:traceIcon 3.6s ease-in-out infinite}
  @keyframes traceIcon{50%{transform:var(--pose,none)}}
@@ -66,5 +80,5 @@
 </dialog>
 <script>let emblem</script>
 <script src="glyphs.js?v=54"></script>
-<script src="icons.js?v=3"></script>
+<script src="icons.js?v=5"></script>
 </body></html>

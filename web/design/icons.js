@@ -49,20 +49,51 @@
    ['Академия',p('M2 17 24 6 46 17 24 28ZM11 22V34Q24 45 37 34V22')+motion('tassel',p('M44 18V33')+dot(44,34,2.12))]
   ]}
  ]
- const groups=new URLSearchParams(location.search).get('set')==='first'?original:current
+ const mirror=art=>art+'<g transform="translate(48 0) scale(-1 1)">'+art+'</g>'
+ const pendulums=[19,30,38,35,23].map((y,i)=>{
+  const x=6+9*i
+  return '<g class="pendulum" style="transform-origin:'+x+'px 8px;animation-delay:-'+(.29*i)+'s">'+
+   p('M'+x+' 8V'+(y-2.6))+(i===2?dot:ring)(x,y,2.65)+'</g>'
+ }).join('')
+ const snow=around(6,p('M24 3V17M18.8 8.5 24 13 29.2 8.5'))
+ const rest=[
+  {name:'Покой',id:6,items:[
+   ['Дыхание',motion('bloom',around(8,p('M24 19C21 16 17.5 3.5 24 3.5S27 16 24 19Z')))],
+   ['Лотос',motion('lotus',mirror(p('M16.2 20Q11 14 4 15Q4 36 24 40'))+p('M24 6Q8 23 24 40Q40 23 24 6Z'))],
+   ['Баланс',p('M5 38C5 32 16 31 24 31S43 32 43 38S5 44 5 38ZM11 24C11 19 18 17.5 24 17.5S37 19 37 24S11 29 11 24Z')+motion('poise',ring(24,9,4.5))],
+   ['Тишина',motion('settle',p('M4 17Q24 39 44 17M8 30 12 24M17 35 19 27.3M31 35 29 27.3M40 30 36 24'))+star(24,10,5.2)],
+   ['Штиль',motion('float',ring(24,15,8.2))+p('M3 26Q24 36 45 26M10 36Q24 43 38 36')]
+  ]},
+  {name:'Восстановление',id:7,items:[
+   ['Маятники',pendulums],
+   ['Росток',p('M5 25A19 19 0 0 0 43 25M24 37V23')+motion('sprout',p('M24 25Q8 26 7 12Q22 11 24 25ZM24 20Q23 5 40 4Q39 19 24 20Z'))],
+   ['Обновление',motion('renew',p('M39 12A19 19 0 1 0 43 25M39 4V12H30'))+star(24,24,9.8)],
+   ['Ритм',p('M24 42C18 36 4 26 4 17C4 6 17 3 24 13C31 3 44 6 44 17C44 26 30 36 24 42Z')+motion('beat',p('M13 24H18L21 17L25 30L29 21L31 24H35'))],
+   ['Забота',mirror(p('M21 43V38L8 28Q5 26 5 22V10Q11 10 11 20L18 26M11 20Q14 17 18 21L23 26'))+motion('float',star(24,11,8.8))]
+  ]},
+  {name:'Спячка',id:8,items:[
+   ['Кристалл',motion('frost',snow+p('M24 17 30.06 20.5V27.5L24 31 17.94 27.5V20.5Z'))],
+   ['Медведь',p('M7 24C7 5 41 5 41 24Q44 41 24 41Q4 41 7 24Z')+mirror(p('M8 19A6.7 6.7 0 1 1 17 11M12 24Q15 28 18 24'))+motion('snout',solid('M20 31Q24 29 28 31Q24 38 20 31Z'))],
+   ['Мороз',p('M24 4A20 20 0 1 0 43 29A18 18 0 0 1 24 4Z')+motion('flurry',p('M35 6.4V21.6M28.42 10.2 41.58 17.8M28.42 17.8 41.58 10.2'))],
+   ['Сугроб',p('M3 34Q10 27 20 32T45 30M9 41Q15 37 23 40T39 39')+motion('snowfall','<g stroke-width="2.8" transform="translate(24 15) scale(.6) translate(-24 -24)">'+around(6,p('M24 3V24M17 8 24 14 31 8'))+'</g>')],
+   ['Ночлег',p('M3 26 20 10 37 26M8 22V39H32V22M16 39V29H24V39')+motion('cabin',star(37,10,7.8))]
+  ]}
+ ]
+ const set=new URLSearchParams(location.search).get('set')
+ const groups=set==='rest'?rest:set==='first'?original:current
  function icon(art){
   return '<svg class="sample" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+art+'</svg>'
  }
  const $=q=>document.querySelector(q), sheet=$('#sheet'),copy=$('.copy')
  const dialog=$('dialog'),frame=$('iframe'),mini=$('#mini')
- const key=groups===current?'sona.icons.study.v1':'sona.icons.first.v1'
+ const key=groups===rest?'sona.icons.rest.v1':groups===current?'sona.icons.study.v1':'sona.icons.first.v1'
  const selected=groups.map(()=>-1)
  try{
   const saved=JSON.parse(localStorage.getItem(key))
   selected.forEach((_,i)=>{if(Number.isInteger(saved?.[i])&&saved[i]>=0&&saved[i]<5)selected[i]=saved[i]})
  }catch{}
  const strip=$('#strip')
- strip.hidden=groups!==current
+ strip.hidden=groups===original
  let group=0,preview=0,ready=false
  const defaults=new Map()
  const text=()=>groups.map(({name},g)=>name+' '+(selected[g]<0?'—':'№'+(selected[g]+1))).join('   ·   ')
@@ -78,11 +109,12 @@
  }
  function showStrip(row=-1,option=-1){
   if(!strip.hidden){
-   strip.innerHTML=[0,1,2,3,12].map((id)=>{
-    const item=groups[id-1]?.items[row===id-1?option:selected[id-1]]
-    const name=id===0?'Фокус':id===12?'Сон':groups[id-1].name
+   strip.innerHTML=[0,...groups.map(g=>g.id),12].map((id,position)=>{
+    const g=position-1
+    const item=groups[g]?.items[row===g?option:selected[g]]
+    const name=id===0?'Фокус':id===12?'Сон':groups[g].name
     const title=item?name+' · '+item[0]:name
-    return '<span class="'+(row>=0&&id===row+1?'checking':'')+'" title="'+title+'" aria-label="'+title+'" role="img">'+(item?icon(item[1]):emblem(id))+'</span>'
+    return '<span class="'+(row>=0&&g===row?'checking':'')+'" title="'+title+'" aria-label="'+title+'" role="img">'+(item?icon(item[1]):emblem(id))+'</span>'
    }).join('')
   }
  }
