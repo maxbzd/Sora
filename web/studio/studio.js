@@ -175,6 +175,11 @@ async function queueClip(u,item,when,overlap){
  if(overlap)env.gain.setValueCurveAtTime(fadeIn,t,overlap)
  env.gain.setValueCurveAtTime(fadeOut,end-fade,fade)
  src.start(t,opt.skip,end-t);u.sources.push(src)
+ // Expose the active decoded clip to the shape animation without changing playback.
+ const markClip=()=>{
+  if(item.g===groups[9])u.shapeClip={buffer:b,origin:t-opt.skip}
+ }
+ if(!overlap)markClip()
  // Prepare one item ahead. On a suspended context callbacks wait with the audio.
  const next=u.scene===4?item:following(u,item)
  const ahead=()=>queueClip(u,next,end-fade,fade).catch(()=>{if(!u.dead)toast('Не удалось загрузить следующую запись')})
@@ -186,6 +191,7 @@ async function queueClip(u,item,when,overlap){
    if(u!==unit||u.dead||u.serial!==revision)return
    if(u.scene)positions[u.scene]=item.g.takes.indexOf(item.t)
    else record=item
+   markClip()
    show();ahead()
   }
  }else ahead()
