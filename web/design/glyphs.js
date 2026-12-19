@@ -16,13 +16,13 @@
   'M25 4.5A19.6 19.6 0 1 0 39 38.5A18.55 18.55 0 0 1 25 4.5Z',
   'M16 8 11 20M29 3 21 23M40 10 35 22M4 35a20 7 0 1 0 40 0a20 7 0 1 0 -40 0M14 35a10 3 0 1 0 20 0a10 3 0 1 0 -20 0',
   'M8 24A16 16 0 0 1 40 24M11 15H37M9 20H39M3 25H45M11 31H27M31 31H38M15 36H34M21 41H28',
-  'M4 16Q24 52 44 16M7 31Q24 52 41 31M24 8A7 7 0 1 0 24 22A7 7 0 1 0 24 8'
+  'M5 17Q24 0 43 17M24 3V8M8 15V23M24 9V29M40 15V23M8 23Q8 29 13 29Q8 29 8 35Q8 29 3 29Q8 29 8 23ZM24 29Q24 37 31 37Q24 37 24 45Q24 37 17 37Q24 37 24 29ZM40 23Q40 29 45 29Q40 29 40 35Q40 29 35 29Q40 29 40 23Z'
  ]
  function glyph(i){
   if(!symbols[i])return originalEmblem(i)
-  const gesture=['focusInk','turnInk','expandInk','breatheInk','rollInk','turnInk','breatheInk','floatInk','turnInk','rollInk','floatInk','breatheInk','moonInk','floatInk','breatheInk','rollInk'][i]
-  const paths=i===14
-   ? '<path class="ink" d="'+symbols[14]+'"/>'
+  const gesture=['focusInk','turnInk','expandInk','breatheInk','rollInk','turnInk','breatheInk','floatInk','turnInk','rollInk','floatInk','breatheInk','moonInk','floatInk','breatheInk','floatInk'][i]
+  const paths=i===14||i===15
+   ? '<path class="ink" d="'+symbols[i]+'"/>'
    : i===0
    ? '<path class="ink" d="'+symbols[0]+'"/><rect x="18.4" y="18.4" width="11.2" height="11.2" fill="currentColor" stroke="none"/>'
    : i===10

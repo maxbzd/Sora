@@ -123,7 +123,7 @@ function render(now){
   if(id===12&&window.moonLake&&weights[id]<.001)clocks[id]=0
   if(identity===-1){weights.fill(0);weights[id]=1}
   entrance=identity===-1?2:weights[id]>.12?phases[id]:0
-  if(identity===-1&&(id===10||id===11||id===13||id===14))entrance=0
+  if(identity===-1&&(id===10||id===11||id===13||id===14||id===15))entrance=0
  }
  entrance=still?2:Math.min(2,entrance+dt)
  frame=shape;identity=id;wasStill=still
@@ -157,7 +157,7 @@ function render(now){
   entering=phases[i]
   opacity=weights[i]*(i===id?.28+.72*Math.min(1,entering*3):1)
   pen.save()
-  const locked=i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13||i===14
+  const locked=i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13||i===14||i===15
   const zoom=locked?1:.83+.15*energy+(i===0?0:.025*f0)
   if(travel[i])pen.translate(travel[i]*Math.min(1.65,width*.32/r),0)
   pen.scale(zoom,zoom)
@@ -1763,16 +1763,159 @@ const pictures=(()=>{
   stripe(-beam,beam,0,1,intro*(.52+.42*turn),1.52)
   pen.restore()
  }
- function lullaby(t){
-  stars(t*.35,9)
-  tilt(.27*sin(t*.98),()=>{
-   for(let i=0;i<3;i++){
-    const h=rise(.15*i,1)
-    ring(0,-.33,.75+i*.11,.92-.21*i,1.4,PI/2-1.2*h,PI/2+1.2*h)
+ // Four curved spokes turn around one bearing. The strings hang in world
+ // space so the pendulums can lag behind the turning frame.
+ const chimes=[
+  ['star',1,.70,.112],['glass',.55,.53,.09],
+  ['star',1,.42,.085],['pearl',.55,.85,.032],
+  ['star',1,.755,.095],['glass',.55,.32,.068],
+  ['star',1,.59,.12],['pearl',.55,.91,.041],
+  ['moon',0,1.44,.21]
+ ].map(([kind,reach,length,size])=>({kind,reach,length,size,bend:0,speed:0}))
+ const musicBox={last:-2,next:0}
+ function lullaby(t,dt=0){
+  const turn=-.49+.115*t+.071*sin(.39*t)
+  const bearing=-.77-.78*(1-rise(0,.84))
+  const scale=Math.min(1,width/(3.28*r),Math.max(.66,(frostLimit-cy)/r/1.02))*(1+.06*smooth(immersion))
+  pen.save()
+  pen.scale(scale,scale)
+  const brush=pen.getTransform().inverse().transformPoint({x:pointer.x*dpr,y:pointer.y*dpr})
+  const active=dt&&pointer.inside&&!dlg.open
+  const light=Math.max(shimmer,accent)
+  if(dt&&entering>1.25&&light>.105&&t-musicBox.last>1.38){
+   musicBox.last=t
+   chimes[musicBox.next].flash=t
+   musicBox.next=(musicBox.next+5)%chimes.length
+  }
+  function project(x,y,z){
+   const k=1/(1-.145*z)
+   return {x:x*k,y:(y+.12*z)*k,z,k}
+  }
+  function anchor(i,u){
+   const angle=turn+Math.floor(i/2)*PI/2
+   const distance=u*(i%4<2?1.33:1.13)
+   const z=distance*sin(angle)
+   return project(distance*cos(angle),bearing+.335*u*u+.033*u*sin(t*.69+angle),z)
+  }
+  function ink(a,w){
+   pen.globalAlpha=clamp(a*opacity)
+   pen.lineWidth=w*Math.max(1,r/220)/r
+   pen.stroke()
+  }
+  function thread(a,b,strength,w){
+   pen.beginPath();pen.moveTo(a.x,a.y);pen.lineTo(b.x,b.y);ink(strength,w)
+  }
+  const stem=pen.createLinearGradient(0,-1.54,0,bearing)
+  stem.addColorStop(0,'#ffffff00');stem.addColorStop(1,'#ffffffce')
+  pen.strokeStyle=stem
+  thread({x:0,y:-1.54},{x:0,y:bearing},rise(0,.7),1)
+  pen.strokeStyle='#fff'
+  const arms=rise(.12,.89)
+  for(let j=0;j<8;j+=2){
+   pen.beginPath()
+   for(let k=0;k<=32;k++){
+    const p=anchor(j,k/32*arms)
+    if(!k)pen.moveTo(p.x,p.y);else pen.lineTo(p.x,p.y)
    }
-   const a=PI/2+.59*sin(t*.98)
-   nib(.63*cos(a),-.33+.63*sin(a),.095,rise(.32))
+   ink(arms*(.59+.28*sin(turn+j*PI/4)),1.14)
+  }
+  ring(0,bearing,.029,arms*.84,1.13)
+  nib(0,bearing,.009,arms)
+  const ends=chimes.map((c,i)=>{
+   const {kind,reach,length,size}=c
+   const a=anchor(i,reach*arms),drop=rise(.4+.49*reach+.025*(i%4),.98)
+   const freq=2.17/Math.sqrt(length)
+   if(dt){
+    const dx=a.x-brush.x,dy=a.y+.68*length-brush.y
+    const force=active?1.5*dx*exp(-5*(dx*dx+dy*dy)):0
+    // A damped pendulum keeps its momentum after the pointer leaves.
+    const n=Math.ceil(dt*90)
+    for(let j=0;j<n;j++){
+     c.speed+=(freq*freq*(force-c.bend)-2.18*c.speed)*dt/n
+     c.bend+=c.speed*dt/n
+    }
+   }
+   const angle=.075*sin(freq*t+i*2.24)+.045*sin(.81*t+i)+c.bend
+   const lean=.087*cos(.86*freq*t+i)
+   const d=length*drop
+   const p=project(a.x/a.k+d*sin(angle)*cos(lean),a.y/a.k-.12*a.z+d*cos(angle)*cos(lean),a.z+d*sin(lean))
+   const radius=size*p.k*drop
+   const weight=clamp(.65+.31*p.z+(i===8?.26:0))
+   const age=t-(c.flash??-10),progress=age/1.09
+   const hit=exp(-(((age-1.09)/.32)**2))
+   const end=1-radius/Math.max(.0001,Math.hypot(p.x-a.x,p.y-a.y))
+   const at=u=>({x:a.x+(p.x-a.x)*u*end,y:a.y+(p.y-a.y)*u*end})
+   const tilt=Math.atan2(p.x-a.x,p.y-a.y)
+   // Dim edge-on strings as they pass behind the central moon.
+   const depth=kind==='moon'?1:.23+.77*smooth((Math.abs(a.x)-.018)/.26)
+   thread(a,at(1),weight*drop*.77*depth,.97)
+   point(a.x,a.y,.011,weight*drop*depth)
+   if(progress>=0&&progress<1){
+    const tip=at(progress)
+    nib(tip.x,tip.y,.014,depth*drop*bell(progress)**.45)
+   }
+   return {...p,kind,radius,alpha:drop*depth*clamp(weight+.33*hit),angle:tilt,hit}
   })
+  // Keep the nearer ornament readable as the two tiers overlap.
+  for(const p of ends)for(const q of ends){
+   if(p===q||p.kind==='moon')continue
+   const distance=Math.hypot(p.x-q.x,p.y-q.y)
+   const shade=smooth((p.radius+q.radius+.11-distance)/.14)
+   p.alpha*=1-.88*shade*(q.kind==='moon'?1:smooth(.5+(q.z-p.z)*3))
+  }
+  // Join only when all four outer pendants are separated in projection.
+  const quarter=Math.floor(turn/(PI/2))
+  const alignment=smooth((sin(4*turn)-.54)/.46)*rise(1.24,.7)
+  const star=k=>ends[2*((k-quarter%4+4)%4)]
+  for(const p of ends)if(p.kind==='star')p.alpha+=.65*alignment*(1-p.alpha)
+  for(let j=0;j<3;j++){
+   const a=star([2,1,3][j]),b=star([1,3,0][j])
+   const h=smooth((alignment-.12*j)/.74)
+   if(!h)continue
+   const length=Math.hypot(a.x-b.x,a.y-b.y)
+   if(length<=a.radius+b.radius)continue
+   const at=u=>({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u})
+   const start=a.radius/length
+   thread(at(start),at(start+(1-start-b.radius/length)*h),.62*h,1.02)
+  }
+  for(const p of ends.sort((a,b)=>a.z-b.z)){
+   const {kind,radius:d,alpha,angle,hit}=p
+   if(d<.001)continue
+   pen.save();pen.translate(p.x,p.y);pen.rotate(-angle)
+   if(kind==='moon'){
+    const a=1.28
+    // Pivot about the upper horn, exactly where the string ends.
+    pen.translate(0,-d)
+    pen.rotate(-.48+.064*sin(t*.72))
+    pen.translate(-d*cos(a),d*sin(a))
+    pen.beginPath()
+    pen.arc(0,0,d,a,tau-a)
+    pen.arc(2*d*cos(a),0,d,PI+a,PI-a,true)
+    ink(alpha,1.42)
+   }else if(kind==='star'){
+    pen.beginPath();pen.moveTo(0,-d)
+    for(let j=0;j<2;j++){
+     pen.bezierCurveTo(.055*d,-.21*d,.12*d,-.085*d,.77*d,0)
+     pen.bezierCurveTo(.12*d,.085*d,.055*d,.21*d,0,d)
+     pen.rotate(PI)
+    }
+    pen.closePath()
+    ink(alpha,1.04)
+    nib(0,0,.14*d,alpha*(.52+.48*alignment))
+   }else{
+    const glass=kind==='glass'
+    const shine=pen.createRadialGradient(0,0,0,0,0,d)
+    shine.addColorStop(0,glass?'#ffffff00':'#fffffffe')
+    shine.addColorStop(.67,glass?'#ffffff10':'#ffffffce')
+    shine.addColorStop(1,glass?'#ffffff62':'#ffffff5c')
+    pen.fillStyle=shine;point(0,0,d,alpha);pen.fillStyle='#fff'
+    ring(0,0,d,alpha*.9,1.04)
+    if(glass)ring(0,0,d*.74,alpha*.81,1.12,3.55,4.54)
+   }
+   pen.restore()
+   if(hit>.001)nib(p.x-d*sin(angle),p.y-d*cos(angle),.014,hit*alpha)
+  }
+  pen.restore()
  }
  function deepWork(t){
   for(const s of [-1,1]){
