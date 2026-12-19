@@ -21,7 +21,7 @@ with sync_playwright() as pw:
   data=ev('[unit.opening,unit.route,unit.seed,unit.bodyAt-unit.anchor,unit.sources.filter(s=>s.buffer).length]')
   print(i,data,flush=True)
   if i==0:assert data[0]==0
-  assert data[3]>=18 and data[-1]==2 and data[1]==-1
+  assert data[3]>=18-1e-9 and data[-1]==2 and data[1]==-1
   if i not in (0,14):
    wait('ctx.currentTime>=unit.anchor')
    assert ev('previousTake.dead&&previousTake.bus.gain.value===0')

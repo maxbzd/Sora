@@ -196,26 +196,174 @@ async function soundBytes(url,signal){
  return res.arrayBuffer()
 }
 let needsMP3=false
+async function backupAudio(item,signal,error){
+ if(signal?.aborted||error?.name==='AbortError')throw error||signal.reason
+ const bytes=await soundBytes('compat/'+item.file.replace('.opus','.mp3'),signal)
+ const buffer=await ctx.decodeAudioData(bytes)
+ // A missing file must not downgrade every subsequent take.
+ if(error?.name==='EncodingError'||error?.name==='NotSupportedError')needsMP3=true
+ return buffer
+}
 async function readDeep(item,signal){
  const local=document.getElementById('long-'+item.file)
  const decode=async()=>{
   if(local)return ctx.decodeAudioData(fromBase64(local.textContent))
-  const backup=async()=>ctx.decodeAudioData(await soundBytes('compat/'+item.file.replace('.opus','.mp3'),signal))
-  if(needsMP3)return backup()
+  if(needsMP3)return backupAudio(item,signal)
   try{
-   const bytes=await soundBytes('long/'+item.file,signal)
-   return await ctx.decodeAudioData(bytes)
-  }catch(e){
-   if(signal?.aborted||e.name==='AbortError')throw e
-   // A missing file can be recovered locally without downgrading every
-   // subsequent take. Only persist a codec failure after successful decode.
-   const buf=await backup()
-   if(e.name==='EncodingError'||e.name==='NotSupportedError')needsMP3=true
-   return buf
-  }
+   return await ctx.decodeAudioData(await soundBytes('long/'+item.file,signal))
+  }catch(e){return backupAudio(item,signal,e)}
  }
  return mendFocus(await decode(),deepBank.indexOf(item),0,item.patches)
 }
+// Decode a prefix from the same request, only on a slow first play. Leave
+// enough music for the rest to arrive with 50% headroom plus decode time.
+async function readLead(item,signal){
+ const reference=item===referenceEntry
+ const offset=item.offset??.15
+ const whole=async()=>{
+  if(!reference)return readDeep(item,signal)
+  const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('intro.mp3',signal)
+  return mendFocus(await ctx.decodeAudioData(bytes),40,Math.round(offset*ctx.sampleRate))
+ }
+ if(!signal||window.focusAudio||needsMP3||ctx.sampleRate!==48000||!window.ReadableStream)
+  return {buffer:await whole()}
+ const url=reference?'intro.mp3':'long/'+item.file
+ const repair=buffer=>reference?mendFocus(buffer,40,Math.round(offset*48000)):
+  mendFocus(buffer,deepBank.indexOf(item),0,item.patches)
+ try{
+  const response=await fetch(url,{signal})
+  if(!response.ok)throw Error('Не удалось получить '+url)
+  const length=response.headers.has('Content-Encoding')?0:Number(response.headers.get('Content-Length'))
+  // A proxy may omit Content-Length. Use a conservative upper bound for
+  // timing only, and decode exactly the bytes that actually arrive.
+  const size=length||(reference?5000000:3300000)
+  if(!response.body?.getReader||!(size>262144&&size<8000000))
+   return {buffer:repair(await ctx.decodeAudioData(await response.arrayBuffer()))}
+  const reader=response.body.getReader()
+  const chunks=[]
+  const start=performance.now()
+  let n=0
+  async function read(){
+   const {done,value}=await reader.read()
+   if(done){
+    if(length&&n!==length)throw Error('Неполная запись')
+    return false
+   }
+   chunks.push(value)
+   n+=value.length
+   return true
+  }
+  async function decode(){
+   const bytes=await new Blob(chunks).arrayBuffer()
+   return repair(await ctx.decodeAudioData(bytes))
+  }
+  async function finish(){
+   while(await read()){}
+   return decode()
+  }
+  // A fast local/cache hit needs only one decode. On slower links estimate
+  // seconds of audio using the upper bitrate of the source files.
+  const rate=reference?26000:34000
+  const base=reference?offset:0
+  const patches=reference?focusRepairs[40]:item.patches||[]
+  while(await read()){
+   const elapsed=(performance.now()-start)/1000
+   if(n>size*.78||elapsed<.15||n<196608)continue
+   const reserve=2+1.5*elapsed*(size-n)/n
+   let needed=offset+reserve
+   for(const [a,b,from] of patches){
+    if(base+a/48000<offset+reserve)
+     needed=Math.max(needed,base+Math.max(b,from+b-a)/48000)
+   }
+   if(n/rate<needed+1)continue
+   // The next clip also has to arrive before the first overlap. For
+   // short Focus intros keep buffering if the estimated link is too slow.
+   const step=item.span?item.span-6:item.step??72
+   const nextBytes=item.span?1900000:2700000
+   if(3+1.2*elapsed*(size-n+nextBytes)/n>step)continue
+   let buffer
+   try{buffer=await decode()}
+   catch{break} // Some decoders require a complete container.
+   // Never start on a repair whose donor samples are still missing.
+   let end=buffer.duration-.25
+   for(const [a,b,from] of patches){
+    if(base+Math.max(b,from+b-a)/48000>buffer.duration-.25)end=Math.min(end,base+a/48000)
+   }
+   if(buffer.numberOfChannels!==2||end-offset<reserve)break
+   const full=finish().catch(async e=>{
+    if(signal.aborted)throw e
+    // A dropped connection may be retried, but never splice a different codec.
+    return repair(await ctx.decodeAudioData(await soundBytes(url,signal)))
+   })
+   full.catch(()=>{}) // The parallel metadata request may still be pending.
+   return {buffer,full,lead:Math.min(end-offset,step-1)}
+  }
+  return {buffer:await finish()}
+ }catch(e){
+  if(reference)throw e
+  return {buffer:repair(await backupAudio(item,signal,e))}
+ }
+}
+
+// Both sources share a gain envelope, sample clock and source offset. Cross
+// over with complementary linear gains (the two signals are identical).
+function startTake(u,take,input,at,offset,duration){
+ const {buffer,full,lead}=take
+ const play=(buf,when,skip,length)=>{
+  const source=ctx.createBufferSource(),level=ctx.createGain()
+  source.buffer=buf
+  source.connect(level).connect(input)
+  source.start(when,skip,length)
+  u.sources.push(source)
+  source.onended=()=>{
+   source.disconnect();level.disconnect()
+   u.sources=u.sources.filter(s=>s!==source)
+  }
+  return {source,gain:level.gain}
+ }
+ const head=play(buffer,at,offset,full?lead:duration)
+ if(!full)return
+ const end=at+lead
+ head.gain.setValueAtTime(1,end-.4)
+ head.gain.linearRampToValueAtTime(0,end)
+ // Watch the audio clock, not wall time. Pause suspends this deadline too.
+ const deadline=ctx.createConstantSource()
+ deadline.offset.value=0
+ deadline.connect(input)
+ deadline.start(at)
+ deadline.stop(end)
+ deadline.onended=()=>{deadline.disconnect();loadingFailed(u)}
+ const clear=()=>{
+  deadline.onended=null
+  deadline.disconnect()
+  deadline.stop()
+ }
+ return full.then(buf=>{
+  clear()
+  if(u.dead||revision!==u.serial)return
+  // Keep the two offsets an exact integer number of sample frames apart.
+  const elapsed=Math.ceil((Math.max(0,ctx.currentTime-at)+.1)*ctx.sampleRate)/ctx.sampleRate
+  const when=at+elapsed
+  if(when>=end-.45||elapsed>=duration-.1)throw Error('Истекло время загрузки записи')
+  const tail=play(buf,when,offset+elapsed,duration-elapsed)
+  tail.gain.setValueAtTime(0,when)
+  tail.gain.linearRampToValueAtTime(1,when+.04)
+  head.gain.cancelScheduledValues(when)
+  head.gain.setValueAtTime(1,when)
+  head.gain.linearRampToValueAtTime(0,when+.04)
+  head.source.stop(when+.05)
+  take.buffer=buf
+ },error=>{clear();throw error})
+}
+
+function loadingFailed(u){
+ if(u.dead||revision!==u.serial)return
+ retire(u,ctx.currentTime+.08)
+ unit=null
+ pause()
+ toast('Соединение прервалось. Нажми ▶ для повтора')
+}
+
 // A complementary three-band split made with delayed, zero-phase offline low-pass
 // filters would require a full clip cache. Instead sum dry plus filtered differences.
 // At unity the dry stereo signal passes through without phase or level changes.
@@ -340,16 +488,18 @@ async function deepStart(u,session,signal){
  deepMix(u)
  const active=()=>!u.dead&&revision===u.serial
  const first=plan.next()
- const intro=async()=>{
-  if(opening)return readDeep(entry,signal)
-  const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('intro.mp3',signal)
-  return mendFocus(await ctx.decodeAudioData(bytes),40,Math.round(entry.offset*ctx.sampleRate))
- }
- const [b,start]=await Promise.all([readDeep(first,signal),skip?null:intro().catch(()=>{
+ const start=skip?null:await readLead(entry,signal).catch(()=>{
   if(active())toast('Вступление недоступно. Начинаем с основной части')
   u.skipIntro=true
   return null
- }),skip||plan.matches?.opening===opening?null:loadCurves(plan.entry,signal)])
+ })
+ if(!active())return
+ const body=async()=>{
+  const [audio]=await Promise.all([readDeep(first,signal),
+   !start||plan.matches?.opening===opening?null:loadCurves(plan.entry,signal)])
+  return audio
+ }
+ const b=start?.full?null:await body()
  if(!active())return
  const anchor=ctx.currentTime+.08
  u.anchor=anchor
@@ -361,15 +511,13 @@ async function deepStart(u,session,signal){
  }
  const firstAt=start?anchor+entry.span-6:anchor
  u.bodyAt=firstAt
+ let ready
  if(start){
-  const s=ctx.createBufferSource(),amp=ctx.createGain(),fade=ctx.createGain()
-  s.buffer=start
+  const amp=ctx.createGain(),fade=ctx.createGain()
   amp.gain.value=entry.gain
-  s.connect(amp).connect(fade).connect(u.deepInput)
+  amp.connect(fade).connect(u.deepInput)
   fade.gain.setValueCurveAtTime(fadeOut,firstAt,6)
-  s.start(anchor,entry.offset,entry.span)
-  u.sources.push(s)
-  s.onended=()=>{s.disconnect();amp.disconnect();fade.disconnect();u.sources=u.sources.filter(x=>x!==s)}
+  ready=startTake(u,start,amp,anchor,entry.offset,entry.span)
  }
  function schedule(item,buf,when,overlap,prior){
   if(!active())return
@@ -427,7 +575,21 @@ async function deepStart(u,session,signal){
   }
  }
  u.part=start?'Вход':'Глубина'
- schedule(first,b,firstAt,!!start)
+ if(!ready)schedule(first,b,firstAt,!!start)
+ else ready.then(async()=>{
+  if(!active())return
+  // A stalled body must not leave the player silently running.
+  const limit=ctx.createConstantSource()
+  limit.offset.value=0;limit.connect(u.deepInput)
+  limit.start();limit.stop(firstAt+6)
+  limit.onended=()=>{limit.disconnect();loadingFailed(u)}
+  try{
+   const audio=await body()
+   schedule(first,audio,firstAt,true)
+  }finally{
+   limit.onended=null;limit.disconnect();limit.stop()
+  }
+ }).catch(()=>loadingFailed(u))
 }
 
 // Plan a rotation using the measured joins. Relax has fewer compatible
@@ -545,7 +707,7 @@ async function landscape(u,items,signal){
   return item
  }
  const first=next()
- const [buf]=await Promise.all([readDeep(first,signal),sleep?loadMode(items,signal):null])
+ const [take]=await Promise.all([readLead(first,signal),sleep?loadMode(items,signal):null])
  if(!active())return
  u.current=first
  u.low=ctx.createBiquadFilter();u.low.type='lowshelf';u.low.frequency.value=250
@@ -554,13 +716,13 @@ async function landscape(u,items,signal){
  const input=plan?ctx.createGain():u.low
  if(plan)input.connect(u.low)
  const overlap=sleep?14:relax?10:plan?5.304:8
- function schedule(item,b,when,prior){
+ function schedule(item,take,when,prior){
   if(!active())return
   const at=Math.max(ctx.currentTime+.02,when)
-  const source=ctx.createBufferSource(),volume=ctx.createGain(),fade=ctx.createGain()
+  const volume=ctx.createGain(),fade=ctx.createGain()
   const step=item.step??72
   volume.gain.value=item.gain
-  source.buffer=b;source.connect(volume).connect(fade).connect(input)
+  volume.connect(fade).connect(input)
   if(plan&&prior){
    const curve=prior.joins[items.indexOf(item)][1]
    input.gain.setValueCurveAtTime(Float32Array.from(curve),at,overlap)
@@ -572,11 +734,11 @@ async function landscape(u,items,signal){
    fade.gain.setValueCurveAtTime(fadeIn,at,prior?overlap:attack)
   }
   fade.gain.setValueCurveAtTime(fadeOut,at+step,overlap)
-  source.start(at,item.offset??.15,step+overlap)
+  const ready=startTake(u,take,volume,at,item.offset??.15,step+overlap)
+  ready?.catch(()=>loadingFailed(u))
   const cue=ctx.createConstantSource()
   cue.offset.value=0;cue.connect(u.low);cue.start(at);cue.stop(at+.05)
-  u.sources.push(source,cue)
-  source.onended=()=>{source.disconnect();volume.disconnect();fade.disconnect();u.sources=u.sources.filter(s=>s!==source)}
+  u.sources.push(cue)
   cue.onended=async()=>{
    cue.disconnect();u.sources=u.sources.filter(s=>s!==cue)
    if(!active())return
@@ -587,6 +749,10 @@ async function landscape(u,items,signal){
     history=sleep?[items.indexOf(item)]:[...history,items.indexOf(item)].slice(-plan.window)
     try{localStorage.setItem(historyKey,JSON.stringify(history))}catch{}
    }
+   if(ready){
+    try{await ready}catch{return}
+    if(!active())return
+   }
    const following=u.pending||next()
    u.pending=following
    const request=new AbortController()
@@ -594,15 +760,15 @@ async function landscape(u,items,signal){
    const timeout=setTimeout(()=>request.abort(),Math.min(40000,(step-8)*1000))
    try{
     const audio=await readDeep(following,request.signal)
-    schedule(following,audio,at+step,item)
+    schedule(following,{buffer:audio},at+step,item)
     u.pending=null
    }catch{
     if(active()){
      toast('Повторяем текущий фрагмент')
-     schedule(item,b,at+step,item)
+     schedule(item,{buffer:take.buffer},at+step,item)
     }
    }finally{clearTimeout(timeout);u.request=null}
   }
  }
- schedule(first,buf,ctx.currentTime+.04)
+ schedule(first,take,ctx.currentTime+.04)
 }

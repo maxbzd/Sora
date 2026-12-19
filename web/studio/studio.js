@@ -261,7 +261,7 @@ function init(){
 }
 function retire(u,before=0){
  if(!u)return
- u.dead=true;u.request?.abort()
+ u.dead=true;u.request?.abort();u.startup?.abort()
  const now=ctx.currentTime
  const end=before?Math.max(now,before-.01):now+1.7
  if(before){
@@ -312,7 +312,7 @@ async function build(session){
  const scene=selection?null:m
  const longSet=extended[scene!==null?groups.indexOf(originals[m]):selection?.direct?selection.i:-1]
  loading=serial;show()
- const u={serial,scene,pool:[],bus:ctx.createGain(),sources:[],layers:[],loading:new Set(),values:nature}
+ const u={serial,scene,startup:request,pool:[],bus:ctx.createGain(),sources:[],layers:[],loading:new Set(),values:nature}
  u.bus.gain.value=0
  try{
   if(selection?.session){
