@@ -2,13 +2,21 @@
 // Every step advances on the Web Audio clock. The queue is replenished by audio
 // callbacks, so a paused context cannot silently advance the composition.
 class FocusPlan {
- constructor(seed,bank,errors=joinErrors,opening=0,version=2) {
+ constructor(seed,bank,errors=joinErrors,opening=0,version=3,lead=0) {
   this.seed=seed|0||123
   // Preserve historical seeds and the fixed 25-minute export. The entry
   // rows in the transition matrix always follow the complete current bank.
   this.legacy=version===1
-  this.bank=this.legacy?bank.slice(0,40):bank
-  this.recent=this.legacy?15:24
+  this.adaptive=version>=3
+  this.bank=this.legacy?bank.slice(0,40):version===2?bank.slice(0,64):bank
+  // One representative per observed trajectory, in 50-second steps.
+  // The last incomplete section of each capture isn't used as a duration.
+  this.patterns=[[8,12,12,18,12,12,12],[10,6,18,36,6],[15,12,18,6,6,12,6],
+                 [15,6,12,6,24],[17,2,15,6,6,18,6]]
+  this.phase=0
+  this.lead=lead
+  if(this.adaptive)this.pattern=this.patterns[Math.floor(this.random()*this.patterns.length)]
+  this.recent=this.legacy?15:this.adaptive?34:24
   this.family=0
   this.state=5
   this.left=0
@@ -25,13 +33,17 @@ class FocusPlan {
   return (x>>>0)/4294967296
  }
  next(){
-  // The two sustained textures were observed in runs of roughly 5, 10 or 15 minutes.
+  // Follow a measured sequence, then draw durations for the current family.
   if(!this.left){
    if(this.count)this.family=1-this.family
    const p=this.random()
-   this.left=p<.43?6:p<.78?12:18
+   if(this.adaptive){
+    const lengths=this.family?[6,6,6,12,12,18,18,36]:[6,6,12,12,18,18,24]
+    this.left=this.pattern[this.phase++]??lengths[Math.floor(p*lengths.length)]
+    if(!this.count)this.left=Math.max(1,this.left-Math.round(this.lead/50))
+   }else this.left=p<.43?6:p<.78?12:18
    this.state=this.family?(this.random()<.6?3:4):(this.random()<.65?5:0)
-  }else if(this.random()<.32){
+  }else if(this.random()<(this.adaptive ? .21 : .32)){
    this.state=this.family?7-this.state:5-this.state
   }
   const last=this.history.at(-1)
@@ -51,11 +63,18 @@ class FocusPlan {
    const smooth=unused.filter(t=>error(t)<=1.5)
    pool=smooth.length?smooth:unused
   }
-  const matching=pool.filter(t=>t.state===this.state)
-  if(matching.length)pool=matching
-  const diverse=pool.filter(t=>t.channel!==last?.channel)
-  if(diverse.length)pool=diverse
+  if(!this.adaptive){
+   const matching=pool.filter(t=>t.state===this.state)
+   if(matching.length)pool=matching
+   const diverse=pool.filter(t=>t.channel!==last?.channel)
+   if(diverse.length)pool=diverse
+  }
   const score=t=>{
+   if(this.adaptive){
+    const distance=last?t.head.reduce((sum,v,i)=>sum+(v-last.tail[i])**2,0):0
+    return this.random()*.35-1.6*distance-.32*error(t)
+      -.13*(t.state!==this.state)-.11*(t.channel===last?.channel)
+   }
    const d=last?t.color.reduce((s,v,i)=>s+(v-last.color[i])**2,0):0
    return this.random()-.8*d-.36*(this.uses.get(t)||0)-.26*error(t)
   }
@@ -182,14 +201,16 @@ function freshFocus(skip){
  const routes=focusBranches[opening]
  const previous=recentStarts['route'+opening]
  const jump=i=>routes[i][1]-routes[i][0]
- const route=skip||!earlyMix?-1:pick(routes.map((_,i)=>i).filter(i=>!routes[previous]||jump(i)!==jump(previous)))
+ const choices=routes.map((_,i)=>i).filter(i=>i!==previous)
+ const different=choices.filter(i=>!routes[previous]||jump(i)!==jump(previous))
+ const route=skip||!earlyMix?-1:pick(different.length?different:choices)
  let seed,first
  for(let n=0;n<20;n++){
   seed=1+random(2147483646)
   first=new FocusPlan(seed,deepBank,joinErrors,opening).next().file
   if(first!==recentStarts.first&&first!==unit?.current?.file)break
  }
- return {seed,opening,route,skip,first,version:2}
+ return {seed,opening,route,skip,first,version:3}
 }
 function rememberFocus(session){
  const {opening,route,skip,first}=session
@@ -229,13 +250,15 @@ function blendEntrance(take,entry,reference){
 }
 async function deepStart(u,session){
  const {seed,opening=0,route=-1,skip=false,version=1}=session
- const plan=new FocusPlan(seed,deepBank,joinErrors,opening,version)
+ const entry=focusOpenings[opening-1]||referenceEntry
+ const branch=focusBranches[opening][route]
+ const lead=skip?0:entry.span-6-(branch?branch[1]-branch[0]:0)
+ const plan=new FocusPlan(seed,deepBank,joinErrors,opening,version,lead)
  u.version=version
  u.deep=true;u.seed=seed;u.skipIntro=skip;u.opening=opening;u.route=route
  deepMix(u)
  const active=()=>!u.dead&&revision===u.serial
  const first=plan.next()
- const entry=focusOpenings[opening-1]||referenceEntry
  const intro=async()=>{
   if(opening){
    const [take,reference]=await Promise.all([readDeep(entry),focusEntrance()])

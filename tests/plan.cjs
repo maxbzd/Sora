@@ -15,7 +15,7 @@ for(const [i,paths] of branches.entries()){
 }
 const legacy=new Plan(52120651,bank,errors,0,1)
 for(const [id] of JSON.parse(fs.readFileSync('tools/audio/plan.json','utf8')))assert.equal(bank.indexOf(legacy.next()),id)
-assert.equal(bank.length,64)
+assert.equal(bank.length,76)
 const simulated=[],coverage=[]
 
 for(let n=1;n<=120;n++){
@@ -30,10 +30,10 @@ for(let n=1;n<=120;n++){
   seen.add(x.file)
   if(i===29)coverage.push(seen.size)
   if(plan.family!==last){
-   assert([6,12,18].includes(len));counts.push(len)
+   assert([2,6,8,10,12,15,17,18,24,36].includes(len));counts.push(len)
    last=plan.family;len=0
   }
-  len++;prev.push(x);prev=prev.slice(-24)
+  len++;prev.push(x);prev=prev.slice(-30)
   if(n===1)simulated.push([i,x.file,plan.family,x.state])
  }
  assert.equal(seen.size,bank.length)

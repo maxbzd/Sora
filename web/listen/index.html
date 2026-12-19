@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sona · Слепое сравнение</title>
+<link rel="stylesheet" href="listen.css">
+<header><a href="../design/">SONA</a><span>Фокус &nbsp; / &nbsp; 01</span></header>
+<main>
+<h1>Какой сеанс помогает<br>сосредоточиться?</h1>
+<p>Два сеанса Sona и одна запись Endel. По 30 минут, в случайном порядке. Попробуй каждую дорожку за похожей задачей на одной громкости.</p>
+<section id="tabs" aria-label="Дорожки"></section>
+<audio controls preload="metadata" aria-label="Текущая дорожка"></audio>
+<div id="status" role="status"></div>
+<div id="ratings"></div>
+<label>Что отвлекало?<textarea rows="2" placeholder="Отметь время, если заметил повтор или переход"></textarea></label>
+<footer><button id="open">Раскрыть порядок</button><button id="reset">Новый раунд</button></footer>
+<div id="result" aria-live="polite"></div>
+<small>Оценки сохраняются в этом браузере. Новый раунд сбросит их после подтверждения.</small>
+</main>
+<script src="listen.js"></script></html>

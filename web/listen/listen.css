@@ -1,0 +1,23 @@
+@font-face{font-family:Manrope;src:url(../studio/Manrope.ttf)}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(180deg,#030303 5%,#0a0a0aaf 50%,#070707 92%),url(../design/horizon.webp) center/cover fixed;color:#fff;min-height:100vh;font:16px/1.55 Manrope,Arial,sans-serif;color-scheme:dark}
+header,footer,#tabs,.scale,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{padding:28px 5%;font-size:13px;color:#aaa}
+a{letter-spacing:.42em;text-decoration:none;color:white;font-weight:650}
+main{width:min(92%,570px);margin:2vh auto;padding:0 5px 55px}
+h1{font-size:clamp(27px,5.8vw,43px);font-weight:480;line-height:1.18;letter-spacing:-.04em;margin:0}
+p,small,#status{color:#bcbcbc}
+p{font-size:15px;margin:18px 0 28px}
+button,textarea{font:inherit;border:1px solid #ffffff40;border-radius:25px;color:#fafafa;background:#101010d0;padding:10px 17px;cursor:pointer}
+button:hover{border-color:#ddd}
+button[aria-pressed=true],#open{background:white;color:black}
+#tabs button{flex:1;font-weight:600}
+audio{width:100%;margin:18px 0 0}
+#status{font-size:13px;min-height:24px}
+.row,label{margin:16px 0;font-size:15px}
+.scale button{width:37px;height:37px;padding:0}
+textarea{display:block;width:100%;border-radius:12px;margin-top:9px;resize:vertical;cursor:text}
+footer{margin:24px 0 18px;font-size:14px}
+#result{white-space:pre-line;margin-bottom:14px}
+small{display:block;font-size:12px}
+@media(max-width:440px){.row{align-items:flex-start;flex-direction:column}.scale{width:100%}.scale button{width:16%;height:39px}footer button{font-size:13px;padding:10px 12px}}

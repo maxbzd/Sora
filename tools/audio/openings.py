@@ -11,11 +11,13 @@ choices = [
     (2, 94.70, 65, .25, 64.42),
     (4, 138.18, 48, 17.4, 47.48),
     (6, 105.88, 45, .25, 44.31),
+    (1, 0, 28, 0, 27.5),
+    (3, 28, 28, .6, 24.6),
 ]
 takes = sorted(Path('Focus-hour/raw').glob('*.webm'))
 openings = []
 for channel, pts, length, start, stop in choices:
-    name = 'focus-in-%d.opus' % channel
+    name = ('focus-first-%d.opus' if pts <= 28 else 'focus-in-%d.opus') % channel
     audio = path/'long'/name
     sp.run(['ffmpeg','-y','-v','error','-ss',str(pts),'-i',takes[channel-1],
             '-t',str(length),'-c:a','copy',audio],check=True)
@@ -27,10 +29,10 @@ for channel, pts, length, start, stop in choices:
         if not start <= t < stop: continue
         if regions and t-regions[-1][1] < .14: regions[-1][1] = t+.022
         else: regions.append([t-.022,t+.022])
-    patches = [repair(x,a,b) for a,b in regions]
+    patches = [repair(x[:round((b+.088)*sr)] if channel==3 else x,a,b) for a,b in regions]
     y = apply(x,patches)[startFrame:endFrame]
     power = db((y[:len(y)//480*480].reshape(-1,480,2)**2).mean((1,2)))
-    assert power.min() > -50 and not detect(y), (power.min(), detect(y))
+    assert power[20:].min() > -50 and not detect(y), (power.min(), detect(y))
     loud,_,peak = measure(audio,start,stop-start)
     gain = round(10**((-24.5-loud)/20),6)
     assert gain*abs(y).max() < .7

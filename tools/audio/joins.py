@@ -15,8 +15,12 @@ intro=load(base.parent/'reference.mp3')
 clips.append((None,intro[round(186.02*rate):round(192.02*rate)]*5.37))
 for entry in json.loads((base/'openings.js').read_text().split('=')[1]):
  end=entry['offset']+entry['span']
- assert all(r[1]<(end-6)*48000 for r in entry['patches'])
- tail=load(base/entry['file'])[round(end*rate)-6*rate:round(end*rate)]
+ if any(r[1]>(end-6)*48000 for r in entry['patches']):
+  from fix import apply,decode
+  from scipy.signal import resample_poly
+  buf=resample_poly(apply(decode(base/entry['file']).copy(),entry['patches']),1,12,axis=0)
+ else:buf=load(base/entry['file'])
+ tail=buf[round(end*rate)-6*rate:round(end*rate)]
  clips.append((None,tail*entry['gain']))
 theta=np.linspace(0,np.pi/2,6*rate)[:,None]
 a=np.cos(theta);b=np.sin(theta)

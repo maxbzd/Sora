@@ -7,7 +7,7 @@ with sync_playwright() as pw:
     page = browser.new_page(reduced_motion='reduce')
     page.goto('http://localhost:3000/studio/')
     page.evaluate('init()')
-    for i in range(5):
+    for i in range(7):
         result = page.evaluate('''async opening=>{
           const u={serial:revision,bus:ctx.createGain(),sources:[]}
           await deepStart(u,{opening,seed:12345,version:2})
@@ -38,7 +38,7 @@ with sync_playwright() as pw:
         assert result['delta'] < -7
     page.reload()
     page.route('**/entrance.mp3', lambda route: route.abort())
-    page.evaluate('localStorage.setItem("sona.starts.v1",JSON.stringify({used:[0,1,2,4]}))')
+    page.evaluate('localStorage.setItem("sona.starts.v1",JSON.stringify({used:[0,1,2,4,5,6]}))')
     page.click('#play')
     page.wait_for_function('unit?.deep&&!loading')
     assert page.evaluate('unit.opening===3&&!unit.hasEntrance')

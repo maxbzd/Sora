@@ -25,6 +25,7 @@ function emblem(i){
  return '<svg class="orb" viewBox="0 0 56 56" style="color:'+color+'" aria-hidden="true"><g stroke="currentColor" stroke-width="1" opacity=".86" fill="none">'+lines+'</g><circle cx="28" cy="28" r="'+(1.8+i%3*.65)+'" fill="currentColor"/></svg>'
 }
 function browse(scenarios){
+ if(window.sonaStage?.browse)return window.sonaStage.browse(scenarios)
  openPanel(scenarios?'Сценарии':'Режимы')
  dlg.classList.add('wide')
  const tabs=document.createElement('div');tabs.className='tabs switch';content.append(tabs)
@@ -45,7 +46,7 @@ function browse(scenarios){
   }
  }
 }
-function selectMode(i){
+function selectMode(i,autoplay=true){
  const g=groups[i],m=originals.indexOf(g)
  leaveSession()
  if(m>=0){
@@ -54,9 +55,10 @@ function selectMode(i){
   auto=i!==11
   record={i,g,t:g.takes[i===11?colorIndex:Math.floor(Math.random()*g.takes.length)],direct:true}
  }
- dlg.close();change();if(!playing)start()
+ dlg.close();change();if(autoplay&&!playing)start()
 }
 function configure(i,minutes=lengths[i-16]){
+ if(window.sonaStage?.configure)return window.sonaStage.configure(i,minutes)
  const editing=timed()&&record.i===i&&!finished
  openPanel(titles[i])
  const info=document.createElement('div')
@@ -122,14 +124,14 @@ function finishClock(){
  if(!limit)return
  if(playing)pause()
  finished=timed();clearCue(false);armed=false;limit=0
- $('#time').textContent=finished?'Заново':'Таймер'
+ timerControl.querySelector('#time').textContent=finished?'Заново':'Таймер'
  show();if(!finished)toast('Время вышло')
 }
 function tick(){
  updateElapsed()
- if(!limit){$('#time').textContent=finished?'Заново':'Таймер';return}
+ if(!limit){timerControl.querySelector('#time').textContent=finished?'Заново':'Таймер';return}
  const left=armed?limit*60:deadline-(ctx?.currentTime||0)
- $('#time').textContent=timed()?'Сценарий':format(Math.max(0,Math.ceil(left)))
+ timerControl.querySelector('#time').textContent=timed()?'Сценарий':format(Math.max(0,Math.ceil(left)))
  if(timed())updateProgress()
  if(left<=0)finishClock()
 }

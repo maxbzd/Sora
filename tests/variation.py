@@ -11,21 +11,21 @@ with sync_playwright() as pw:
  ev=p.evaluate
  wait=p.wait_for_function
  played=[]
- for i in range(15):
-  if i==5:
+ for i in range(21):
+  if i==7:
    p.click('#mixer');p.get_by_text('Переходы с первых секунд').click();p.click('#close')
-  if i==10:p.reload()
-  p.click('#play' if i in (0,10) else '#next')
+  if i==14:p.reload()
+  p.click('#play' if i in (0,14) else '#next')
   wait('unit?.deep && playing && !loading && unit.serial===revision')
   data=ev('[unit.opening,unit.route,unit.seed,unit.bodyAt-unit.anchor,unit.sources.filter(s=>s.buffer).length]')
   print(i,data,flush=True)
   assert data[3]>6
-  if i<5:assert data[-1]==2 and data[1]==-1
+  if i<7:assert data[-1]==2 and data[1]==-1
   else:assert data[-1]==3 and data[1]>=0
   if i>0:assert played[-1][0]!=data[0]
-  if i>=5:assert all(j[:2]!=data[:2] for j in played)
+  if i>=7:assert all(j[:2]!=data[:2] for j in played)
   played.append(data)
-  if i%5==4:assert len(set(j[0] for j in played[-5:]))==5
+  if i%7==6:assert len(set(j[0] for j in played[-7:]))==7
  p.click('#play');wait('ctx.state==="suspended"')
  p.click('#play');wait('ctx.state==="running"')
  assert ev('unit.seed')==played[-1][2]
