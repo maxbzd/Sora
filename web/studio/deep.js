@@ -1,11 +1,19 @@
 // A phase is a sequence of 50-second steps, each with a separate 6-second overlap.
 // Every step advances on the Web Audio clock. The queue is replenished by audio
 // callbacks, so a paused context cannot silently advance the composition.
+// Auditioned first transitions, indexed by the opening. The remainder of
+// each run is selected from the full bank, including on a direct start.
+const focusContinuations=[
+ [34,7,9], [48,40,34], [50,27,48], [48,50,42],
+ [48,7,40], [72,7,48], [50,27,9]
+]
 class FocusPlan {
- constructor(seed,bank,errors=joinErrors,opening=0,version=3,lead=0) {
+ constructor(seed,bank,errors=joinErrors,opening=0,version=3,lead=0,matches=null) {
   this.seed=seed|0||123
   // Preserve historical seeds and the fixed 25-minute export. The entry
   // rows in the transition matrix always follow the complete current bank.
+  this.matches=version>=4?(matches||focusMatches):null
+  this.opening=opening
   this.legacy=version===1
   this.adaptive=version>=3
   this.bank=this.legacy?bank.slice(0,40):version===2?bank.slice(0,64):bank
@@ -32,6 +40,15 @@ class FocusPlan {
   this.seed=x
   return (x>>>0)/4294967296
  }
+ compatible(a,b,relaxed=false){
+  const i=this.bank.indexOf(a),j=this.bank.indexOf(b)
+  return this.matches.cost[i][j]<=(relaxed?1100:990)&&
+   this.transitionError(i,j)<=1.5&&Math.abs(a.tail[12]-b.head[12])*8<=(relaxed?3.2:2.75)
+ }
+ transitionError(from,to){
+  if(this.matches&&from===this.bank.length+this.matches.opening)return this.matches.row[to].error
+  return this.errors[from+'-'+to]
+ }
  next(){
   // Follow a measured sequence, then draw durations for the current family.
   if(!this.left){
@@ -49,7 +66,9 @@ class FocusPlan {
   const last=this.history.at(-1)
   let pool=this.bank.filter(t=>!this.history.includes(t)&&(this.family?(t.state===3||t.state===4):(t.state===0||t.state===5)))
   const from=last?this.bank.indexOf(last):this.entry
-  const error=t=>this.errors[from+'-'+this.bank.indexOf(t)]
+  const intro=this.matches&&!last&&this.lead>0
+  if(intro)pool=focusContinuations[this.opening].map(i=>this.bank[i])
+  const error=t=>this.transitionError(from,this.bank.indexOf(t))
   pool=pool.filter(t=>error(t)<=2.5)
   if(!this.legacy){
    // Prefer material not heard in this pass through the current texture.
@@ -57,6 +76,23 @@ class FocusPlan {
    for(let window=this.recent-1;!pool.length&&window>=15;window--){
     pool=this.bank.filter(t=>!this.history.slice(-window).includes(t)&&
      (this.family?[3,4]:[0,5]).includes(t.state)&&error(t)<=2.5)
+   }
+   if(this.matches&&last){
+    // Leave an awkward unused clip for a later, more compatible neighbour.
+    const nextFamily=this.left===1?1-this.family:this.family
+    const recent=this.history.slice(-30)
+    const nextRecent=recent.slice(-29)
+    const future=this.bank.filter(t=>!nextRecent.includes(t)&&
+     (nextFamily?[3,4]:[0,5]).includes(t.state))
+    const viable=t=>future.some(n=>t!==n&&this.compatible(t,n,true))
+    const close=pool.filter(t=>this.compatible(last,t)&&viable(t))
+    if(close.length)pool=close
+    else{
+     const extra=this.bank.filter(t=>!recent.includes(t)&&
+      (this.family?[3,4]:[0,5]).includes(t.state)&&this.compatible(last,t,true))
+     const safe=extra.filter(viable)
+     if(extra.length)pool=safe.length?safe:extra
+    }
    }
    const min=Math.min(...pool.map(t=>this.uses.get(t)||0))
    const unused=pool.filter(t=>(this.uses.get(t)||0)===min)
@@ -69,7 +105,14 @@ class FocusPlan {
    const diverse=pool.filter(t=>t.channel!==last?.channel)
    if(diverse.length)pool=diverse
   }
+  if(intro)pool=[pool[Math.floor(this.random()*pool.length)]]
   const score=t=>{
+   if(this.matches&&last){
+    const cost=this.matches.cost[from][this.bank.indexOf(t)]/1000
+    const distance=t.head.reduce((sum,v,i)=>sum+(v-last.tail[i])**2,0)
+    return this.random()*.26-.83*cost-1.12*distance-.50*error(t)
+      -.08*(t.state!==this.state)-.04*(t.channel===last.channel)
+   }
    if(this.adaptive){
     const distance=last?t.head.reduce((sum,v,i)=>sum+(v-last.tail[i])**2,0):0
     return this.random()*.35-1.6*distance-.32*error(t)
@@ -199,13 +242,14 @@ function freshFocus(skip){
  if(!available.length)available=options.filter(i=>i!==used.at(-1))
  // Start with the untouched reference on the first visit, then rotate.
  const opening=skip||!used.length?0:pick(available)
+ const lead=skip?0:focusEntry(opening,4).span-6
  let seed,first
  for(let n=0;n<20;n++){
   seed=1+random(2147483646)
-  first=new FocusPlan(seed,deepBank,joinErrors,opening).next().file
+  first=new FocusPlan(seed,deepBank,joinErrors,opening,4,lead).next().file
   if(first!==recentStarts.first&&first!==unit?.current?.file)break
  }
- return {seed,opening,skip,first,version:3}
+ return {seed,opening,skip,first,version:4}
 }
 function rememberFocus(session){
  const {opening,skip,first}=session
@@ -215,9 +259,14 @@ function rememberFocus(session){
  try{localStorage.setItem('sona.starts.v2',JSON.stringify(recentStarts))}catch{}
 }
 const referenceEntry={offset:6.45,span:185.57,gain:5.37}
+function focusEntry(opening,version){
+ const entry=focusOpenings[opening-1]||referenceEntry
+ if(version>=4&&opening===focusMatches.opening)return {...entry,span:entry.span-focusMatches.advance}
+ return entry
+}
 async function deepStart(u,session){
  const {seed,opening=0,route=-1,skip=false,version=1}=session
- const entry=focusOpenings[opening-1]||referenceEntry
+ const entry=focusEntry(opening,version)
  // Older saves used a shorter intro. Keep their phase lengths in the
  // planner only. Never splice the audible intro, including on replay.
  const branch=route>=0?focusBranches[opening][route]:null
@@ -269,7 +318,9 @@ async function deepStart(u,session){
   if(item.phase+56*item.speed>buf.duration)throw Error('Короткий фрагмент Focus')
   s.connect(amp).connect(fade).connect(u.deepInput)
   if(overlap){
-   const curve=joins[(prior?deepBank.indexOf(prior):plan.entry)+'-'+deepBank.indexOf(item)]
+   const to=deepBank.indexOf(item)
+   const curve=!prior&&plan.matches?.opening===opening?plan.matches.row[to].curve:
+    joins[(prior?deepBank.indexOf(prior):plan.entry)+'-'+to]
    if(curve)u.deepInput.gain.setValueCurveAtTime(Float32Array.from(curve),at,6)
    fade.gain.setValueCurveAtTime(fadeIn,at,6)
   }
