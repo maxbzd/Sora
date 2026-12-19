@@ -11,21 +11,27 @@ with sync_playwright() as pw:
     p.goto(url+'?mode=9')
     p.wait_for_function('identity===9 && entrance===2')
     p.evaluate("""()=>{
-      const arc=pen.arc.bind(pen)
+      const drawPoint=point
       let dots=[],holes=0,triples=0,last=[]
-      pen.arc=(x,y,radius,...rest)=>{
-        if(radius>=.044 && !(x===-.83 && y===.01) && radius<=.0761 && pen.fillStyle==='#ffffff'){
+      point=(x,y,radius,...rest)=>{
+        if(!(x===-.83 && y===.01) && pen.fillStyle==='#ffffff'){
           const v=pen.getTransform().transformPoint({x,y})
-          dots.push(v)
+          dots.push({x:v.x,y:v.y,radius})
         }
         if(pen.fillStyle==='#000000' && radius===.076)holes++
-        arc(x,y,radius,...rest)
+        drawPoint(x,y,radius,...rest)
       }
       opacity=1;entering=2
       for(let i=0;i<=80*30;i++){
         dots=[]
         pen.save();pen.scale(r,r);pictures[9](i/30);pen.restore()
-        if(dots.length===3)triples++
+        if(dots.length===3){
+          triples++
+          if(i%600===507){
+            const area=dots.reduce((sum,p)=>sum+p.radius**2,0)
+            if(Math.abs(area-.076**2)>1e-7)throw Error('split area')
+          }
+        }
         if(!dots.length)throw Error('missing ball at '+i)
         for(const v of dots){
           if(!(v.x>0 && v.x<width && v.y>0 && v.y<height*.6))throw Error('bounds '+i)
@@ -35,7 +41,7 @@ with sync_playwright() as pw:
         last=dots
         if(i%60===0)pen.clearRect(-cx,-cy,width,height)
       }
-      pen.arc=arc
+      point=drawPoint
       if(!holes||!triples)throw Error('missing inversion or split')
     }""")
     p.click('#play')

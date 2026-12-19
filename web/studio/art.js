@@ -94,10 +94,12 @@ function courseClock(t,dt){
    const score=power/window*(1-.005*j*j)
    if(score>best){best=score;offset=delta}
   }
-  cueTarget={clip,hit,at:expected+offset}
+  // Spread the adjustment over the approach. Velocity at both ends is 1.
+  cueTarget={clip,hit,start:t,seconds:left+offset,offset,elapsed:0}
  }
- const remaining=Math.max(.001,cueTarget.at-ctx.currentTime)
- return t+dt*Math.max(.82,Math.min(1.2,left/remaining))
+ cueTarget.elapsed+=dt
+ const u=Math.min(1,cueTarget.elapsed/cueTarget.seconds)
+ return cueTarget.start+cueTarget.elapsed-cueTarget.offset*u*u*(3-2*u)
 }
 function render(now){
  requestAnimationFrame(render)
@@ -1107,6 +1109,16 @@ const pictures=(()=>{
   }
   const cx=-1.12,cy=-.08,R=.73
   const ramp=u=>[cx-1.85*(1-u),cy+R-.98*(1-u)**2]
+  function railAt(u){
+   const [a,b]=ramp(u)
+   const slope=1.96*(1-u)/1.85
+   const normal=ball/Math.hypot(1,slope)
+   return [a-normal*slope,b+normal]
+  }
+  // The ball trades speed for height at the crown. Match tangents on
+  // both sides of the loop, including the run-up on the curved ramp.
+  const loopPhase=u=>u+.135*sin(tau*u)/tau
+  const speed=tau*R*1.135/2.5
   const loopAt=u=>[cx+R*sin(tau*u),cy+R*cos(tau*u)]
   const start=.19
   const [sx,sy]=ramp(start)
@@ -1131,29 +1143,38 @@ const pictures=(()=>{
   const portal=[-.83,.01]
   const disk=.48*S(10.9,12.38)*(1-S(14.1,15.52))
   const end=[-2.42,.01]
-  const lane=(u,j)=>[mix(end[0],2.04,u),.01+j*(alternate?.63:.76)*bell(u)*(alternate?cos(tau*u):1)]
+  const lane=(u,j)=>[mix(end[0],2.04,u),.01+j*(alternate?.72:.76)*bell(u)*(alternate?cos(tau*u):1)]
+  // Preserve momentum through the split and reunion.
+  const split=u=>.74*u+.26*smooth(u)
+  const launch=(2.04-end[0])*.74/3.8
   function position(now){
    if(now<1)return [sx,mix(-1.09,sy,now*now)]
    if(now<3){
     const p=(now-1)/2
-    const [x,y]=ramp(start+(1-start)*p*p)
+    const [x,y]=ramp(start+(1-start)*p**(2*speed/(1.85*(1-start))))
     const flight=now<1.64?(now-1)/.64:(now-1.64)/.36
     return [x,y-(now<1.64?.29:.083)*4*flight*Math.max(0,1-flight)]
    }
    if(now<5.5){
     const u=(now-3)/2.5
-    return loopAt(u-.18*sin(tau*u)/tau)
+    return loopAt(loopPhase(u))
    }
-   if(now<7)return travel(loopAt(0),hits[0],[2.26,0],[1.48,-.46],(now-5.5)/1.5)
+   if(now<7)return travel(loopAt(0),hits[0],[speed*1.5,0],[1.48,-.46],(now-5.5)/1.5)
    if(now<11.5){
     const k=(now-7)/.9,i=Math.min(4,Math.floor(k)),u=k-i
     const p=blend(hits[i],hits[i+1],u)
     p[1]-=.106*u*(1-u)
     return p
    }
-   if(now<15)return travel(hits[5],end,[-5.15,alternate?-.42:-1.68],[0,0],(now-11.5)/3.5)
-   if(now<18.8)return lane(smooth((now-15)/3.8),0)
-   return travel(lane(1,0),[-sx,-1.09],[0,0],[0,0],(now-18.8)/1.2)
+   // Carry the inverted trail across the lens and round the return bend.
+   if(now<13.18)return travel(hits[5],portal,[-2.62,alternate?-.42:-1.22],[-2.15,-.32],(now-11.5)/1.68)
+   if(now<14.35)return travel(portal,[end[0],-.39],[-1.5,-.223],[-1.13,0],(now-13.18)/1.17)
+   if(now<15){
+    const a=PI*(now-14.35)/.65
+    return [end[0]-.2*sin(a),-.19-.2*cos(a)]
+   }
+   if(now<18.8)return lane(split((now-15)/3.8),0)
+   return travel(lane(1,0),[-sx,-1.09],[launch*1.2,0],[0,0],(now-18.8)/1.2)
   }
   const [x,y]=position(t)
   // A faint construction drawing previews the next mechanism. Fade it in
@@ -1193,12 +1214,11 @@ const pictures=(()=>{
   // Two rails arrive separately and curl into the first orbit.
   // Start building the next ramp while the three tracks converge.
   if(t>18.4){
-   const incoming=u=>{const [a,b]=ramp(u);return [-a,b+ball]}
-   rail(incoming,.44*(1-S(18.4,20)),.44,1)
-   rail(incoming,.44,.44+.21*S(18.85,20),.81)
+   const incoming=u=>{const [a,b]=railAt(u);return [-a,b]}
+   rail(incoming,.44*(1-S(19.06,20)),.44,1)
+   rail(incoming,.44,.44+.21*S(19.02,20),.81)
   }
   if(t<4.45){
-   const railAt=u=>{const [a,b]=ramp(u);return [a,b+ball]}
    rail(railAt,S(2.1,4.45),.44,1-S(3,4))
    rail(railAt,Math.max(.44,S(2.1,4.45)),.65+.35*S(.28,2.91),.81)
    for(const at of [1,1.64,2])impact(...position(at),t-at)
@@ -1209,12 +1229,15 @@ const pictures=(()=>{
     const lo=j/3+.025*opening,hi=Math.min((j+1)/3-.025*opening,S(1.65,4.84))
     const radius=R+ball+opening*(.19+.095*j)
     const curve=u=>[cx+radius*sin(tau*u),cy+radius*cos(tau*u)]
-    const gate=j===0?1-S(5.45,5.91):1
+    const gate=j===0?1-S(5.3,5.67):1
     rail(curve,lo,hi,.85*(1-opening)*gate)
    }
    const u=clamp((t-3)/2.5)
-   const p=u-.18*sin(tau*u)/tau
-   rail(loopAt,Math.max(0,p-.147),p,.45*bell(u),1)
+   const p=loopPhase(u)
+   // Catch a moving highlight on the inside rim directly beneath the ball.
+   const rim=v=>[cx+(R+ball)*sin(tau*v),cy+(R+ball)*cos(tau*v)]
+   rail(rim,p-.052,p+.052,.16*bell(u),5)
+   rail(rim,p-.032,p+.032,.95*bell(u),2.1)
   }
   if(t>4.8&&t<13.4){
    const A=S(7.94,8.65),B=S(9.74,10.45)
@@ -1231,25 +1254,52 @@ const pictures=(()=>{
     pen.strokeStyle=white
     line(a[0]+dx,a[1]+dy,mix(a[0],b[0],extend)+dx,mix(a[1],b[1],extend)+dy,alpha*extend*.78,1.45)
    }
-   hits.forEach((p,i)=>impact(...p,t-7-i*.9))
+   hits.forEach(([a,b],i)=>{
+    const age=t-7-i*.9
+    if(age<-.14||age>.4)return
+    const nx=(a-hub)/inside,ny=(b-base)/inside
+    const q=clamp(age/.4)
+    const power=smooth((age+.14)/.14)*(1-smooth(q))
+    const reach=.036+.27*Math.sqrt(q)
+    const centre=[a+nx*ball,b+ny*ball]
+    const edge=u=>[centre[0]-ny*u,centre[1]+nx*u]
+    rail(edge,-reach,reach,.19*power,5)
+    rail(edge,-reach,reach,power,2.08)
+    impact(...centre,age)
+   })
+  }
+  if(t>11.6&&t<16.9){
+   const guide=u=>position(12+3*u)
+   rail(guide,S(13.5,16.9),S(11.6,14.75),.27,1.05)
   }
   if(disk>0){
+   const near=1-smooth((Math.abs(Math.hypot(x-portal[0],y-portal[1])-disk))/.21)
+   const angle=Math.atan2(y-portal[1],x-portal[0])
+   pen.strokeStyle=white
+   ring(...portal,disk+.11,near*.56,1.3,angle-.61,angle+.61)
    pen.fillStyle=white
    point(...portal,disk,alpha)
    pen.strokeStyle=white
-   ring(...portal,disk*1.19,.24*alpha*disk/.52,1)
+   ring(...portal,disk*1.19,.36*alpha*disk/.48,1)
   }
   if(t>13.65&&t<19.5){
-   const p=smooth((t-15)/3.8)
-   const part=bell(p)
+   const p=split(clamp((t-15)/3.8))
+   // Shrink as the centres separate, keeping their combined area close
+   // to that of the original sphere. The mirrored pass reverses the effect.
+   const separation=Math.abs(lane(p,1)[1]-lane(p,0)[1])
+   const part=smooth(separation/(1.25*ball))
    const bright=S(13.65,15.6)*(1-S(18,19.5))
    for(const j of [-1,0,1]){
     const curve=u=>lane(u,j)
     rail(curve,Math.max(0,p-.43),Math.min(1,p+.29),bright*(j?.65:.36),1.05)
-    if(t>=15&&t<18.8)marble(...curve(p),ball*(1-.42*smooth(part*4)))
+    if(t>=15&&t<18.8)marble(...curve(p),ball*mix(1,1/Math.sqrt(3),part))
    }
    impact(...end,t-15)
    impact(...lane(1,0),t-18.8)
+  }
+  if(t>=18.8){
+   const run=S(18.8,19.92)
+   rail(u=>position(18.8+1.2*u),run*.95,(t-18.8)/1.2,.47*(1-run))
   }
   if(t<15||t>=18.8){
    marble(x,y)
@@ -1257,6 +1307,10 @@ const pictures=(()=>{
    if(disk>0){
     pen.save()
     pen.beginPath();pen.arc(...portal,disk,0,tau);pen.clip()
+    if(t>11.5&&t<15){
+     pen.strokeStyle='#000'
+     path(u=>position(t-.24*(1-u)),alpha*.5,1.15,16)
+    }
     pen.fillStyle='#000';point(x,y,ball,alpha)
     pen.restore()
    }
