@@ -27,8 +27,7 @@ const profiles=['Focus','Dynamic Focus','Relax','Sleep','Nature Elements']
 const originals=profiles.map(name=>groups.find(g=>g.name===name))
 const positions=[0,0,0,3,4],bands=[1,1,1],field=[1]
 let originalBuffer,focusProfile='deep',loading=0
-let savedFocus,withIntro=true,earlyMix=false
-try{earlyMix=localStorage.getItem('sona.earlyMix')==='on'}catch{}
+let savedFocus,withIntro=true
 try{withIntro=localStorage.getItem('sona.intro')!=='off'}catch{}
 try{savedFocus=JSON.parse(localStorage.getItem('sona.savedFocus'))}catch{}
 let auto=true,level=1,previous=1,notice,still=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -248,12 +247,21 @@ function init(){
  master=ctx.createGain();master.gain.value=0
  cutoff=ctx.createGain();analysis.connect(master).connect(protect).connect(cutoff).connect(ctx.destination)
 }
-function retire(u){
+function retire(u,before=0){
  if(!u)return
- u.dead=true;u.request?.abort();ramp(u.bus.gain,0,.21)
+ u.dead=true;u.request?.abort()
+ const now=ctx.currentTime
+ const end=before?Math.max(now,before-.01):now+1.7
+ if(before){
+  // Silence the outgoing take before the new Focus onset, even on restart.
+  const gain=u.bus.gain
+  gain.cancelScheduledValues(now)
+  gain.setValueAtTime(gain.value,now)
+  gain.linearRampToValueAtTime(0,end)
+ }else ramp(u.bus.gain,0,.21)
 
  const clock=ctx.createConstantSource()
- clock.connect(u.bus);clock.offset.value=0;clock.start();clock.stop(ctx.currentTime+1.7)
+ clock.connect(u.bus);clock.offset.value=0;clock.start();clock.stop(end)
  clock.onended=()=>{
   u.sources.forEach(s=>{s.stop();s.disconnect()})
   u.bus.disconnect();clock.disconnect()
@@ -322,7 +330,7 @@ async function build(session){
   }
   if(serial!==revision){retire(u);return}
   const switching=!!unit
-  retire(unit);unit=u;u.bus.connect(analysis);ramp(u.bus.gain,1,switching?.26:.055)
+  retire(unit,u.deep||u.original?u.anchor:0);unit=u;u.bus.connect(analysis);ramp(u.bus.gain,1,switching?.26:.055)
   if(selection?.session)sessionEnvelope(u)
   if(armed&&playing)resetClock(limit)
   loading=0;show()
@@ -332,7 +340,7 @@ function change(){
  show()
  if(playing)return build()
  loading=0;revision++
- if(ctx)retire(unit)
+ if(ctx)retire(unit,ctx.currentTime+.06)
  unit=null
 }
 async function start(session,restart=false){
@@ -429,12 +437,7 @@ function mixer(){
     try{localStorage.setItem('sona.intro',withIntro?'on':'off')}catch{}
     mixer()
    })
-   if(withIntro)button(content,'Переходы с первых секунд <span>'+(earlyMix?'Вкл':'Выкл')+'</span>',()=>{
-    earlyMix=!earlyMix
-    try{localStorage.setItem('sona.earlyMix',earlyMix?'on':'off')}catch{}
-    mixer()
-   })
-   if(withIntro)textLine(earlyMix?'При следующем запуске через 2–4 секунды начнётся переход к другой части того же дубля.':'При следующем запуске вступление прозвучит целиком. Стрелки выбирают новый дубль.')
+   if(withIntro)textLine('Вступление звучит целиком. Стрелки выбирают другой дубль.')
    if(unit?.deep&&!loading)button(content,savedFocus?'Заменить сохранённый сеанс':'Сохранить этот сеанс',()=>{
     savedFocus={version:unit.version,seed:unit.seed,opening:unit.opening,route:unit.route,skip:unit.skipIntro,bands:[...bands]}
     try{localStorage.setItem('sona.savedFocus',JSON.stringify(savedFocus))}

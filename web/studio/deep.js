@@ -190,68 +190,37 @@ function deepMix(u){
 // from the main PRNG so that older saved seeds still replay the same plan.
 let recentStarts={}
 function freshFocus(skip){
- try{recentStarts=JSON.parse(localStorage.getItem('sona.starts.v1'))||{}}catch{}
+ try{recentStarts=JSON.parse(localStorage.getItem('sona.starts.v2'))||{}}catch{}
  const random=n=>Math.floor(Math.random()*n)
  const pick=pool=>pool[random(pool.length)]
- const options=focusBranches.map((_,i)=>i)
+ const options=Array.from({length:focusOpenings.length+1},(_,i)=>i)
  const used=Array.isArray(recentStarts.used)?recentStarts.used:[]
  let available=options.filter(i=>!used.includes(i))
  if(!available.length)available=options.filter(i=>i!==used.at(-1))
- const opening=skip?0:pick(available)
- const routes=focusBranches[opening]
- const previous=recentStarts['route'+opening]
- const jump=i=>routes[i][1]-routes[i][0]
- const choices=routes.map((_,i)=>i).filter(i=>i!==previous)
- const different=choices.filter(i=>!routes[previous]||jump(i)!==jump(previous))
- const route=skip||!earlyMix?-1:pick(different.length?different:choices)
+ // Start with the untouched reference on the first visit, then rotate.
+ const opening=skip||!used.length?0:pick(available)
  let seed,first
  for(let n=0;n<20;n++){
   seed=1+random(2147483646)
   first=new FocusPlan(seed,deepBank,joinErrors,opening).next().file
   if(first!==recentStarts.first&&first!==unit?.current?.file)break
  }
- return {seed,opening,route,skip,first,version:3}
+ return {seed,opening,skip,first,version:3}
 }
 function rememberFocus(session){
- const {opening,route,skip,first}=session
+ const {opening,skip,first}=session
  const used=Array.isArray(recentStarts.used)?recentStarts.used:[]
  recentStarts.first=first
- if(!skip){
-  recentStarts.used=used.length>=focusBranches.length?[opening]:[...used,opening]
-  recentStarts['route'+opening]=route
- }
- try{localStorage.setItem('sona.starts.v1',JSON.stringify(recentStarts))}catch{}
-}
-// Alternate takes start mid-phrase. Keep the real first two seconds, then
-// hand off at the same playback position so every later join stays in time.
-// Only the short reference is cached. Each take is freshly decoded in readDeep.
-let entranceBuffer
-function focusEntrance(){
- if(!entranceBuffer)entranceBuffer=(async()=>{
-  const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('entrance.mp3',AbortSignal.timeout(8000))
-  return ctx.decodeAudioData(bytes)
- })().catch(()=>{entranceBuffer=null;return null})
- return entranceBuffer
+ if(!skip)recentStarts.used=used.length>focusOpenings.length?[opening]:[...used,opening]
+ try{localStorage.setItem('sona.starts.v2',JSON.stringify(recentStarts))}catch{}
 }
 const referenceEntry={offset:6.45,span:185.57,gain:5.37}
-function blendEntrance(take,entry,reference){
- const rate=take.sampleRate
- if(!reference||reference.sampleRate!==rate||reference.duration<referenceEntry.offset+6)return false
- const src=Math.round(rate*referenceEntry.offset),dst=Math.round(rate*entry.offset)
- const scale=referenceEntry.gain/entry.gain
- for(let ch=0;ch<take.numberOfChannels;ch++){
-  const a=reference.getChannelData(ch),b=take.getChannelData(ch)
-  for(let i=0;i<6*rate;i++){
-   const angle=Math.max(0,i-2*rate)*Math.PI/(8*rate)
-   b[dst+i]=a[src+i]*scale*Math.cos(angle)+b[dst+i]*Math.sin(angle)
-  }
- }
- return true
-}
 async function deepStart(u,session){
  const {seed,opening=0,route=-1,skip=false,version=1}=session
  const entry=focusOpenings[opening-1]||referenceEntry
- const branch=focusBranches[opening][route]
+ // Older saves used a shorter intro. Keep their phase lengths in the
+ // planner only. Never splice the audible intro, including on replay.
+ const branch=route>=0?focusBranches[opening][route]:null
  const lead=skip?0:entry.span-6-(branch?branch[1]-branch[0]:0)
  const plan=new FocusPlan(seed,deepBank,joinErrors,opening,version,lead)
  u.version=version
@@ -260,11 +229,7 @@ async function deepStart(u,session){
  const active=()=>!u.dead&&revision===u.serial
  const first=plan.next()
  const intro=async()=>{
-  if(opening){
-   const [take,reference]=await Promise.all([readDeep(entry),focusEntrance()])
-   if(active())u.hasEntrance=blendEntrance(take,entry,reference)
-   return take
-  }
+  if(opening)return readDeep(entry)
   const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('intro.mp3')
   return mendFocus(await ctx.decodeAudioData(bytes),40,Math.round(entry.offset*ctx.sampleRate))
  }
@@ -276,34 +241,23 @@ async function deepStart(u,session){
  if(!active())return
  const anchor=ctx.currentTime+.08
  u.anchor=anchor
- // Protect direct starts too, including a missing intro. The reference
- // already has its own dynamics and needs no second fade.
- if(!start||(opening&&!u.hasEntrance)){
-  u.entrance.gain.setValueAtTime(0,anchor)
-  u.entrance.gain.setValueCurveAtTime(fadeIn,anchor,6)
+ // One take from its own start. Fade mid-phrase cuts in with gain alone.
+ // Recorded onsets need only a short attack, and the reference needs none.
+ if(!start||opening){
+  const attack=start&&entry.file.startsWith('focus-first-')?1:6
+  u.entrance.gain.setValueCurveAtTime(fadeIn,anchor,attack)
  }
- const splice=start&&focusBranches[opening][route]
- const span=start?entry.span-(splice?splice[1]-splice[0]:0):0
- const firstAt=anchor+Math.max(0,span-6)
+ const firstAt=start?anchor+entry.span-6:anchor
  u.bodyAt=firstAt
  if(start){
-  function phrase(at,offset,duration,overlap){
-   const s=ctx.createBufferSource(),amp=ctx.createGain(),fade=ctx.createGain()
-   s.buffer=start
-   amp.gain.value=entry.gain
-   s.connect(amp).connect(fade).connect(u.deepInput)
-   if(overlap)fade.gain.setValueCurveAtTime(fadeIn,at,6)
-   fade.gain.setValueCurveAtTime(fadeOut,at+duration-6,6)
-   s.start(at,entry.offset+offset,duration)
-   u.sources.push(s)
-   s.onended=()=>{s.disconnect();amp.disconnect();fade.disconnect();u.sources=u.sources.filter(x=>x!==s)}
-  }
-  if(splice){
-   const [left,right,curve]=splice
-   phrase(anchor,0,left+6,false)
-   phrase(anchor+left,right,entry.span-right,true)
-   u.deepInput.gain.setValueCurveAtTime(Float32Array.from(curve),anchor+left,6)
-  }else phrase(anchor,0,span,false)
+  const s=ctx.createBufferSource(),amp=ctx.createGain(),fade=ctx.createGain()
+  s.buffer=start
+  amp.gain.value=entry.gain
+  s.connect(amp).connect(fade).connect(u.deepInput)
+  fade.gain.setValueCurveAtTime(fadeOut,firstAt,6)
+  s.start(anchor,entry.offset,entry.span)
+  u.sources.push(s)
+  s.onended=()=>{s.disconnect();amp.disconnect();fade.disconnect();u.sources=u.sources.filter(x=>x!==s)}
  }
  function schedule(item,buf,when,overlap,prior){
   if(!active())return
