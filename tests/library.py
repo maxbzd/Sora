@@ -8,7 +8,7 @@ files=[web/'audio'/t['file'] for g in lib for t in g['takes']]
 long=[web/'long'/t['file'] for t in load('long/bank.js')+sum(load('long/extended.js').values(),[])]
 fallback=[web/'compat'/f.with_suffix('.mp3').name for f in long]
 rows=list(csv.reader((web/'balance.csv').open(encoding='utf-8-sig'),delimiter=';'))[1:]
-assert len(files)==149 and len(long)==len(fallback)==147
+assert len(files)==149 and len(long)==len(fallback)==155
 assert {a[1] for a in rows}=={f.name for f in files+long}
 assert all(f.stat().st_size>1024 for f in files+long+fallback)
 for q in csv.reader((r/'Focus-hour/clips.csv').open(encoding='utf-8-sig'),delimiter=';'):
@@ -27,9 +27,8 @@ def data(name):
  return json.loads(gzip.decompress((web/'long/data'/(name+'.bin')).read_bytes()))
 catalog=load('long/data/catalog.js')
 for mode,items in catalog.items():
- if mode in ('1','6','12'):
-  for item,row in zip(items,data('mode-'+mode),strict=True):
-   item['joins']=row
+ for item,row in zip(items,data('mode-'+mode),strict=True):
+  item['joins']=row
 assert catalog==load('long/extended.js')
 assert data('focus')==[load('long/'+k+'.js') for k in ('bank','openings','errors','matches')]
 assert data('legacy')==[[b[:2] for b in group] for group in load('long/branches.js')]

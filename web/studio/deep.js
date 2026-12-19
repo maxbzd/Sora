@@ -598,7 +598,7 @@ class FlowPlan {
  constructor(items,history=[],random=Math.random){
   this.items=items
   this.relax=items[0].channel===7
-  this.window=this.relax?9:12
+  this.window=this.relax?9:items[0].channel===9?12:items.length===12?8:2
   this.history=history.filter(i=>Number.isInteger(i)&&items[i]).slice(-this.window)
   this.random=random
   this.queue=[]
@@ -680,42 +680,33 @@ if(typeof module!=='undefined')Object.assign(module.exports,{FlowPlan,SleepPlan}
 // Keep only the current excerpt and the following one decoded.
 async function landscape(u,items,signal){
  const active=()=>!u.dead&&u.serial===revision
- let pool=[],previous=unit?.current
+ const previous=unit?.current
  const relax=items===extended[6]
  const sleep=items===extended[12]
- const historyKey=sleep?'sona.sleep.v1':relax?'sona.relax.v1':items===extended[1]?'sona.flow.v1':null
+ const flow=items===extended[1]
+ const historyKey=sleep?'sona.sleep.v1':relax?'sona.relax.v1':flow?'sona.flow.v1':
+  'sona.channel.'+items[0].channel+'.v1'
  let history=[]
- if(historyKey){
-  try{
-   const saved=JSON.parse(localStorage.getItem(historyKey))
-   if(Array.isArray(saved))history=saved
-  }catch{}
-  const current=items.indexOf(previous)
-  if(current>=0&&current!==history.at(-1))history.push(current)
- }
+ try{
+  const saved=JSON.parse(localStorage.getItem(historyKey))
+  if(Array.isArray(saved))history=saved.filter(i=>Number.isInteger(i)&&items[i])
+ }catch{}
+ const current=items.indexOf(previous)
+ if(current>=0&&current!==history.at(-1))history.push(current)
  // Sleep only consults the transition matrix from the second clip on.
- if(historyKey&&!sleep)await loadMode(items,signal)
+ if(!sleep)await loadMode(items,signal)
  if(!active())return
- const plan=sleep?new SleepPlan(items,history):historyKey?new FlowPlan(items,history):null
- function next(){
-  if(plan)return plan.next()
-  if(!pool.length)pool=items.slice()
-  const choices=pool.filter(t=>t!==previous)
-  const item=choices[Math.floor(Math.random()*choices.length)]
-  pool.splice(pool.indexOf(item),1)
-  previous=item
-  return item
- }
- const first=next()
+ const plan=sleep?new SleepPlan(items,history):new FlowPlan(items,history)
+ const first=plan.next()
  const [take]=await Promise.all([readLead(first,signal),sleep?loadMode(items,signal):null])
  if(!active())return
  u.current=first
  u.low=ctx.createBiquadFilter();u.low.type='lowshelf';u.low.frequency.value=250
  u.high=ctx.createBiquadFilter();u.high.type='highshelf';u.high.frequency.value=2200
  filter(u);u.low.connect(u.high).connect(u.bus)
- const input=plan?ctx.createGain():u.low
- if(plan)input.connect(u.low)
- const overlap=sleep?14:relax?10:plan?5.304:8
+ const input=ctx.createGain()
+ input.connect(u.low)
+ const overlap=sleep?14:relax?10:flow?5.304:8
  function schedule(item,take,when,prior){
   if(!active())return
   const at=Math.max(ctx.currentTime+.02,when)
@@ -723,16 +714,14 @@ async function landscape(u,items,signal){
   const step=item.step??72
   volume.gain.value=item.gain
   volume.connect(fade).connect(input)
-  if(plan&&prior){
+  if(prior){
    const curve=prior.joins[items.indexOf(item)][1]
    input.gain.setValueCurveAtTime(Float32Array.from(curve),at,overlap)
   }
   // A fractional start can produce one sample before the gain curve begins.
-  if(prior||plan){
-   fade.gain.value=0
-   const attack=sleep&&item.start===0?1:overlap/2
-   fade.gain.setValueCurveAtTime(fadeIn,at,prior?overlap:attack)
-  }
+  fade.gain.value=0
+  const attack=sleep&&item.start===0?1:overlap/2
+  fade.gain.setValueCurveAtTime(fadeIn,at,prior?overlap:attack)
   fade.gain.setValueCurveAtTime(fadeOut,at+step,overlap)
   const ready=startTake(u,take,volume,at,item.offset??.15,step+overlap)
   ready?.catch(()=>loadingFailed(u))
@@ -745,7 +734,7 @@ async function landscape(u,items,signal){
    u.current=item
    u.sectionStart=at
    // Sleep persists just the opening. A new session always starts softly.
-   if(plan&&item!==prior&&(!sleep||item.stage==='intro')){
+   if(item!==prior&&(!sleep||item.stage==='intro')){
     history=sleep?[items.indexOf(item)]:[...history,items.indexOf(item)].slice(-plan.window)
     try{localStorage.setItem(historyKey,JSON.stringify(history))}catch{}
    }
@@ -753,7 +742,7 @@ async function landscape(u,items,signal){
     try{await ready}catch{return}
     if(!active())return
    }
-   const following=u.pending||next()
+   const following=u.pending||plan.next()
    u.pending=following
    const request=new AbortController()
    u.request=request

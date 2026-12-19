@@ -140,7 +140,7 @@ async function sample(t,loop=true){
  })()
  if(cache.size>=10)cache.delete(cache.keys().next().value)
  cache.set(key,result)
- try{return await result}catch(e){cache.delete(key);throw e}
+ try{return await result}catch(e){if(cache.get(key)===result)cache.delete(key);throw e}
 }
 // Queue the incoming excerpt on the audio clock, before the current one ends.
 // Avoid reusing the same session or matched fragments when possible.
@@ -157,8 +157,8 @@ function following(u,current){
 }
 const fadeIn=Float32Array.from({length:97},(_,n)=>Math.sin(n*Math.PI/192))
 const fadeOut=fadeIn.slice().reverse()
-async function queueClip(u,item,when,overlap){
- const b=await sample(item.t,false)
+async function queueClip(u,item,when,overlap,decoded){
+ const b=decoded||await sample(item.t,false)
  if(u.scene===3){
   // Always use an independent copy so the library stays unprocessed.
   if(!u.sleep)u.sleep=new Map()
@@ -168,7 +168,7 @@ async function queueClip(u,item,when,overlap){
    u.sleep.set(item.t,sleepBody(copy))
   }
  }
- if(u.dead)return
+ if(u.dead||u.serial!==revision)return
  const opt=u.scene?sceneOptions(u.scene,item.t):{skip:0,fade:2.25}
  const t=Math.max(ctx.currentTime,when),span=b.duration-opt.skip
  const fade=Math.min(opt.fade,span*(u.scene?.43:.18))
@@ -187,8 +187,33 @@ async function queueClip(u,item,when,overlap){
  }
  if(!overlap)markClip()
  // Prepare one item ahead. On a suspended context callbacks wait with the audio.
- const next=u.scene===4?item:following(u,item)
- const ahead=()=>queueClip(u,next,end-fade,fade).catch(()=>{if(!u.dead)toast('Не удалось загрузить следующую запись')})
+ const ahead=async()=>{
+  const next=u.pending||(u.scene===4?item:following(u,item))
+  u.pending=next
+  // Keep the decoded take available if the next download fails or stalls.
+  // Use the audio clock so a user pause cannot consume the retry window.
+  const guard=ctx.createConstantSource()
+  guard.offset.value=0;guard.connect(u.low)
+  const incoming=sample(next.t,false)
+  const key=next.t.file+'raw',cached=cache.get(key)
+  const timeout=new Promise((_,reject)=>{guard.onended=()=>{
+   if(cache.get(key)===cached)cache.delete(key)
+   reject(Error('Загрузка задержалась'))
+  }})
+  guard.start();guard.stop(Math.max(ctx.currentTime+.1,end-fade-.75))
+  try{
+   const audio=await Promise.race([incoming,timeout])
+   if(u.dead||u.serial!==revision)return
+   u.pending=null
+   await queueClip(u,next,end-fade,fade,audio)
+  }catch{
+   if(u.dead||u.serial!==revision)return
+   toast('Повторяем фрагмент, пока загружается следующий')
+   await queueClip(u,item,end-fade,fade,b)
+  }finally{
+   guard.onended=null;guard.disconnect();guard.stop()
+  }
+ }
  if(overlap){
   const cue=ctx.createConstantSource()
   cue.offset.value=0;cue.connect(env);cue.start(t);cue.stop(t+.02)
@@ -433,7 +458,7 @@ function longDescription(items){
  if(items===extended[12])return items.length+' фрагментов. После вступления музыка постепенно переходит в тихий фон.'
  if(items===extended[6])return items.length+' фрагментов с плавными переходами по 10 секунд.'
  if(items===extended[1])return items.length+' фрагментов с переходами в ритме музыки.'
- return 'Четыре отрывка по 80 секунд с плавными переходами.'
+ return (items.length===4?'4 фрагмента':items.length+' фрагментов')+' с плавными переходами по 8 секунд.'
 }
 function mixer(){
  openPanel(window.sonaStage?.addSettings?'Настройки':'Микшер')

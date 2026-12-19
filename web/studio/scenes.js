@@ -154,13 +154,17 @@ function sustain(raw,i){
  const sr=raw.sampleRate, from=[.8,13,1,6,11,11.5,12,11,13,8,11,12,12,12,12,12,11][i-16]
  const start=Math.round(sr*from),end=raw.length-Math.round(.4*sr)
  const k=Math.round(sr*(i===16?3.6:i===17?4:2.1))
- const data=ctx.createBuffer(2,end-k,sr)
+ const data=ctx.createBuffer(2,end,sr)
  let peak=0
  for(let ch=0;ch<2;ch++){
   const a=raw.getChannelData(ch)
   for(let n=start;n<end;n++){peak=Math.max(peak,Math.abs(a[n]))}
  }
  const gain=Math.min(1,.68/peak)
+ // Measure reinforcement and cancellation in 100 ms stereo windows.
+ // Apply one smoothed curve to both channels, with unity at either edge.
+ const block=Math.round(sr*.1),count=Math.ceil(k/block)
+ const power=new Float64Array(count),target=new Float64Array(count)
  for(let ch=0;ch<2;ch++){
   const a=raw.getChannelData(ch),v=data.getChannelData(ch)
   for(let j=0;j<end-k;j++){
@@ -168,8 +172,23 @@ function sustain(raw,i){
    v[j]=a[j]*((1-p)*.73+p*gain)
   }
   for(let j=0;j<k;j++){
-   const phi=j*Math.PI*.5/k
-   v[end-2*k+j]=gain*(a[end-2*k+j]*Math.cos(phi)+a[start+j]*Math.sin(phi))
+   const phi=j*Math.PI*.5/(k-1),index=Math.floor(j/block)
+   const left=a[end-k+j]*Math.cos(phi),right=a[start+j]*Math.sin(phi)
+   target[index]+=left*left+right*right
+   power[index]+=(left+right)**2
+   v[end-k+j]=gain*(left+right)
+  }
+ }
+ const curve=target.map((value,n)=>Math.max(.84,Math.min(1.19,
+  Math.sqrt((value+1e-10)/(power[n]+1e-10)))))
+ const smooth=curve.map((g,n)=>(2*g+(curve[n-1]??1)+(curve[n+1]??1))/4)
+ for(let ch=0;ch<2;ch++){
+  const v=data.getChannelData(ch)
+  for(let j=0;j<k;j++){
+   const x=j*count/(k-1)-.5,n=Math.floor(x)
+   const correction=(smooth[n]??1)*(1-x+n)+(smooth[n+1]??1)*(x-n)
+   const taper=Math.min(1,2*j/block,2*(k-1-j)/block)
+   v[end-k+j]*=1+taper*(correction-1)
   }
  }
  return {data,loopStart:(start+k)/sr}
