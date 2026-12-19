@@ -275,7 +275,59 @@ function focusEntry(opening,version){
  if(version>=4&&opening===focusMatches.opening)return {...entry,span:entry.span-focusMatches.advance}
  return entry
 }
+// Keep audio planning data out of the critical page load. The offline HTML
+// supplies the same tables inline. Static hosts only need to serve bytes.
+let deepBank=[],focusOpenings,joinErrors,focusMatches,focusBranches
+const joins={}
+const loadedTables=new Set()
+// Older WebViews can still read the canonical JSON literals without eval.
+async function plainTable(name,signal){
+ const read=async key=>{
+  const response=await fetch('long/'+key+'.js?v=69',{signal})
+  if(!response.ok)throw Error('Не удалось загрузить '+key)
+  const text=await response.text()
+  return JSON.parse(text.slice(text.indexOf('=')+1))
+ }
+ if(name==='focus')return Promise.all(['bank','openings','errors','matches'].map(read))
+ if(name==='legacy')return read('branches')
+ if(name==='curves')return read('joins')
+ return (await read('extended'))[name.slice(5)].map(item=>item.joins)
+}
+async function loadTable(name,signal,install){
+ if(loadedTables.has(name))return
+ const data=typeof DecompressionStream==='undefined'
+  ?await plainTable(name,signal):await compressedTable(name,signal)
+ if(signal?.aborted)throw signal.reason
+ install(data)
+ loadedTables.add(name)
+}
+async function compressedTable(name,signal){
+ const url='long/data/'+name+'.bin?v=69'
+ const response=await fetch(url,{signal})
+ if(!response.ok)throw Error('Не удалось загрузить '+name)
+ const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
+ return new Response(stream).json()
+}
+async function loadFocus(signal,legacy=false){
+ await loadTable('focus',signal,data=>{
+  ;[deepBank,focusOpenings,joinErrors,focusMatches]=data
+ })
+ if(legacy)await loadTable('legacy',signal,data=>{focusBranches=data})
+}
+function loadCurves(row,signal){
+ if(window.focusAudio)return
+ const name=typeof DecompressionStream==='undefined'?'curves':'curves-'+Math.floor(row/8)
+ return loadTable(name,signal,data=>Object.assign(joins,data))
+}
+async function loadMode(items,signal){
+ if(items[0].joins)return
+ const mode=Object.keys(extended).find(key=>extended[key]===items)
+ await loadTable('mode-'+mode,signal,rows=>{
+  items.forEach((item,i)=>{item.joins=rows[i]})
+ })
+}
 async function deepStart(u,session,signal){
+ await loadFocus(signal,session.route>=0)
  const {seed,opening=0,route=-1,skip=false,version=1}=session
  const entry=focusEntry(opening,version)
  // Older saves used a shorter intro. Keep their phase lengths in the
@@ -297,7 +349,7 @@ async function deepStart(u,session,signal){
   if(active())toast('Вступление недоступно. Начинаем с основной части')
   u.skipIntro=true
   return null
- })])
+ }),skip||plan.matches?.opening===opening?null:loadCurves(plan.entry,signal)])
  if(!active())return
  const anchor=ctx.currentTime+.08
  u.anchor=anchor
@@ -359,7 +411,10 @@ async function deepStart(u,session,signal){
    u.request=request
    const timeout=setTimeout(()=>request.abort(),35000)
    try{
-    const audio=await readDeep(following,request.signal)
+    const [audio]=await Promise.all([
+     readDeep(following,request.signal),
+     loadCurves(deepBank.indexOf(item),request.signal)
+    ])
     if(!active())return
     schedule(following,audio,at+50,true,item)
     u.pending=null
@@ -476,6 +531,9 @@ async function landscape(u,items,signal){
   const current=items.indexOf(previous)
   if(current>=0&&current!==history.at(-1))history.push(current)
  }
+ // Sleep only consults the transition matrix from the second clip on.
+ if(historyKey&&!sleep)await loadMode(items,signal)
+ if(!active())return
  const plan=sleep?new SleepPlan(items,history):historyKey?new FlowPlan(items,history):null
  function next(){
   if(plan)return plan.next()
@@ -486,7 +544,8 @@ async function landscape(u,items,signal){
   previous=item
   return item
  }
- const first=next(),buf=await readDeep(first,signal)
+ const first=next()
+ const [buf]=await Promise.all([readDeep(first,signal),sleep?loadMode(items,signal):null])
  if(!active())return
  u.current=first
  u.low=ctx.createBiquadFilter();u.low.type='lowshelf';u.low.frequency.value=250

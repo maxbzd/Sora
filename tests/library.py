@@ -20,3 +20,23 @@ new=[web/'long'/t['file'] for t in load('long/openings.js')]
 assert len(new)==6
 for f in new:
  assert f.stat().st_size>1024 and (web/'compat'/f.with_suffix('.mp3').name).stat().st_size>1024
+
+# Every lazily fetched payload must reproduce its source table.
+import gzip
+def data(name):
+ return json.loads(gzip.decompress((web/'long/data'/(name+'.bin')).read_bytes()))
+catalog=load('long/data/catalog.js')
+for mode,items in catalog.items():
+ if mode in ('1','6','12'):
+  for item,row in zip(items,data('mode-'+mode),strict=True):
+   item['joins']=row
+assert catalog==load('long/extended.js')
+assert data('focus')==[load('long/'+k+'.js') for k in ('bank','openings','errors','matches')]
+assert data('legacy')==[[b[:2] for b in group] for group in load('long/branches.js')]
+curves={}
+for path in (web/'long/data').glob('curves-*.bin'):
+ rows=data(path.stem)
+ assert all(int(key.split('-')[0])//8==int(path.stem.split('-')[1]) for key in rows)
+ curves.update(rows)
+assert curves==load('long/joins.js')
+print('Web tables match the original audio plans and gain curves')

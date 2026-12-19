@@ -19,10 +19,24 @@ code="window.focusAudio='"+base64.b64encode((root/'reference.mp3').read_bytes())
 html=read('../design/index.html').replace('<base href="../studio/">','')
 def inline_css(match):
  css=read(match.group(1))
- font='data:font/ttf;base64,'+base64.b64encode((root/'Manrope.ttf').read_bytes()).decode()
- return '<style>'+css.replace('../studio/Manrope.ttf',font)+'</style>'
+ font='data:font/woff2;base64,'+base64.b64encode((root/'Manrope.woff2').read_bytes()).decode()
+ return '<style>'+css.replace('../studio/Manrope.woff2',font)+'</style>'
 def inline_script(match):
  name=match.group(1)
+ if name=='long/data/catalog.js':
+  name='long/extended.js'
+ if name=='deep.js':
+  tables=['bank','openings','errors','matches','branches']
+  def value(key):
+   return read('long/'+key+'.js').split('=',1)[1].strip().rstrip(';')
+  data=','.join(value(key) for key in tables)
+  init=f"""
+;[deepBank,focusOpenings,joinErrors,focusMatches,focusBranches]=[{data}]
+Object.assign(joins,{value('joins')})
+loadedTables.add("focus")
+loadedTables.add("legacy")
+"""
+  return '<script>\n'+read(name)+init+'</script>'
  return '<script>\n'+(code if name=='studio.js' else read(name))+'\n</script>'
 html=re.sub(r'<link rel="stylesheet" href="([^"?]+)(?:\?[^"]*)?">',inline_css,html)
 html=re.sub(r'<script src="([^"?]+)(?:\?[^"]*)?"></script>',inline_script,html)

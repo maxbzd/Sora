@@ -1,4 +1,4 @@
-@font-face{font-family:Manrope;src:url(../studio/Manrope.ttf) format("truetype");font-weight:200 800;font-display:swap}
+@font-face{font-family:Manrope;src:url(../studio/Manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
 :root{font-family:Manrope,Arial,sans-serif}
 .logo{font:600 17px/1 Manrope,sans-serif;letter-spacing:.23em;text-transform:uppercase;gap:12px}
 .logo svg{width:37px;height:37px}

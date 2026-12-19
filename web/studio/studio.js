@@ -318,6 +318,8 @@ async function build(session){
   if(selection?.session){
    await sessionSound(u,selection)
   }else if(scene===0&&focusProfile==='deep'){
+   await loadFocus(request.signal)
+   if(serial!==revision)return
    const next=session||freshFocus(!withIntro)
    await deepStart(u,next,request.signal)
    if(!session&&serial===revision)rememberFocus(next)
