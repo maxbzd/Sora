@@ -8,7 +8,15 @@ with sync_playwright() as pw:
     p=browser.new_page(viewport={'width':1440,'height':900})
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
+    # Preview hosts can disallow <base>. The UI and audio must still resolve.
+    def restrict_base(route):
+        response=route.fetch()
+        route.fulfill(response=response,headers={**response.headers,'Content-Security-Policy':"base-uri 'none'"})
+    p.route(url+'?mode=10',restrict_base)
+    p.on('response',lambda r:errors.append(r.url) if r.status>=400 else None)
     p.goto(url+'?mode=10')
+    assert p.locator('#current').text_content()=='Природа'
+    assert p.locator('#modes button').count()==16
     p.wait_for_function('identity===10 && entrance===2')
     p.evaluate("""()=>{
       // Isolate the brush from the underlying wind by sampling one pose.

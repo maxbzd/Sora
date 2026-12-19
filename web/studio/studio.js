@@ -111,9 +111,7 @@ async function sample(t,loop=true){
  const key=t.file+(loop?'loop':'raw')
  if(cache.has(key))return cache.get(key)
  const result=(async()=>{
-  const r=await fetch('audio/'+t.file)
-  if(!r.ok)throw Error('Нет записи')
-  const b=await ctx.decodeAudioData(await r.arrayBuffer())
+  const b=await ctx.decodeAudioData(await soundBytes('audio/'+t.file))
   // One measured stereo gain for the whole take, applied once per decoded buffer.
   const trim=t.gain??1
   if(trim!==1)for(let ch=0;ch<b.numberOfChannels;ch++){

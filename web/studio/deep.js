@@ -112,8 +112,10 @@ function mendFocus(buf,index,offset=0){
  }
  return buf
 }
+// Audio lives beside this script even when the player is served from /design/.
+const soundRoot=globalThis.document?.currentScript?.src||globalThis.document?.baseURI
 async function soundBytes(url){
- const res=await fetch(url)
+ const res=await fetch(new URL(url,soundRoot))
  if(!res.ok)throw Error('Не удалось получить '+url)
  return res.arrayBuffer()
 }
