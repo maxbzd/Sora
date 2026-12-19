@@ -25,6 +25,8 @@
    ? '<path class="ink" d="'+symbols[0]+'"/><rect x="18.4" y="18.4" width="11.2" height="11.2" fill="currentColor" stroke="none"/>'
    : i===10
    ? '<path class="ink" d="'+symbols[10]+'"/><path stroke-width="3.5" d="M15 20l2-2M32 9l3-2M42 23l2-1"/>'
+   : i===11
+   ? '<g class="ink" stroke-dasharray=".1 5.1" stroke-width="2.65"><path d="M4 16Q14 4 24 12T44 8M4 25Q14 13 24 21T44 17M4 34Q14 22 24 30T44 26M4 43Q14 31 24 39T44 35"/></g>'
    : i===12
    ? '<path class="ink" stroke-width="1.62" d="'+symbols[12]+'"/>'
    : symbols[i].split(/(?=M)/).map((d,j)=>'<path class="'+(j%2===0?'ink':'')+'" d="'+d+'"/>').join('')

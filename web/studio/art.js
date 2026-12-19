@@ -19,6 +19,7 @@ for(let y=0;y<960;y++)for(let x=0;x<960;x++){
 light.putImageData(pixels,0,0)
 // Keep the drawing scale independent from the full-window gesture surface.
 const bounds=$('#stageBounds')||space
+let lastNoise=null
 let immersion=0,frostLimit=0
 function size(){
  width=innerWidth;height=innerHeight
@@ -106,6 +107,7 @@ function render(now){
  if(resizePending){resizePending=false;size()}
  const id=mainIndex(), active=playing&&unit
  const cinema=+document.body.classList.contains("cinema")
+ if(id===11&&record?.t!==lastNoise){lastNoise=record?.t;frame=-1}
  if(immersion===cinema&&frame===shape&&identity===id&&still===wasStill&&
     (still||(!active&&energy===0&&weights[id]===1&&entrance>=2))){
   last=now;debt=0;cadence=0
@@ -121,7 +123,7 @@ function render(now){
   if(id===12&&window.moonLake&&weights[id]<.001)clocks[id]=0
   if(identity===-1){weights.fill(0);weights[id]=1}
   entrance=identity===-1?2:weights[id]>.12?phases[id]:0
-  if(identity===-1&&id===10)entrance=0
+  if(identity===-1&&(id===10||id===11))entrance=0
  }
  entrance=still?2:Math.min(2,entrance+dt)
  frame=shape;identity=id;wasStill=still
@@ -155,7 +157,7 @@ function render(now){
   entering=phases[i]
   opacity=weights[i]*(i===id?.28+.72*Math.min(1,entering*3):1)
   pen.save()
-  const locked=i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10
+  const locked=i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11
   const zoom=locked?1:.83+.15*energy+(i===0?0:.025*f0)
   if(travel[i])pen.translate(travel[i]*Math.min(1.65,width*.32/r),0)
   pen.scale(zoom,zoom)
@@ -1320,18 +1322,19 @@ const pictures=(()=>{
  // The meadow is anchored at the roots. Integrating the tangent along each
  // stem keeps its length constant even when two gusts meet.
  const meadow=Array.from({length:2},()=>[])
- const breeze={x:0,y:0,inside:false,glints:[],last:-2}
+ const pointer={x:0,y:0,inside:false}
+ const breeze={glints:[],last:-2}
  addEventListener('pointermove',e=>{
-  breeze.x=e.clientX;breeze.y=e.clientY
-  breeze.inside=e.isPrimary&&e.pointerType!=='touch'
+  pointer.x=e.clientX;pointer.y=e.clientY
+  pointer.inside=e.isPrimary&&e.pointerType!=='touch'
  })
- addEventListener('pointerout',e=>{if(!e.relatedTarget)breeze.inside=false})
- addEventListener('blur',()=>{breeze.inside=false})
+ addEventListener('pointerout',e=>{if(!e.relatedTarget)pointer.inside=false})
+ addEventListener('blur',()=>{pointer.inside=false})
  function nature(t,dt=0){
   const open=smooth(immersion),span=width*(.405+.075*smooth((800-width)/440))/r
   const base=1.08+.42*open,scale=Math.min(1,width/580+.22)
-  const brush=pen.getTransform().inverse().transformPoint({x:breeze.x*dpr,y:breeze.y*dpr})
-  const touch=breeze.inside&&dt&&!document.querySelector('dialog[open]')
+  const brush=pen.getTransform().inverse().transformPoint({x:pointer.x*dpr,y:pointer.y*dpr})
+  const touch=pointer.inside&&dt&&!document.querySelector('dialog[open]')
   const rand=i=>loop(sin(i*71.731+1.44)*43758.5453)
   const pulse=x=>exp(-x*x)
   // Keep audio peaks in scene time, so a glint travels even after the note ends.
@@ -1414,13 +1417,110 @@ const pictures=(()=>{
    }
   }
  }
- function noise(t){
-  for(let j=-9;j<=9;j++){
-   const h=rise(.064*Math.abs(j)),x=j*.117
-   const b=j%3===0?f0:Math.abs(j)%3===1?f1:f2
-   const d=h*(.075+(.29+.33*b+.15*accent)*(.5+.5*sin(j*.85-t*3.6)*cos(t+j*.35)))
-   line(x,-d,x,d,h*(.42+.56*cos(t-j*.19)**2),j%3?1.25:2.6)
-   point(x,-d-.075,.012+.012*shimmer,h)
+ // Shared material coordinates keep the weave continuous across sound changes.
+ // Speed, fold frequency, height, ripple density, ripple height, dust, tint.
+ const silks=[
+  [.69,5.6,.34,13,.044,.28,220,217,245], // centre
+  [.53,4.9,.37,10,.035,.16,255,174,212], // pink
+  [.80,6.2,.25,28,.078,.48,255,255,255], // white
+  [.46,6.9,.27,15,.039,.24,203,209,223], // grey
+  [.94,7.7,.24,21,.073,.23,125,182,255], // blue
+  [.72,5.9,.29,19,.055,.97,205,160,255], // violet
+  [.33,4.4,.33,8,.031,.11,162,160,202], // dark
+  [.63,6.4,.32,12,.066,.31,144,241,197], // green
+  [.36,3.6,.46,7,.025,.08,226,167,122] // brown
+ ]
+ const rippleWeights=silks.map(()=>0)
+ const silk={time:0,previous:0,values:null,waves:[],x:Infinity,y:Infinity,last:-1}
+ const threads=Array.from({length:129*33},(_,i)=>{
+  const random=n=>loop(sin(i*37.73+n*176.8)*41273.57)
+  const u=i%129/64-1,z=Math.floor(i/129)/16-1
+  const angle=random(1)*tau
+  return {u,z,side:Math.floor(i/129)%2?1:-1,
+   edge:smooth((1-Math.abs(u))/.28),seed:random(2),phase:random(3)*tau,
+   x:cos(angle)*1.44,y:sin(angle)*1.95,tint:random(4)<.017}
+ })
+ function noise(t,dt=0){
+  const target=silks[record?.i===11?record.t.n-1:0]||silks[0]
+  // Blend ripple fields themselves. Sweeping the frequency would send
+  // a fast phase jump across the edges of the sheet.
+  const blend=!silk.values||!dt?1:1-exp(-dt*3)
+  const ripples=[]
+  for(let i=0;i<silks.length;i++){
+   const weight=rippleWeights[i]+=blend*(+(silks[i]===target)-rippleWeights[i])
+   if(weight>.001)ripples.push({density:silks[i][3],amount:silks[i][4]*weight})
+  }
+  if(!silk.values)silk.values=target.slice()
+  const values=silk.values
+  for(let i=0;i<values.length;i++)values[i]+=(target[i]-values[i])*blend
+  const [speed,freq,amp,,,dust,red,green,blue]=values
+  const tint='rgb('+[red,green,blue].map(Math.round).join(',')+')'
+  // Integrate speed instead of multiplying the running clock on a switch.
+  silk.time+=(t-silk.previous)*speed
+  silk.previous=t
+  const phase=silk.time
+  const span=width*(.367+.034*smooth((800-width)/440))/r
+  const split=smooth((sin(phase*.72-.9)-.13)/.87)
+  const pixel=Math.max(.78,Math.min(1.28,r/182))/r
+  const open=smooth(immersion)
+  const waves=silk.waves
+  while(waves.length&&t-waves[0].time>1.85)waves.shift()
+  if(dt&&pointer.inside&&!dlg.open&&t-silk.last>.13){
+   const p=pen.getTransform().inverse().transformPoint({x:pointer.x*dpr,y:pointer.y*dpr})
+   if(Math.abs(p.x)<span&&Math.abs(p.y)<.92&&Math.hypot(p.x-silk.x,p.y-silk.y)>.095){
+    waves.push({x:p.x,y:p.y,time:t})
+    if(waves.length>5)waves.shift()
+    silk.x=p.x;silk.y=p.y;silk.last=t
+   }
+  }
+  const lift=.96+.15*open+.065*f0
+  const floor=(frostLimit-cy)/r-.12+.75*open
+  for(const dot of threads){
+   const {u,z,side,edge,seed,phase:q}=dot
+   if(!edge)continue
+   const grow=rise(.46*seed+.28*Math.abs(u),1.18)
+   if(!grow)continue
+   const a=freq*u+phase+z*1.78
+   const b=3.3*u-1.41*phase-2.64*z
+   const fold=sin(a+.56*sin(b))
+   const offset=3.8*z-phase*3.25
+   let rippleY=0
+   for(const wave of ripples)rippleY+=wave.amount*sin(wave.density*u+offset)
+   rippleY*=cos(3*z+phase)
+   const part=split*side*sin(4.1*u-phase*.83+z*.73)
+   const depth=z+.19*cos(a)+.16*part
+   const perspective=1/(1-.116*depth)
+   let x=span*(u+.052*sin(b)+.038*part)*perspective
+   let y=(.31*z+amp*fold+.195*cos(b)+.26*part+rippleY)*perspective*lift
+   // A small fraction of grains float away, then settle onto the same thread.
+   const air=smooth((sin(.77*phase+q)-.69)/.31)*smooth((dust*.34-seed)/.075)
+   x+=air*.26*cos(q+phase*.71)
+   y-=air*(.24+.43*sin(q*7)**2)
+   for(const wave of waves){
+    const age=t-wave.time,dx=x-wave.x,dy=y-wave.y
+    const d=Math.sqrt(dx*dx+dy*dy)
+    const travel=d-1.12*age
+    y+=.107*cos(10*travel)*exp(-7*travel*travel-1.35*age)*smooth(age/.12)*smooth((1.85-age)/.6)
+   }
+   // Ease the lowest folds into the space just above the controls.
+   if(y>floor-.25)y=floor-.25+.25*Math.tanh((y-floor+.25)*4)
+   const flight=1-grow
+   x+=dot.x*span*flight
+   y+=dot.y*flight+.19*sin(PI*flight)*cos(q)
+   const light=.49+.21*depth+.21*fold*fold+.11*sin(b+phase)+.18*shimmer
+   const alpha=clamp(light+.13*cos(q+phase*1.4)+air*.17)*edge*grow*smooth((width/(2*r)-Math.abs(x))/.26)
+   if(alpha<.013)continue
+   // Subpixel squares preserve area without thousands of tiny arc paths.
+   const radius=pixel*(.69+.49*seed+.21*depth+.23*air)
+   if(dot.tint){
+    pen.fillStyle=tint
+    point(x,y,radius+.35*pixel,alpha)
+    pen.fillStyle='#fff'
+   }else{
+    const half=radius*.886
+    pen.globalAlpha=alpha*opacity
+    pen.fillRect(x-half,y-half,2*half,2*half)
+   }
   }
  }
  function night(t){
