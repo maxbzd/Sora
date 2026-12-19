@@ -5,7 +5,8 @@ openings=json.loads((path/'long/openings.js').read_text().split('=')[1])
 first=next(t for t in openings if t['file']=='focus-first-1.opus')
 assert first['offset']==0 and not first['patches']
 a=decode(path/'intro.mp3',23)[round(6.45*sr):round(6.45*sr)+16*sr]*5.37
-b=decode(path/'long'/first['file'],16)*first['gain']
+b=decode(path/'long'/first['file'],17)[:16*sr]*first['gain']
+assert a.shape==b.shape==(16*sr,2)
 curve=np.sin(np.linspace(0,np.pi/2,97))
 b[:sr]*=np.interp(np.arange(sr)*96/sr,np.arange(97),curve)[:,None]
 for clip in [a,b]:
