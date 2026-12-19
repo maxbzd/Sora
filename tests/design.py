@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(url)
-    assert page.get_attribute('#land', 'data-sky') == 'haze'
+    assert page.evaluate("getComputedStyle(document.body).backgroundColor === 'rgb(0, 0, 0)'")
     assert not page.locator('#looks,#scenarios,#backdrop,.side').count()
     page.click('#followingMode')
     assert page.evaluate('mainIndex()===1 && !playing')
@@ -20,7 +20,8 @@ with sync_playwright() as pw:
     page.wait_for_function('playing && !loading && unit?.original')
     page.evaluate('window.prevUnit=unit')
     page.click('#mixer')
-    page.click('button[data-sky="original"]')
+    assert not page.locator('[data-sky],#compare').count()
+    page.evaluate("localStorage.setItem('sona.landscape','original')")
     page.keyboard.press('Escape')
     page.keyboard.press('m')
     assert page.is_visible('#collection')
@@ -54,7 +55,7 @@ with sync_playwright() as pw:
     assert page.is_visible('#content .tabs')
     page.keyboard.press('Escape')
     page.reload()
-    assert page.get_attribute('#land','data-sky')=='original'
+    assert not page.locator('#land,#air').count()
     for x,y in [(320,568),(390,844),(667,375),(768,1024),(900,650),(1280,720),(1920,1080)]:
         page.set_viewport_size({'width':x,'height':y})
         page.click('#allModes')

@@ -260,6 +260,7 @@ async function landscape(u,items){
    cue.disconnect();u.sources=u.sources.filter(s=>s!==cue)
    if(!active())return
    u.current=item
+   u.sectionStart=at
    const following=next()
    try{schedule(following,await readDeep(following),at+72,true)}
    catch{if(active()){toast('Повторяем текущий фрагмент');schedule(item,b,at+72,true)}}
