@@ -175,6 +175,9 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 @keyframes lotusInk{50%{transform:scaleX(.84)}}
 @keyframes careInk{50%{transform:translateY(-3px)}}
 @keyframes snoutInk{50%{transform:translateY(-1.5px)}}
+@keyframes liftInk{50%{transform:translateY(-2px)}}
+@keyframes stemInk{50%{transform:rotate(-7deg)}}
+@keyframes rippleInk{50%{transform:translateY(-4px)}}
 @keyframes focusInk{50%{transform:scale(.76)}}
 @keyframes moonInk{50%{transform:translateY(-1.5px) rotate(-4deg)}}
 @keyframes expandInk{50%{transform:scale(.68)}}

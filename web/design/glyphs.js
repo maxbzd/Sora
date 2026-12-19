@@ -1,5 +1,13 @@
 'use strict'
 ;(()=>{
+ // Each column moves as a unit, with a phase offset from the previous one.
+ const ripple=Array.from({length:9},(_,i)=>{
+  const x=4+i*5,y=24-6*Math.sin(i*Math.PI/4)
+  const dots=Array.from({length:4},(_,j)=>
+   '<circle cx="'+x+'" cy="'+(y+(j-1.5)*6.8)+'" r="1.52"/>'
+  ).join('')
+  return '<g class="ink" fill="currentColor" stroke="none" style="animation-delay:-'+(i*.26)+'s">'+dots+'</g>'
+ }).join('')
  const symbols=[
   'M5 17V8Q5 5 8 5H17M31 5H40Q43 5 43 8V17M43 31V40Q43 43 40 43H31M17 43H8Q5 43 5 40V31',
   'M4 24C22 24 13 6 32 6M4 33C31 33 17 15 44 15M16 42C35 42 26 24 44 24',
@@ -10,9 +18,9 @@
   'M16.2 20Q11 14 4 15Q4 36 24 40M31.8 20Q37 14 44 15Q44 36 24 40M24 6Q8 23 24 40Q40 23 24 6Z',
   'M21 43V38L8 28Q5 26 5 22V10Q11 10 11 20L18 26M11 20Q14 17 18 21L23 26',
   'M7 24C7 5 41 5 41 24Q44 41 24 41Q4 41 7 24ZM8 19A6.7 6.7 0 1 1 17 11M12 24Q15 28 18 24M40 19A6.7 6.7 0 1 0 31 11M36 24Q33 28 30 24',
-  'M24 4 44 39H4ZM24 14 39 29 24 44 9 29Z',
-  'M7 42Q7 27 15 20M19 42Q18 20 32 9M31 42Q31 29 42 23',
-  'M5 19V29M11 13V35M17 18V30M23 4V44M29 10V38M35 18V30M41 14V34',
+  'M24 4 34 20H14Z',
+  'M11 37C-2 13 21 8 41 5C41 28 33 44 11 37ZM5 43 32 15M15 32V21M21 26H31',
+  ripple,
   'M25 4.5A19.6 19.6 0 1 0 39 38.5A18.55 18.55 0 0 1 25 4.5Z',
   'M16 8 11 20M29 3 21 23M40 10 35 22M4 35a20 7 0 1 0 40 0a20 7 0 1 0 -40 0M14 35a10 3 0 1 0 20 0a10 3 0 1 0 -20 0',
   'M8 24A16 16 0 0 1 40 24M11 15H37M9 20H39M3 25H45M11 31H27M31 31H38M15 36H34M21 41H28',
@@ -20,7 +28,7 @@
  ]
  function glyph(i){
   if(!symbols[i])return originalEmblem(i)
-  const gesture=['focusInk','currentInk','pinInk','readInk','rollInk','turnInk','lotusInk','careInk','snoutInk','rollInk','floatInk','breatheInk','moonInk','floatInk','breatheInk','floatInk'][i]
+  const gesture=['focusInk','currentInk','pinInk','readInk','rollInk','turnInk','lotusInk','careInk','snoutInk','liftInk','stemInk','rippleInk','moonInk','floatInk','breatheInk','floatInk'][i]
   const paths=i===6||i===14||i===15
    ? '<path class="ink" d="'+symbols[i]+'"/>'
    : i===0
@@ -33,10 +41,12 @@
    ? '<path d="'+symbols[i]+'"/><path transform="translate(48 0) scale(-1 1)" d="'+symbols[i]+'"/><g class="ink"><path transform="translate(24 11) scale(8.8)" fill="currentColor" stroke="none" d="M0-1C.08-.25.18-.09.84 0C.18.09.08.25 0 1C-.08.25-.18.09-.84 0C-.18-.09-.08-.25 0-1Z"/></g>'
    : i===8
    ? '<path d="'+symbols[i]+'"/><path class="ink" fill="currentColor" stroke="none" d="M20 31Q24 29 28 31Q24 38 20 31Z"/>'
+   : i===9
+   ? '<path d="M5 25h16v16h-16Z"/><circle cx="34" cy="33" r="8"/><path class="ink" d="'+symbols[i]+'"/>'
    : i===10
-   ? '<path class="ink" d="'+symbols[10]+'"/><path stroke-width="3.5" d="M15 20l2-2M32 9l3-2M42 23l2-1"/>'
+   ? '<path class="ink" style="transform-origin:5px 43px" d="'+symbols[i]+'"/>'
    : i===11
-   ? '<g class="ink" stroke-dasharray=".1 5.1" stroke-width="2.65"><path d="M4 16Q14 4 24 12T44 8M4 25Q14 13 24 21T44 17M4 34Q14 22 24 30T44 26M4 43Q14 31 24 39T44 35"/></g>'
+   ? symbols[i]
    : i===12
    ? '<path class="ink" stroke-width="1.62" d="'+symbols[12]+'"/>'
    : symbols[i].split(/(?=M)/).map((d,j)=>'<path class="'+(j%2===0?'ink':'')+'" d="'+d+'"/>').join('')
