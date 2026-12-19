@@ -1,0 +1,167 @@
+[
+  {
+    "id": 16,
+    "name": "Deep Work",
+    "minutes": 50
+  },
+  {
+    "id": 17,
+    "name": "Attention Boost",
+    "minutes": 15
+  },
+  {
+    "id": 18,
+    "name": "Focus Timer",
+    "minutes": 25
+  },
+  {
+    "id": 8,
+    "name": "Hibernation",
+    "minutes": 60
+  },
+  {
+    "id": 9,
+    "name": "Wiggly Wisdom",
+    "minutes": 60
+  },
+  {
+    "id": 13,
+    "name": "Rainy Outside",
+    "minutes": 60
+  },
+  {
+    "id": 14,
+    "name": "Wind Down",
+    "minutes": 60
+  },
+  {
+    "id": 15,
+    "name": "AI Lullaby",
+    "minutes": 60
+  },
+  {
+    "id": 19,
+    "name": "Anxiety Relief",
+    "minutes": 10
+  },
+  {
+    "id": 20,
+    "name": "Arousal",
+    "minutes": 15
+  },
+  {
+    "id": 21,
+    "name": "ASMR",
+    "minutes": 20
+  },
+  {
+    "id": 22,
+    "name": "Baby Sleep",
+    "minutes": 30
+  },
+  {
+    "id": 23,
+    "name": "Binaural Beats",
+    "minutes": 20
+  },
+  {
+    "id": 24,
+    "name": "Brain Massage",
+    "minutes": 15
+  },
+  {
+    "id": 25,
+    "name": "Chores",
+    "minutes": 30
+  },
+  {
+    "id": 26,
+    "name": "Create",
+    "minutes": 30
+  },
+  {
+    "id": 27,
+    "name": "Self Care",
+    "minutes": 15
+  },
+  {
+    "id": 28,
+    "name": "Read",
+    "minutes": 25
+  },
+  {
+    "id": 29,
+    "name": "Power Nap",
+    "minutes": 20
+  },
+  {
+    "id": 30,
+    "name": "Meditate",
+    "minutes": 10
+  },
+  {
+    "id": 31,
+    "name": "Wake Up",
+    "minutes": 10
+  },
+  {
+    "id": 32,
+    "name": "Tinnitus Relief",
+    "minutes": 15
+  },
+  {
+    "id": 10,
+    "name": "Nature Elements",
+    "minutes": 60
+  },
+  {
+    "id": 11,
+    "name": "Colored Noises",
+    "minutes": 60
+  },
+  {
+    "id": 3,
+    "name": "Study",
+    "minutes": 60
+  },
+  {
+    "id": 7,
+    "name": "Recovery",
+    "minutes": 60
+  },
+  {
+    "id": 4,
+    "name": "8D Odyssey",
+    "minutes": 60
+  },
+  {
+    "id": 5,
+    "name": "Spatial Orbit",
+    "minutes": 60
+  },
+  {
+    "id": 2,
+    "name": "Deeper Focus",
+    "minutes": 60
+  },
+  {
+    "id": 1,
+    "name": "Dynamic Focus",
+    "minutes": 60
+  },
+  {
+    "id": 6,
+    "name": "Relax",
+    "minutes": 60
+  },
+  {
+    "id": 12,
+    "name": "Sleep",
+    "minutes": 60
+  },
+  {
+    "id": 0,
+    "name": "Focus",
+    "minutes": 60
+  }
+]

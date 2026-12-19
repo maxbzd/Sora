@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>Sona · Записи Endel</title>
+<style>
+body{color:#f4f5f7;background:#15161c;font:16px/1.55 system-ui;max-width:880px;margin:36px auto;padding:0 20px}
+p,small{color:#bfc4d7}button,select{font:inherit;border:none;border-radius:10px;background:#323648;color:inherit;padding:8px 14px}
+button{cursor:pointer}#add{background:#c2c9ff;color:#141624}button:disabled{opacity:.5}
+article{display:flex;gap:18px;align-items:center;border-top:1px solid #343848;padding:12px 0}
+article span{flex:1}#queue{columns:2}li{break-inside:avoid;padding:3px}#error{color:#ffc294}
+</style>
+<h1>Записи Endel</h1>
+<p>Выбери режим, затем укажи вкладку плеера Endel со звуком. Запись идёт только с этой вкладки. Микрофон, экран и звук других приложений не сохраняются.</p>
+<select id="task" aria-label="Режим"></select>
+<button id="add" disabled>Подключить вкладку</button>
+<button id="stop">Остановить все</button>
+<p id="error" role="alert"></p><main></main><p id="disk"></p><h2>Очередь</h2><ol id="queue"></ol>
+<script>
+const $=q=>document.querySelector(q), jobs=new Map()
+const pad=n=>String(n).padStart(2,'0')
+const time=s=>Math.floor(s/60)+':'+pad(Math.floor(s%60))
+let tasks=[],free=0,latest={},busy=false
+const rate=128000
+function running(id){return jobs.has(id)||latest[id]?.age<20}
+function update(){
+ const select=$('#task')
+ for(const option of select.options)option.disabled=running(+option.value)
+ if(select.selectedIndex<0||select.selectedOptions[0].disabled){
+  const pending=tasks.find(t=>!running(t.id)&&(latest[t.id]?.audible||0)<t.minutes*60)
+  select.selectedIndex=pending?tasks.indexOf(pending):[...select.options].findIndex(o=>!o.disabled)
+ }
+ $('#add').disabled=busy||select.selectedIndex<0||free<rate/8*60
+ $('#queue').replaceChildren(...tasks.map(t=>{
+  const row=document.createElement('li'),entry=latest[t.id]
+  const status=entry?time(entry.audible)+' звука'+(entry.age<20?' · запись':' · сохранено'):'ожидает'
+  row.textContent=t.name+' · '+status
+  return row
+ }))
+ $('#disk').textContent='Доступно сверх резерва '+Math.max(0,Math.floor(free/1048576))+' МиБ · Opus 128 кбит/с · части по 15 мин'
+}
+async function refresh(){
+ try{
+  const response=await fetch('/status')
+  if(!response.ok)throw Error(response.status)
+  const data=await response.json()
+  if(!tasks.length){
+   tasks=data.tasks
+   for(const t of tasks)$('#task').add(new Option(t.name+' · '+t.minutes+' мин',t.id))
+   $('#task').selectedIndex=-1
+  }
+  latest=data.latest;free=data.free-data.reserve
+  update()
+ }catch(e){$('#error').textContent='Сервер записи недоступен · '+e.message}
+}
+async function capture(task,stream,context){
+ const track=stream.getAudioTracks()[0]
+ const media=new MediaStream([track])
+ const input=context.createMediaStreamSource(media),meter=context.createAnalyser()
+ meter.fftSize=4096;input.connect(meter)
+ const pcm=new Float32Array(meter.fftSize)
+ const id=Date.now()+'-'+pad(task.id)
+ const row=document.createElement('article')
+ row.innerHTML='<b></b><span></span><button>Стоп</button>'
+ row.querySelector('b').textContent=task.name
+ $('main').prepend(row)
+ let recorder,part=0,bytes=0,finish='',error='',count=0,chain=Promise.resolve()
+ const started=performance.now()
+ let last=started,lastSound=started,audible=0,first=0,level=-120
+ const status=()=>{
+  row.querySelector('span').textContent=(error||finish||(first?'Запись':'Жду звук'))+' · '+time(audible/1000)+' · '+Math.round(level)+' дБ · '+Math.round(bytes/1024)+' КБ'
+ }
+ function stop(reason){
+  if(finish)return
+  finish=reason
+  clearInterval(clock)
+  if(recorder?.state==='recording')recorder.stop()
+  else jobs.delete(task.id)
+  track.stop();input.disconnect();context.close()
+  row.querySelector('button').disabled=true
+  status();update()
+ }
+ function begin(){
+  const index=++part
+  let offset=0,seq=0
+  const rec=new MediaRecorder(media,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:rate})
+  recorder=rec
+  rec.onerror=()=>stop('Ошибка записи')
+  rec.onstop=async()=>{
+   if(rec!==recorder)return
+   await chain
+   jobs.delete(task.id)
+   await refresh()
+   status()
+  }
+  rec.ondataavailable=e=>{
+   if(!e.data.size||error)return
+   const ms=Math.round(performance.now()-started),sound=Math.round(audible)
+   count++
+   chain=chain.then(async()=>{
+    if(error)return
+    for(let attempt=0;;attempt++){
+     try{
+      const response=await fetch('/'+id+'/'+pad(index)+'/'+seq,{
+       method:'POST',body:e.data,signal:AbortSignal.timeout(6000),
+       headers:{'X-ms':ms,'X-audible':sound,'X-offset':offset}
+      })
+      if(!response.ok)throw Error(String(response.status))
+      break
+     }catch(e){
+      if(attempt>=3||['507','409','400','403'].includes(e.message))throw e
+      await new Promise(resolve=>setTimeout(resolve,500))
+     }
+    }
+    bytes+=e.data.size;offset+=e.data.size;seq++
+   }).catch(e=>{
+    error=e.message==='507'?'Мало места':'Ошибка '+e.message
+    stop(error)
+   }).finally(()=>{count--;status()})
+   if(!finish&&rec===recorder&&ms>=index*900000){
+    try{begin();rec.stop()}catch(e){stop('Ошибка смены файла')}
+   }
+  }
+  rec.start(4000)
+ }
+ const clock=setInterval(()=>{
+  meter.getFloatTimeDomainData(pcm)
+  let power=0
+  for(const x of pcm)power+=x*x
+  level=10*Math.log10(power/pcm.length+1e-12)
+  const now=performance.now()
+  if(level>-65){
+   if(!first)first=now
+   audible+=now-last;lastSound=now
+  }
+  last=now
+  if(first&&now-first>=task.minutes*60000+5000)stop('Лимит времени')
+  else if(now-lastSound>(first?35000:120000))stop('Тишина')
+  else if(count>8)stop('Сервер не успевает')
+  status()
+ },500)
+ track.onended=()=>stop('Вкладка отключена')
+ row.querySelector('button').onclick=()=>stop('Остановлено')
+ try{begin()}catch(e){stop('Ошибка запуска');throw e}
+ jobs.set(task.id,stop);status();update()
+}
+$('#stop').onclick=()=>{for(const stop of jobs.values())stop('Остановлено')}
+$('#add').onclick=async()=>{
+ const task=tasks.find(t=>t.id===Number($('#task').value))
+ if(!task||running(task.id)||busy)return
+ busy=true;update();$('#error').textContent=''
+ let stream,context
+ try{
+  context=new AudioContext()
+  const resumed=context.resume()
+  stream=await navigator.mediaDevices.getDisplayMedia({
+   video:{displaySurface:'browser',frameRate:1},
+   audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2},
+   selfBrowserSurface:'exclude',systemAudio:'exclude',monitorTypeSurfaces:'exclude',surfaceSwitching:'exclude'
+  })
+  const video=stream.getVideoTracks()[0]
+  if(video?.getSettings().displaySurface!=='browser'||!stream.getAudioTracks().length)
+   throw Error('Нужна вкладка Endel с включённой передачей звука')
+  video.stop()
+  await resumed
+  await capture(task,stream,context)
+ }catch(e){
+  stream?.getTracks().forEach(t=>t.stop())
+  if(context?.state!=='closed')context?.close()
+  $('#error').textContent=e.message
+ }finally{busy=false;update()}
+}
+refresh();setInterval(refresh,6000)
+</script></html>
