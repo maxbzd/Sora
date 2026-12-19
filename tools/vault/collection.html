@@ -10,6 +10,7 @@ article span{flex:1}#queue{columns:2}li{break-inside:avoid;padding:3px}#error{co
 <h1>Записи Endel</h1>
 <p>Выбери режим, затем укажи вкладку плеера Endel со звуком. Запись идёт только с этой вкладки. Микрофон, экран и звук других приложений не сохраняются.</p>
 <select id="task" aria-label="Режим"></select>
+<label>Минут <input id="minutes" type="number" min="1" max="180" value="60" style="width:4em;font:inherit"></label>
 <button id="add" disabled>Подключить вкладку</button>
 <button id="stop">Остановить все</button>
 <p id="error" role="alert"></p><main></main><p id="disk"></p><h2>Очередь</h2><ol id="queue"></ol>
@@ -26,6 +27,11 @@ function update(){
  if(select.selectedIndex<0||select.selectedOptions[0].disabled){
   const pending=tasks.find(t=>!running(t.id)&&(latest[t.id]?.audible||0)<t.minutes*60)
   select.selectedIndex=pending?tasks.indexOf(pending):[...select.options].findIndex(o=>!o.disabled)
+ }
+ const duration=$('#minutes')
+ if(duration.dataset.id!==select.value){
+  duration.dataset.id=select.value
+  duration.value=tasks.find(t=>t.id===Number(select.value))?.minutes||60
  }
  $('#add').disabled=busy||select.selectedIndex<0||free<rate/8*60
  $('#queue').replaceChildren(...tasks.map(t=>{
@@ -59,7 +65,7 @@ async function capture(task,stream,context){
  const id=Date.now()+'-'+pad(task.id)
  const row=document.createElement('article')
  row.innerHTML='<b></b><span></span><button>Стоп</button>'
- row.querySelector('b').textContent=task.name
+ row.querySelector('b').textContent=task.name+' · '+task.minutes+' мин'
  $('main').prepend(row)
  let recorder,part=0,bytes=0,finish='',error='',count=0,chain=Promise.resolve()
  const started=performance.now()
@@ -141,10 +147,13 @@ async function capture(task,stream,context){
  try{begin()}catch(e){stop('Ошибка запуска');throw e}
  jobs.set(task.id,stop);status();update()
 }
+$('#task').onchange=update
 $('#stop').onclick=()=>{for(const stop of jobs.values())stop('Остановлено')}
 $('#add').onclick=async()=>{
  const task=tasks.find(t=>t.id===Number($('#task').value))
  if(!task||running(task.id)||busy)return
+ const minutes=Number($('#minutes').value)
+ if(!Number.isInteger(minutes)||minutes<1||minutes>180)return $('#minutes').reportValidity()
  busy=true;update();$('#error').textContent=''
  let stream,context
  try{
@@ -160,7 +169,7 @@ $('#add').onclick=async()=>{
    throw Error('Нужна вкладка Endel с включённой передачей звука')
   video.stop()
   await resumed
-  await capture(task,stream,context)
+  await capture({...task,minutes},stream,context)
  }catch(e){
   stream?.getTracks().forEach(t=>t.stop())
   if(context?.state!=='closed')context?.close()

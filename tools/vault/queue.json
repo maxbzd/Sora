@@ -2,7 +2,7 @@
   {
     "id": 16,
     "name": "Deep Work",
-    "minutes": 50
+    "minutes": 45
   },
   {
     "id": 17,
@@ -12,7 +12,7 @@
   {
     "id": 18,
     "name": "Focus Timer",
-    "minutes": 25
+    "minutes": 70
   },
   {
     "id": 8,
@@ -162,6 +162,11 @@
   {
     "id": 0,
     "name": "Focus",
+    "minutes": 60
+  },
+  {
+    "id": 33,
+    "name": "Solfeggio Tones",
     "minutes": 60
   }
 ]

@@ -8,7 +8,10 @@ from collector import PORT, TASKS, ROOT, serve
 
 def report(data):
     if data['tasks'] != TASKS:
-        raise RuntimeError('Queue mismatch. Check the recorder already using this port.')
+        if not all(any(old['name']==t['name'] and old['id']==t['id'] for t in TASKS)
+                   for old in data['tasks']):
+            raise RuntimeError('Incompatible recorder already using this port.')
+        print('Live recorder uses a previous queue. Finish active recordings before restarting it.')
     latest = data['latest']
     free = max(0, data['free'] - data['reserve'])
     print(f'http://localhost:{PORT}/ | {free/1024**2:.0f} MiB above reserve, '

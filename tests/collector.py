@@ -16,8 +16,9 @@ from status import inspect
 from collection_status import measure
 
 library = json.loads((collector.BASE.parents[1]/'web/studio/library.js').read_text().split('=', 1)[1])
-assert len(collector.TASKS) == len(collector.BY_ID) == len(library) == 33
-assert all(t['name'] == library[t['id']]['name'] for t in collector.TASKS)
+assert len(collector.TASKS) == len(collector.BY_ID) == len(library)+1 == 34
+assert all(t['name'] == library[t['id']]['name'] for t in collector.TASKS if t['id']<len(library))
+assert collector.BY_ID[33]['name']=='Solfeggio Tones'
 
 with TemporaryDirectory() as folder, collector.serve(Path(folder), 0) as server:
     Thread(target=server.serve_forever, daemon=True).start()
@@ -54,7 +55,7 @@ with TemporaryDirectory() as folder, collector.serve(Path(folder), 0) as server:
             route.fulfill(response=response,body=response.text().replace('index*900000','index*4000'))
         page.route(base+'/',short_parts)
         page.goto(base)
-        expect(page.locator('#task option')).to_have_count(33)
+        expect(page.locator('#task option')).to_have_count(34)
         page.evaluate("""()=>{
           navigator.mediaDevices.getDisplayMedia=async ()=>{
             const ctx=new AudioContext(),dest=ctx.createMediaStreamDestination()
@@ -69,7 +70,10 @@ with TemporaryDirectory() as folder, collector.serve(Path(folder), 0) as server:
           }
         }""")
         page.select_option('#task','17')
+        expect(page.locator('#minutes')).to_have_value('15')
+        page.fill('#minutes','20')
         page.click('#add')
+        expect(page.locator('article b')).to_contain_text('20 мин')
         expect(page.locator('article button')).to_be_enabled()
         expect(page.locator('article span')).to_contain_text('Запись',timeout=18000)
         expect(page.locator('#queue li').nth(1)).to_contain_text('звука',timeout=18000)
