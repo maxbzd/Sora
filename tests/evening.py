@@ -33,7 +33,25 @@ with sync_playwright() as pw:
         previous=limbs
         if(k%15===0)pen.clearRect(-cx,-cy,width,height)
       }
-      pen.arc=arc;frame=-1
+      pen.arc=arc
+      // Measure the moving stripes on a 1x display during the steepest
+      // descent. A static image or abrupt changes in coverage both fail.
+      let previousLight,variation=0
+      for(let k=0;k<=120;k++){
+        clocks[14]=5.5+k/60;frame=-1
+        pen.save()
+        pen.fillStyle='#000';pen.fillRect(-cx,-cy,width,height)
+        pen.scale(r,r);pen.strokeStyle=pen.fillStyle='#fff'
+        pictures[14](clocks[14])
+        pen.restore()
+        const rgba=pen.getImageData(cx-110,Math.floor(cy)-188,220,376).data
+        let light=0
+        for(let i=0;i<rgba.length;i+=16)light+=rgba[i]
+        if(previousLight)variation+=Math.abs(light-previousLight)/previousLight
+        previousLight=light
+      }
+      if(!(variation>0 && variation/120<.006))throw Error('Stripe flicker: '+variation/120)
+      clocks[14]=0;frame=-1
     }""")
     p.click('#play')
     p.wait_for_function('playing && clocks[14]>.8 && f1>0')
