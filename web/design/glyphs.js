@@ -11,7 +11,7 @@
   'M24 4V16M16 27A8 3 0 1 0 32 27A8 3 0 1 0 16 27M10 23A19 9 0 1 0 38 23',
   'M38 10A20 20 0 1 0 44 24M34 15A13 13 0 1 0 37 24M24 18A6 6 0 1 0 30 24',
   'M24 4 44 39H4ZM24 14 39 29 24 44 9 29Z',
-  'M24 44V16M24 31Q8 32 6 17Q22 17 24 31M24 24Q39 23 42 8Q27 8 24 24M24 17Q14 16 15 4Q25 6 24 17',
+  'M7 42Q7 27 15 20M19 42Q18 20 32 9M31 42Q31 29 42 23',
   'M5 19V29M11 13V35M17 18V30M23 4V44M29 10V38M35 18V30M41 14V34',
   'M25 4.5A19.6 19.6 0 1 0 39 38.5A18.55 18.55 0 0 1 25 4.5Z',
   'M12 5 5 25M23 7 12 39M33 9 27 27M43 10 32 42M5 44H22',
@@ -20,9 +20,11 @@
  ]
  function glyph(i){
   if(!symbols[i])return originalEmblem(i)
-  const gesture=['focusInk','turnInk','expandInk','breatheInk','rollInk','turnInk','breatheInk','floatInk','turnInk','rollInk','rollInk','breatheInk','moonInk','floatInk','breatheInk','rollInk'][i]
+  const gesture=['focusInk','turnInk','expandInk','breatheInk','rollInk','turnInk','breatheInk','floatInk','turnInk','rollInk','floatInk','breatheInk','moonInk','floatInk','breatheInk','rollInk'][i]
   const paths=i===0
    ? '<path class="ink" d="'+symbols[0]+'"/><rect x="18.4" y="18.4" width="11.2" height="11.2" fill="currentColor" stroke="none"/>'
+   : i===10
+   ? '<path class="ink" d="'+symbols[10]+'"/><path stroke-width="3.5" d="M15 20l2-2M32 9l3-2M42 23l2-1"/>'
    : i===12
    ? '<path class="ink" stroke-width="1.62" d="'+symbols[12]+'"/>'
    : symbols[i].split(/(?=M)/).map((d,j)=>'<path class="'+(j%2===0?'ink':'')+'" d="'+d+'"/>').join('')

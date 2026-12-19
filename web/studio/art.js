@@ -121,6 +121,7 @@ function render(now){
   if(id===12&&window.moonLake&&weights[id]<.001)clocks[id]=0
   if(identity===-1){weights.fill(0);weights[id]=1}
   entrance=identity===-1?2:weights[id]>.12?phases[id]:0
+  if(identity===-1&&id===10)entrance=0
  }
  entrance=still?2:Math.min(2,entrance+dt)
  frame=shape;identity=id;wasStill=still
@@ -154,7 +155,7 @@ function render(now){
   entering=phases[i]
   opacity=weights[i]*(i===id?.28+.72*Math.min(1,entering*3):1)
   pen.save()
-  const locked=i===1||i===2||i===3||i===6||i===7||i===8||i===9
+  const locked=i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10
   const zoom=locked?1:.83+.15*energy+(i===0?0:.025*f0)
   if(travel[i])pen.translate(travel[i]*Math.min(1.65,width*.32/r),0)
   pen.scale(zoom,zoom)
@@ -1316,16 +1317,101 @@ const pictures=(()=>{
    }
   }
  }
- function nature(t){
-  const stem=u=>[.12*sin(t*.65+3*u)+.38*u-.19,.94-1.85*u]
-  path(u=>stem(u*rise(0,1.08)),.87,1.5)
-  for(let j=1;j<=7;j++){
-   const u=j/9,[x,y]=stem(u),side=j%2?1:-1,h=rise(j*.127,.81)
-   const span=h*(.18+.47*sin(PI*u))*(.85+.15*sin(t*.96-j*.68)+.09*f0)
-   const tip=x+side*span,top=y-span*(.51+.19*cos(.9*t+j))
-   for(const sign of [-1,1])path(v=>[x+(tip-x)*v,y+(top-y)*v+sign*.18*span*sin(v*PI)],.86*h,1.18,28)
-   const v=loop(t*.24-j*.13)
-   nib(x+(tip-x)*v,y+(top-y)*v,.016,h*bell(v))
+ // The meadow is anchored at the roots. Integrating the tangent along each
+ // stem keeps its length constant even when two gusts meet.
+ const meadow=Array.from({length:2},()=>[])
+ const breeze={x:0,y:0,inside:false,glints:[],last:-2}
+ addEventListener('pointermove',e=>{
+  breeze.x=e.clientX;breeze.y=e.clientY
+  breeze.inside=e.isPrimary&&e.pointerType!=='touch'
+ })
+ addEventListener('pointerout',e=>{if(!e.relatedTarget)breeze.inside=false})
+ addEventListener('blur',()=>{breeze.inside=false})
+ function nature(t,dt=0){
+  const open=smooth(immersion),span=width*(.405+.075*smooth((800-width)/440))/r
+  const base=1.08+.42*open,scale=Math.min(1,width/580+.22)
+  const brush=pen.getTransform().inverse().transformPoint({x:breeze.x*dpr,y:breeze.y*dpr})
+  const touch=breeze.inside&&dt&&!document.querySelector('dialog[open]')
+  const rand=i=>loop(sin(i*71.731+1.44)*43758.5453)
+  const pulse=x=>exp(-x*x)
+  // Keep audio peaks in scene time, so a glint travels even after the note ends.
+  const peak=Math.max(shimmer,accent)
+  if(dt&&peak>.19&&t-breeze.last>1.55){
+   breeze.last=t
+   breeze.glints.push({start:t,dir:cos(t*.36)>0?1:-1,power:Math.min(1,peak*2.4)})
+  }
+  while(breeze.glints.length&&t-breeze.glints[0].start>3)breeze.glints.shift()
+  const ink=pen.createLinearGradient(0,-.6,0,base)
+  ink.addColorStop(0,'#fff');ink.addColorStop(.44,'#eee')
+  ink.addColorStop(.68,'#ffffff87');ink.addColorStop(1,'#ffffff00')
+  pen.strokeStyle=ink
+  function grain(x,y,a,size,alpha){
+   pen.save();pen.translate(x,y);pen.rotate(a)
+   pen.globalAlpha=opacity*clamp(alpha)
+   pen.fillStyle='#fff'
+   pen.beginPath();pen.ellipse(0,0,size*.43,size,0,0,tau);pen.fill()
+   pen.restore()
+  }
+  for(let layer=0;layer<2;layer++){
+   const row=meadow[layer],count=Math.round(Math.min(119,span*r/(layer?6.5:5)))
+   const time=t-.4*(1-layer)
+   for(let j=0;j<count;j++){
+    const key=j+layer*211
+    const blade=row[j]??={bend:0,velocity:0,seed:null}
+    const u=2*(j+.2+.6*rand(key))/count-1
+    const edge=smooth((1-Math.abs(u))/.31)
+    const grow=rise(.36*Math.abs(u)+.27*rand(key+8),.94+.39*rand(key+5))
+    const x=span*u,y=base+.09*rand(key+2)
+    const crest=.21*cos(u*7+.6)+.11*sin(u*13-1)+.055*cos(u*24)
+    const length=grow*(1.12+crest+.4*rand(key+41)-.32*u*u+.42*open+(layer?0:.15))
+    const phase=rand(key+12)*tau
+    const east=pulse((u+.99*cos(.46*time+.8))/.42)
+    const west=pulse((u-.93*sin(.36*time-1.2))/.36)
+    const wind=.29+.23*sin(.83*time-3*u)+.71*east-.88*west+.085*sin(1.56*time-8*u)
+    const lean=.16*sin(phase)+.09*sin(time*1.4+phase)
+    const flex=scale*(.35+.65*edge)*(wind*(.85+.23*rand(key+19))+lean)
+    if(dt){
+     const dx=(x+.32*length*flex-brush.x)/.32
+     const force=touch?1.45*dx*pulse(dx*.84)*pulse((y-.72*length-brush.y)/.58):0
+     // Exact damped spring response, independent of the screen refresh rate.
+     const d=blade.bend-force,v=blade.velocity+11*d,decay=exp(-11*dt)
+     blade.bend=force+(d+v*dt)*decay
+     blade.velocity=(blade.velocity-11*v*dt)*decay
+    }
+    let shine=0
+    for(const g of breeze.glints)shine+=g.power*pulse((u*g.dir+1.24-(t-g.start)*.98)/.17)
+    const glint=Math.min(1,shine+.38*east+.16*Math.abs(blade.bend))
+    const power=edge*grow*(layer?.39+.42*rand(key+11)+.32*glint:.12+.15*rand(key+27))
+    let X=x,Y=y,a=0
+    pen.beginPath();pen.moveTo(x,y)
+    for(let k=0;k<16;k++){
+     const s=(k+.5)/16
+     a=1.47*Math.tanh((flex+blade.bend)*s**1.35+.12*sin(phase+3*s)*s+.075*sin(2*time-5*u-4*s)*s)
+     X+=length/16*sin(a);Y-=length/16*cos(a)
+     pen.lineTo(X,Y)
+    }
+    pen.lineWidth=(layer?.82+.34*rand(key+10):.77)/r
+    const margin=smooth((1.1-Math.abs(X)/span)/.26)
+    pen.globalAlpha=opacity*clamp(power)*margin;pen.stroke()
+    if(!layer||rand(key+29)>.47)continue
+    const size=(.016+.017*rand(key+9))*Math.max(.78,165/r)*grow
+    const age=(t+18*rand(key+6))%18
+    if(dt&&age<dt&&grow===1&&Math.abs(u)<.72){
+     blade.seed={x:X/span,y:Y,a,dir:wind<0?-1:1}
+    }
+    let attached=1
+    if(age>=6)blade.seed=null
+    if(blade.seed){
+     const seed=blade.seed,h=age/6
+     const drift=seed.dir*(.84*h+.11*sin(9*h))+.21*(sin(7*h+phase)-sin(phase))
+     const sx=seed.x*span+drift*scale,sy=seed.y-1.56*h+.06*sin(11*h)
+     grain(sx,sy,seed.a+4*h+.6*sin(7*h),size,edge*grow*(1-smooth((h-.35)/.65)))
+     attached=smooth((age-1.4)/2.8)
+    }
+    const visible=attached*edge*grow*margin
+    if(glint>.02)nib(X,Y,size*.72,visible*glint*.88)
+    grain(X,Y,a,size,visible*(.73+.48*glint))
+   }
   }
  }
  function noise(t){
