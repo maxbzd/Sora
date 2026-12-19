@@ -117,14 +117,43 @@
    ['Частоты',p('M3 24H45')+motion('sine',p('M3 24C11 24 10 5 17 5S23 43 31 43 37 24 45 24'))+motion('overtone',p('M3 24Q13 44 24 24T45 24'))]
   ]}
  ]
+ // Draw the track and guide its light with the same coordinates.
+ const travel=(track,r)=>p(track)+'<path class="traveller" pathLength="100" stroke-width="'+2*r+'" stroke-dasharray=".01 99.99" d="'+track+'"/>'
+ const loop='M4 24C4 8 14 10 24 24S44 40 44 24 34 8 24 24 4 40 4 24Z'
+ const plane='M45 24A21 7.6 0 1 1 3 24A21 7.6 0 1 1 45 24Z'
+ const atom=series(3,i=>'<g transform="rotate('+(i*120-10)+' 24 24)">'+travel(plane,2.35)+'</g>')
+ const spatial=[
+  {name:'8D Одиссея',id:4,items:[
+   ['Петля',travel(loop,3.05)],
+   ['Наушники',p('M5 30V24A19 19 0 0 1 43 24V30')+mirror(p('M5 27Q5 24 12 24V40Q5 40 5 35Z'))+motion('stereo',p('M19 24V32M24 18V38M29 22V34'))],
+   ['Восьмёрка',p('M24 24C9 18 10 4 24 4S39 18 24 24 9 44 24 44 39 30 24 24Z')+motion('exchange',dot(24,14,2.4)+dot(24,34,2.4))],
+   ['Панорама',mirror(p('M9 8Q-2 24 9 40M15 14Q8 24 15 34'))+motion('pan',dot(24,24,3.7))],
+   ['Эхо',motion('echo',p('M6 17Q1 24 6 31M13 11Q2 24 13 37M21 6C9 15 9 33 21 42'))+'<ellipse cx="32" cy="24" rx="10" ry="20"/>'+motion('pulseDot',dot(32,24,3.55))]
+  ]},
+  {name:'Орбита',id:5,items:[
+   ['Атом',atom+dot(24,24,2.9)],
+   ['Сатурн',ring(24,24,14.6)+motion('tilt','<g transform="rotate(-30 24 24)">'+p('M9.9 20.2C-2.4 22.1 0 29.6 24 29.6S50.4 22.1 38.1 20.2')+'</g>')],
+   ['Спутники',dot(24,24,3)+ring(24,24,11)+ring(24,24,20)+motion('innerMoon',dot(13,24,2.7))+motion('outerMoon',dot(40,12,3.25))],
+   ['Комета',ring(24,24,9)+motion('comet',p('M4 23A20 20 0 0 1 34 6.68M44 25A20 20 0 0 1 14 41.32')+star(41.3,14,6.2)+dot(6.7,34,2.8))],
+   ['Система',motion('system',around(3,ring(24,8,4.35)+p('M31 9.6A16 16 0 0 1 40 25')))+ring(24,24,4.6)]
+  ]},
+  {name:'Дождь за окном',id:13,items:[
+   ['Круги',motion('surface',p('M17 28A20 7 0 1 0 31 28'))+'<ellipse cx="24" cy="34.5" rx="10" ry="2.6"/>'+motion('fall',p('M28 4 24 23'))+motion('drizzle',p('M12 9 10 18M40 12 38 21'))],
+   ['Ливень',p('M11 28A8 8 0 0 1 11 12A12 12 0 0 1 34 15A7 7 0 1 1 37 28')+stagger('drizzle',0,p('M17 27 13 37'))+stagger('drizzle',4,p('M25 29 20 41'))+stagger('drizzle',8,p('M32 27 28 37'))],
+   ['За стеклом',p('M3 41H45M7 41V6H41V41M24 6V41')+motion('drizzle',p('M17 12 13 22M35 18 31 28'))+motion('impact',p('M18 26 16 31M32 10 30 15'))],
+   ['Капля',p('M24 3C20 11 9 20 9 29A15 15 0 0 0 39 29C39 20 28 11 24 3Z')+motion('glint',p('M15 29Q16 37 23 38'))],
+   ['Зонт',p('M24 10V7M4 28C4 4 44 4 44 28Q39 22 34 28Q29 22 24 28Q19 22 14 28Q9 22 4 28ZM24 28V39A5 5 0 0 0 34 39')+motion('shower',p('M9 4 7 9M44 4 42 9'))]
+  ]}
+ ]
  const set=new URLSearchParams(location.search).get('set')
- const groups=set==='nature'?nature:set==='rest'?rest:set==='first'?original:current
+ const collections=new Map([['study',current],['first',original],['rest',rest],['nature',nature],['space',spatial]])
+ const collection=collections.has(set)?set:'study'
+ const groups=collections.get(collection)
  function icon(art){
   return '<svg class="sample" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+art+'</svg>'
  }
  const $=q=>document.querySelector(q), sheet=$('#sheet'),copy=$('.copy')
  const dialog=$('dialog'),frame=$('iframe'),mini=$('#mini')
- const collection=groups===nature?'nature':groups===rest?'rest':groups===current?'study':'first'
  const key='sona.icons.'+collection+'.v1'
  const selected=groups.map(()=>-1)
  try{

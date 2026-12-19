@@ -61,8 +61,38 @@
 .sample .prism{--pose:scaleY(.71)}
 .sample .sine{--pose:scaleY(.64)}
 .sample .overtone{--pose:scaleY(1.6)}
+.sample .stereo{--pose:scaleY(.54)}
+.sample .exchange{--pose:translateY(2px)}
+.sample .pan{--pose:translateX(5px)}
+.sample .echo{--pose:translateX(-2px)}
+.sample g.pulseDot{--pose:scale(.6);transform-origin:32px 24px}
+.sample .tilt{--pose:rotate(12deg)}
+.sample .comet{--pose:rotate(38deg)}
+.sample .system{--pose:rotate(-24deg)}
+.sample g.surface{transform-origin:24px 34.5px}
+.sample .impact{--pose:translate(-1px,5px)}
+.sample .drizzle{--pose:translate(-1.2px,3px)}
+.sample g.glint{--pose:rotate(-26deg);transform-origin:24px 29px}
+.sample .shower{--pose:translate(-1.7px,4px)}
 @media(prefers-reduced-motion:no-preference){
  button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g[class]{animation:traceIcon 3.6s ease-in-out infinite}
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample path.traveller{animation:followTrack 5s linear infinite}
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g.innerMoon{animation:circleTrack 5s linear infinite}
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g.outerMoon{animation:circleTrack 9s linear infinite}
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g.fall{animation:hitWater 2.8s ease-in infinite}
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g.surface{animation:widen 2.8s ease-out infinite}
+ @keyframes hitWater{
+  0%,100%{opacity:0;transform:translate(0,-2px)}
+  14%,30%{opacity:1}
+  44%,99%{opacity:0;transform:translate(-2px,10px)}
+ }
+ @keyframes widen{
+  0%,34%{opacity:0;transform:scale(.62)}
+  50%{opacity:1}
+  97%,100%{opacity:0;transform:scale(1.08)}
+ }
+ @keyframes followTrack{to{stroke-dashoffset:-100}}
+ @keyframes circleTrack{to{transform:rotate(360deg)}}
  @keyframes traceIcon{50%{transform:var(--pose,none)}}
 }
 </style>
@@ -96,5 +126,5 @@
 </dialog>
 <script>let emblem</script>
 <script src="glyphs.js?v=56"></script>
-<script src="icons.js?v=7"></script>
+<script src="icons.js?v=9"></script>
 </body></html>

@@ -1,4 +1,4 @@
-"""Verify the icon comparison and three sets of fifteen player previews."""
+"""Verify the icon comparison and four sets of fifteen player previews."""
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     p.set_default_timeout(8000)
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
-    for suffix, ids in [('', (1,2,3)), ('?set=rest', (6,7,8)), ('?set=nature', (9,10,11))]:
+    for suffix, ids in [('', (1,2,3)), ('?set=rest', (6,7,8)), ('?set=nature', (9,10,11)), ('?set=space', (4,5,13))]:
         p.set_viewport_size({'width':1440,'height':900})
         p.goto(url+'icons.html'+suffix)
         options=p.locator('.option')
@@ -44,4 +44,4 @@ with sync_playwright() as pw:
     assert options.count()==10 and p.locator('#strip').is_hidden()
     assert not errors,errors
     b.close()
-    print('All 45 designs, player previews, approved references, selections and layouts passed')
+    print('All 60 designs, player previews, approved references, selections and layouts passed')
