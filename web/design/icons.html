@@ -45,6 +45,22 @@
 .sample g.flurry{--pose:rotate(32deg);transform-origin:35px 14px}
 .sample .snowfall{--pose:translateY(3px) rotate(9deg)}
 .sample g.cabin{--pose:scale(.65);transform-origin:37px 10px}
+.sample g.marble{--pose:rotate(-41deg);transform-origin:14px 26px}
+.sample .lift{--pose:translateY(-2px)}
+.sample g.blink{--pose:scaleY(.34);transform-origin:24px 25px}
+.sample g.pip{--pose:scale(.58);transform-origin:24px 13px}
+.sample g.seesaw{--pose:rotate(26.78deg);transform-origin:24px 26px}
+.sample .block{--pose:translateY(6.3px)}
+.sample g.meadow{--pose:skewX(7deg);transform-origin:24px 42px}
+.sample g.stem{--pose:rotate(-7deg);transform-origin:5px 43px}
+.sample .sunlit{--pose:translateY(-2px)}
+.sample .wings{--pose:scaleX(.72)}
+.sample .ripple{--pose:translateY(-4px)}
+.sample .meter{--pose:scaleY(.46)}
+.sample g.grain{--pose:scale(.74);transform-box:fill-box;transform-origin:center}
+.sample .prism{--pose:scaleY(.71)}
+.sample .sine{--pose:scaleY(.64)}
+.sample .overtone{--pose:scaleY(1.6)}
 @media(prefers-reduced-motion:no-preference){
  button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g[class]{animation:traceIcon 3.6s ease-in-out infinite}
  @keyframes traceIcon{50%{transform:var(--pose,none)}}
@@ -79,6 +95,6 @@
  </div>
 </dialog>
 <script>let emblem</script>
-<script src="glyphs.js?v=54"></script>
-<script src="icons.js?v=5"></script>
+<script src="glyphs.js?v=55"></script>
+<script src="icons.js?v=7"></script>
 </body></html>

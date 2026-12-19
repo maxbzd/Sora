@@ -172,6 +172,9 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 @keyframes currentInk{50%{transform:translate(3.8px,-4.55px)}}
 @keyframes pinInk{50%{transform:scale(1.28)}}
 @keyframes readInk{50%{transform:translateY(2px)}}
+@keyframes lotusInk{50%{transform:scaleX(.84)}}
+@keyframes careInk{50%{transform:translateY(-3px)}}
+@keyframes snoutInk{50%{transform:translateY(-1.5px)}}
 @keyframes focusInk{50%{transform:scale(.76)}}
 @keyframes moonInk{50%{transform:translateY(-1.5px) rotate(-4deg)}}
 @keyframes expandInk{50%{transform:scale(.68)}}

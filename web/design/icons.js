@@ -79,14 +79,53 @@
    ['Ночлег',p('M3 26 20 10 37 26M8 22V39H32V22M16 39V29H24V39')+motion('cabin',star(37,10,7.8))]
   ]}
  ]
+ // A single delayed group per column keeps the moving dots evenly spaced.
+ const stagger=(name,i,art)=>'<g class="'+name+'" style="animation-delay:-'+(i*.26)+'s">'+art+'</g>'
+ const series=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('')
+ const ribbon=series(9,i=>{
+  const x=4+i*5,y=24-6*Math.sin(i*Math.PI/4)
+  return stagger('ripple',i,series(4,j=>dot(x,y+(j-1.5)*6.8,1.52)))
+ })
+ const grain=series(7,i=>{
+  const half=[1,2,3,3,3,2,1][i]
+  return stagger('grain',i,series(2*half+1,j=>dot(24+6.1*(i-3),24+6.1*(j-half),.93+i*.21)))
+ })
+ const levels=[6,13,8,19,12,5,9].map((h,i)=>{
+  const x=6+i*6
+  return stagger('meter',i,p('M'+x+' '+(24-h)+'V'+(24+h)))
+ }).join('')
+ const nature=[
+  {name:'Игра форм',id:9,items:[
+   ['Траектория',ring(14,26,10)+p('M3 36H45L34.5 16 24 36')+motion('marble',dot(14,10.6,3.35))],
+   ['Конструктор',square(13,33,8)+ring(34,33,8)+motion('lift',p('M24 4 34 20H14Z'))],
+   ['Лиса',p('M5 6 17 16H31L43 6 41 26 24 43 7 26ZM7 26 17 16 24 39 31 16 41 26')+motion('blink',mirror(dot(14.5,25,1.85)))+solid('M19.5 38H28.5L24 43Z')],
+   ['Кубик',p('M24 3 42 13V34L24 45 6 34V13ZM6 13 24 24 42 13M24 24V45')+motion('pip',dot(24,13,2.6))+dot(12,23.5,1.8)+dot(18,33.5,1.8)+dot(30,35,1.8)+dot(36,23,1.8)+dot(33,29,1.8)],
+   ['Качели',p('M24 26 33 42H15Z')+motion('seesaw',p('M3 31 45 21')+'<g transform="rotate(-13.39 24 26)">'+ring(11,19,6)+motion('block',square(37,13,5.7))+'</g>')]
+  ]},
+  {name:'Природа',id:10,items:[
+   ['Луг',motion('meadow',p('M9 42Q9 25 4.5 17M19 42Q19 19 25 6M29 42Q31 26 40 17')+dot(4.5,17,2.4)+dot(25,6,2.4)+dot(40,17,2.4))],
+   ['Лист',motion('stem',p('M11 37C-2 13 21 8 41 5C41 28 33 44 11 37ZM5 43 32 15M15 32V21M21 26H31'))],
+   ['Бор',p('M17 5 6 22H12L3 35H31L22 22H28ZM17 35V43M28.2 27.35 36 15 45 34H30.31M36 34V40')+motion('sunlit',ring(35,7,3.6))],
+   ['Долина',motion('sunlit',ring(34,13,6))+p('M3 32 15 15 26 30M4 41Q22 29 45 27M23 41Q35 35 44 35')],
+   ['Бабочка',motion('wings',mirror(p('M24 24C19 13 4 2 4 12Q4 23 13 25C0 34 13 49 24 28M13 25 24 26')))+p('M24 19V33M20 9Q24 13 24 19Q24 13 28 9')]
+  ]},
+  {name:'Цветные шумы',id:11,items:[
+   ['Рябь',ribbon],
+   ['Спектр',levels],
+   ['Зерно',grain],
+   ['Призма',p('M3 24H45M22 5 40 40H4Z')+motion('prism',p('M44 13 20 24 44 35'))],
+   ['Частоты',p('M3 24H45')+motion('sine',p('M3 24C11 24 10 5 17 5S23 43 31 43 37 24 45 24'))+motion('overtone',p('M3 24Q13 44 24 24T45 24'))]
+  ]}
+ ]
  const set=new URLSearchParams(location.search).get('set')
- const groups=set==='rest'?rest:set==='first'?original:current
+ const groups=set==='nature'?nature:set==='rest'?rest:set==='first'?original:current
  function icon(art){
   return '<svg class="sample" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+art+'</svg>'
  }
  const $=q=>document.querySelector(q), sheet=$('#sheet'),copy=$('.copy')
  const dialog=$('dialog'),frame=$('iframe'),mini=$('#mini')
- const key=groups===rest?'sona.icons.rest.v1':groups===current?'sona.icons.study.v1':'sona.icons.first.v1'
+ const collection=groups===nature?'nature':groups===rest?'rest':groups===current?'study':'first'
+ const key='sona.icons.'+collection+'.v1'
  const selected=groups.map(()=>-1)
  try{
   const saved=JSON.parse(localStorage.getItem(key))
