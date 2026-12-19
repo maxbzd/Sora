@@ -1,5 +1,5 @@
 from pathlib import Path
-import csv,json,zipfile,base64
+import json,zipfile,base64,re
 root=Path(__file__).resolve().parents[1]/'web/studio'
 read=lambda name:(root/name).read_text()
 library=json.loads(read('library.js').split('=',1)[1].strip().rstrip(';'))
@@ -14,15 +14,27 @@ code=code.replace("""  const r=await fetch('audio/'+t.file)
   for(let i=0;i<data.length;i++)data[i]=raw.charCodeAt(i)
   const b=await ctx.decodeAudioData(data.buffer)""")
 code="window.focusAudio='"+base64.b64encode((root/'reference.mp3').read_bytes()).decode()+"';\n"+code
-html=read('index.html').replace('?v=43','').replace('<link rel="stylesheet" href="studio.css">','<style>'+read('studio.css')+'</style>')
-for name,v in [('library.js',read('library.js')),('long/bank.js',read('long/bank.js')),('long/openings.js',read('long/openings.js')),('long/branches.js',read('long/branches.js')),('long/errors.js',read('long/errors.js')),('long/joins.js',read('long/joins.js')),('long/extended.js',read('long/extended.js')),('long/matches.js',read('long/matches.js')),('deep.js',read('deep.js')),('scenes.js',read('scenes.js')),('studio.js',code),('art.js',read('art.js'))]:
- html=html.replace('<script src="'+name+'"></script>','<script>\n'+v+'\n</script>')
+# Use the same HTML and script order as the public player. Resolve URLs
+# against its ../studio/ base before removing that base for local playback.
+html=read('../design/index.html').replace('<base href="../studio/">','')
+def inline_css(match):
+ css=read(match.group(1))
+ font='data:font/ttf;base64,'+base64.b64encode((root/'Manrope.ttf').read_bytes()).decode()
+ return '<style>'+css.replace('../studio/Manrope.ttf',font)+'</style>'
+def inline_script(match):
+ name=match.group(1)
+ return '<script>\n'+(code if name=='studio.js' else read(name))+'\n</script>'
+html=re.sub(r'<link rel="stylesheet" href="([^"?]+)(?:\?[^"]*)?">',inline_css,html)
+html=re.sub(r'<script src="([^"?]+)(?:\?[^"]*)?"></script>',inline_script,html)
+assert '<script src=' not in html and 'rel="stylesheet"' not in html and '<base ' not in html
+assert "fetch('audio/'+t.file)" not in html
 with open('Sona-Studio.html','wb') as out:
  first,last=html.split('<script>',1);out.write(first.encode())
  for f in sorted((root/'long').glob('*.opus')):out.write(('<script type="audio/ogg" id="long-'+f.name+'">').encode()+base64.b64encode(f.read_bytes())+b'</script>\n')
  for f in files:out.write(('<script type="audio/mpeg" id="track-'+f+'">').encode()+base64.b64encode((root/'audio'/f).read_bytes())+b'</script>\n')
  out.write(('<script>'+last).encode())
 with zipfile.ZipFile('Sona-Studio.zip','w',zipfile.ZIP_DEFLATED,compresslevel=3) as z:
- for file in root.rglob('*'):
-  if file.is_file():z.write(file,'Sona/'+str(file.relative_to(root)))
+ web=root.parent
+ for file in [web/'index.html',web/'classic.html',*root.rglob('*'),*(web/'design').rglob('*')]:
+  if file.is_file():z.write(file,'Sona/'+str(file.relative_to(web)))
 with zipfile.ZipFile('Sona-Studio.zip') as z:assert z.testzip() is None

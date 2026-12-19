@@ -10,11 +10,16 @@
 python3 -m http.server 3000 --bind 127.0.0.1 --directory web
 ```
 
-Для статического хостинга используйте каталог `web`. Начальная страница открывает `studio/`. Звук загружается по мере воспроизведения. Подробности есть в [руководстве Studio](web/studio/README.md).
+Для статического хостинга используйте каталог `web`. Главная страница открывает [Horizon](http://localhost:3000/design/). [Классический плеер](http://localhost:3000/studio/) остаётся доступен отдельно. Звук загружается по мере воспроизведения. Подробности есть в [руководстве Studio](web/studio/README.md).
+
+## Управление
+
+Выберите режим в нижней ленте. Клавиши ← и → переключают режим, пробел ставит звук на паузу, M открывает сценарии, а H скрывает управление. На телефоне можно смахнуть рисунок в сторону. Таймер находится в настройках звука. Если запись долго загружается, вокруг кнопки паузы появляется кольцо.
+
+Интерфейс основан на [версии d1ab437](https://github.com/maxbzd/Sora/commit/d1ab437) из ветки `design/sona-horizon`. В «Игре форм» движение шариков подстраивается под акценты текущей записи. В обоих интерфейсах работает один и тот же звуковой движок.
 
 ## Focus
 
-- Откройте [Horizon](http://localhost:3000/design/) для нового интерфейса из ветки `design/sona-horizon`. Он использует тот же движок, что и Studio.
 - В [слепом сравнении](http://localhost:3000/listen/) доступны три получасовые дорожки одинаковой громкости. Порядок и оценки сохраняются локально.
 - [Проверка переходов Focus 43](analysis/focus-43.md) описывает выбор продолжений и сравнение с версией 42.
 - [Анализ десяти сеансов](analysis/focus-41.md) описывает группировку записей, расчёт переходов и ограничения сравнения.
@@ -35,6 +40,13 @@ node tests/plan.cjs
 node tests/matches.cjs
 node tests/diversity.cjs
 python3 tests/quality.py
+python3 tests/design.py
+python3 tests/switching.py
+python3 tests/motion.py
+python3 tests/shapes.py
+python3 tests/cinema.py
+python3 tests/ribbon.py
+python3 tests/moon.py
 python3 tests/entrance.py
 python3 tests/variation.py
 python3 tests/continuity.py
@@ -45,7 +57,7 @@ python3 tests/all.py
 python3 tools/pack-studio.py
 ```
 
-Браузерные тесты требуют запущенного сервера, Python Playwright и Chromium в `/usr/bin/chromium`. Сборка создаёт автономный HTML для Chrome и ZIP с файлами Studio. Веб-версия удобнее для медленных соединений.
+Браузерные тесты требуют запущенного сервера, Python Playwright и Chromium в `/usr/bin/chromium`. Сборка создаёт автономный HTML для Chrome и ZIP с обоими интерфейсами. Веб-версия удобнее для медленных соединений.
 
 Для экспорта повторяемого сеанса выполните `node tools/audio/plan.cjs`, затем `python3 tools/audio/render.py`. Для пересчёта коэффициентов по замерам в `analysis/` выполните `python3 tools/audio/balance.py` и `python3 tools/audio/joins.py`. Для повторного анализа полных оригиналов в measure.py и profile.py требуются отдельные записи в Focus-hour/raw. Рабочая библиотека плеера включена в репозиторий.
 

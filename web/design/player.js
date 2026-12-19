@@ -1,7 +1,7 @@
 'use strict'
 ;(()=>{
  const shelf=$('#collection'), picks=$('#picks')
- const land=$('#land'), relief=$('.relief'), params=new URLSearchParams(location.search)
+ const params=new URLSearchParams(location.search)
  const rail=$('#modes'),hint=$('#modeHint')
  const sequence=[0,1,2,3,6,7,8,9,10,11,4,5,12,13,14,15]
  const buttons=new Map()
@@ -176,42 +176,12 @@
   origin=null
  }
  space.onpointercancel=()=>origin=null
- let sky,veil,elapsed=0,tickTime=0,volumeGlow=0
- function setSky(key){
-  sky=key==='original'?'original':'haze'
-  if(sky==='haze'&&!veil){
-   drawRelief(relief,false)
-   veil=relief.querySelector('.veil')
-  }
-  land.dataset.sky=sky
-  frame=-1
- }
- let savedSky
- try{savedSky=localStorage.getItem('sona.landscape')}catch{}
- setSky(params.get('sky')||savedSky)
  function addSettings(panel){
-  const options=document.createElement('div')
-  options.className='scenery'
-  options.setAttribute('role','group')
-  options.setAttribute('aria-label','Пейзаж')
-  panel.append(options)
-  for(const [key,label] of [['haze','Дымка'],['original','Гравюра']]){
-   const el=button(options,label,()=>{
-    setSky(key)
-    for(const b of options.children)b.setAttribute('aria-pressed',el===b)
-    try{localStorage.setItem('sona.landscape',key)}catch{}
-    const url=new URL(location.href)
-    url.searchParams.set('sky',key)
-    history.replaceState(null,'',url)
-   })
-   el.dataset.sky=key
-   el.setAttribute('aria-pressed',sky===key)
-  }
   if(matchMedia('(max-width:560px)').matches){
    const gain=[level]
    slider('Громкость',gain,0,()=>setVolume(gain[0]))
+   panel.append(document.createElement('hr'))
   }
-  panel.append(document.createElement('hr'))
  }
  window.sonaStage={direction(from,to){
   const a=sequence.indexOf(from),b=sequence.indexOf(to)
@@ -221,20 +191,11 @@
  },browse:browseSounds,addSettings,configure(i){
   browseSounds()
   plan(i)
- },draw(now){
+ },draw(){
   document.body.classList.toggle("reduce",still)
   syncRail(mainIndex())
   const asleep=mainIndex()===12
   if(document.body.classList.contains("lake")!==asleep)document.body.classList.toggle("lake",asleep)
-  if(asleep)return
-  land.style.setProperty('--pan',still?'0%':(-1.5*px)+'%')
-  if(!veil||sky!=='haze')return
-  const dt=Math.min(.1,(now-tickTime)*.001)
-  tickTime=now
-  elapsed+=dt*energy
-  volumeGlow+=(f0*.6+f1*.4-volumeGlow)*(1-Math.exp(-dt*1.7))
-  veil.style.opacity=still?'.8':String(.65+.11*Math.cos(elapsed*.51)+volumeGlow*.42)
-  veil.style.transform=still?'none':'translateX('+(6*Math.sin(elapsed*.17)+px*4)+'%)'
  }}
  focusTime=3.51
  const preset=Number(params.get('mode'))

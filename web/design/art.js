@@ -19,10 +19,11 @@ for(let y=0;y<960;y++)for(let x=0;x<960;x++){
 light.putImageData(pixels,0,0)
 // Keep the drawing scale independent from the full-window gesture surface.
 const bounds=$('#stageBounds')||space
-let immersion=0
+let immersion=0,frostLimit=0
 function size(){
  width=innerWidth;height=innerHeight
  const b=bounds.getBoundingClientRect()
+ frostLimit=$('#current')?.getBoundingClientRect().top||b.bottom
  cx=b.left+b.width*.5;cy=b.top+b.height*.5
  r=Math.min(b.height*.442,b.width*.321)
  dpr=Math.min(devicePixelRatio,2)
@@ -66,10 +67,44 @@ function frameTime(now){
  debt+=elapsed-dt
  return dt
 }
+const courseDuration=20
+const contacts=[1,1.64,2,3,5.5,7,7.9,8.8,9.7,10.6,11.5,15,18.8]
+let cueTarget=null
+// Once per approach look ahead in the active recording for a nearby attack.
+// Adapt travel time gently, never reposition the ball or change audio speed.
+function courseClock(t,dt){
+ const next=contacts.find(at=>at>t%courseDuration)
+ if(!next||!unit?.shapeClip){cueTarget=null;return t+dt}
+ const hit=Math.floor(t/courseDuration)*courseDuration+next
+ const left=hit-t
+ const clip=unit?.shapeClip
+ if(left>.62)return t+dt
+ if(cueTarget?.hit!==hit||cueTarget.clip!==clip){
+  const pcm=clip.buffer.getChannelData(0),rate=clip.buffer.sampleRate
+  const expected=ctx.currentTime+left
+  const limit=Math.min(.11,left*.16)
+  let best=.00005,offset=0
+  for(let j=-10;j<=10;j++){
+   const delta=j*limit/10
+   const k=Math.round((expected+delta-clip.origin)*rate)
+   const window=Math.floor(.026*rate)
+   if(k<window||k+window>=pcm.length)continue
+   let power=0
+   for(let i=0;i<window;i+=4)power+=pcm[k+i]**2-pcm[k-i]**2
+   const score=power/window*(1-.005*j*j)
+   if(score>best){best=score;offset=delta}
+  }
+  // Spread the adjustment over the approach. Velocity at both ends is 1.
+  cueTarget={clip,hit,start:t,seconds:left+offset,offset,elapsed:0}
+ }
+ cueTarget.elapsed+=dt
+ const u=Math.min(1,cueTarget.elapsed/cueTarget.seconds)
+ return cueTarget.start+cueTarget.elapsed-cueTarget.offset*u*u*(3-2*u)
+}
 function render(now){
  requestAnimationFrame(render)
  if(resizePending){resizePending=false;size()}
- const id=mainIndex(), active=playing&&unit
+ const id=mainIndex(), active=playing&&!loading&&unit?.serial===revision
  const cinema=+document.body.classList.contains("cinema")
  if(immersion===cinema&&frame===shape&&identity===id&&still===wasStill&&
     (still||(!active&&energy===0&&weights[id]===1&&entrance>=2))){
@@ -119,11 +154,16 @@ function render(now){
   entering=phases[i]
   opacity=weights[i]*(i===id?.28+.72*Math.min(1,entering*3):1)
   pen.save()
-  const zoom=.83+.15*energy+(i===0?0:.025*f0)
+  const locked=i===1||i===2||i===3||i===6||i===7||i===8||i===9
+  const zoom=locked?1:.83+.15*energy+(i===0?0:.025*f0)
   if(travel[i])pen.translate(travel[i]*Math.min(1.65,width*.32/r),0)
   pen.scale(zoom,zoom)
-  if(!still&&active&&i===id)clocks[i]+=dt*(i===18||(i===12&&window.moonLake)?1:1+.09*f1+.16*accent)
-  draw(clocks[i])
+  const step=!still&&active&&i===id?dt:0
+  if(step&&i===9)clocks[i]=courseClock(clocks[i],step)
+  else if(step&&i===8)clocks[i]+=step*(1+.045*f1)
+  else if(step)clocks[i]+=step*(locked||i===18||(i===12&&window.moonLake)?1:1+.09*f1+.16*accent)
+  if(locked)draw(clocks[i],step)
+  else draw(clocks[i])
   pen.restore()
  })
  pen.restore()
@@ -400,39 +440,339 @@ const pictures=(()=>{
    if(x*x+y*y>.5)point(x,y,.005+.005*sin(i)**2,(.5+.38*cos(i+t))*rise(i*.04))
   }
  }
- function flow(t){
-  // Two opposing streams fold around a common moving axis.
-  for(const s of [-1,1])for(let j=0;j<3;j++){
-   const u=loop(.255*t+j/3),h=rise(j*.14+(s+1)*.06)
-   const at=v=>polar(s*PI/2+v*3.9+t*.75,.12+.86*v+.04*f1)
-   const end=u*h
-   trace(at,Math.max(0,end-.32*h),end,h*bell(u)**.35,1.4+3*bell(u))
+ // Two travelling waves meet on a moving node. A pair of light pulses
+ // crosses the node twice per musical phrase, independent of frame rate.
+ const phrase=2.652
+ // Bass attacks in seconds after the 150 ms trim in landscape().
+ const crossings={'m9-0.opus':1.57,'m9-1.opus':1.51,'m9-2.opus':1.91,'m9-3.opus':2.01}
+ let phaseShift=0
+ function advanceFlow(dt,t){
+  const offset=crossings[unit?.current?.file]
+  if(Number.isFinite(offset)&&Number.isFinite(unit.sectionStart)){
+   const target=(ctx.currentTime-unit.sectionStart-offset)/phrase
+   const delta=target-(t/phrase+phaseShift)
+   // Correct for each recording's lead-in without snapping on track changes.
+   const correction=(delta-Math.round(delta*2)/2)*(1-exp(-dt*3.2))
+   // Keep the lights moving forward even during a crossfade.
+   phaseShift+=Math.max(-dt*.14,Math.min(dt*.14,correction))
   }
-  ring(0,0,.08+.09*accent,.85)
  }
- function tunnel(t){
-  for(let i=0;i<5;i++){
-   const u=loop(i/5+t*.23),a=bell(u)**.36,h=rise(.09*i)
-   const R=.07+1.14*u*u,turn=.27*sin(.83*t-3*u)
-   for(let j=0;j<6;j++){
-    const ang=turn+j*PI/3,d=R+.9*(1-h)
-    const [x,y]=polar(ang,d),[X,Y]=polar(ang+PI/3,d)
-    line(x,y,x+(X-x)*h,y+(Y-y)*h,a*h,1.1+u)
-    if((i+j)%3===0)point(x,y,.022*h,a)
+ function flow(t,dt){
+  if(dt)advanceFlow(dt,t)
+  const phase=t/phrase+phaseShift
+  const beat=phase*tau
+  const loopShape=smooth((cos(beat/4+2.36)-.52)/.43)
+  const half=width*.395/r
+  const A=Math.min(.67,half*.356)
+  const knot=.14*sin(beat*.5)+.048*sin(beat*1.5)
+  const thrust=.5-.5*cos(beat*2)
+  const tension=.74+.22*thrust+.16*f0+.23*accent
+  const breath=.34+.66*sqWave(beat*.5+.64)
+  const lead=rise(0,1.18)
+  const soft=Math.max(1,r/220)/r
+  const tint=pen.createLinearGradient(-half,0,half,0)
+  const edge=.12+.84*loopShape
+  for(const [u,a] of [[0,edge],[.09,.62],[.28,1],[.72,1],[.91,.62],[1,edge]])
+   tint.addColorStop(u,'rgba(255,255,255,'+a+')')
+  function sqWave(angle){return sin(angle)**2}
+  function thread(u,side,lag=0){
+   const b=beat-lag
+   const free=1-loopShape
+   const x=u+(sin(PI*.5*u)*.85-u)*loopShape+knot*(1-u*u)*free
+   const axis=.37*sin(4.7*u-b*.75)+.17*cos(8.6*u+b*.48)
+   const bend=sin(u*(5.4+.83*sin(b*.5))+.78*sin(u*3.4)*cos(b))
+   const wave=sin(12*u-2*b)*sin(PI*u)
+   const spread=(bend*breath+.19*wave)*free+loopShape*sin(PI*u)
+   // Send a small ridge outwards along each strand after contact.
+   const dist=Math.abs(u)
+   const ridge=sin(16*dist-2*b)*(.07+.23*accent)*sin(PI*dist)*free
+   const y=free*axis+side*(tension*spread+ridge)
+   return [half*x,A*y]
+  }
+  function drawCurve(fn,start,end,color,strength,weight,count){
+   if(end<=start||strength<=.001)return
+   pen.strokeStyle=color
+   pen.beginPath()
+   for(let i=0;i<=count;i++){
+    const [x,y]=fn(start+(end-start)*i/count)
+    pen.lineTo(x,y)
+   }
+   stroke(strength,weight)
+  }
+  for(const side of [-1,1]){
+   const entry=side===1?lead:rise(.12,1.18)
+   const lo=side===1?-1:1-2*entry,hi=side===1?2*entry-1:1
+   const at=u=>thread(u,side)
+   const fade=rise(side===1?0:.12,.22)
+   // A faint delayed edge gives the fast sections the depth of a ribbon.
+   for(let j=1;j<=2;j++){
+    drawCurve(u=>thread(u,side,j*.21),lo,hi,tint,fade*(.21-.068*j)*(1-loopShape),.92,150)
+   }
+   drawCurve(at,lo,hi,tint,fade*(side===1?.84:.59),1.28,220)
+   if(entry<1)nib(...at(side===1?hi:lo),soft*3.25,fade*(1-smooth((entry-.8)/.2)))
+  }
+  // A short, tapering wake follows each pearl on the actual curved path.
+  const flight=phase*2
+  const n=Math.floor(flight+.5)
+  const q=2*(flight-n)
+  const contact=exp(-q*q*46)
+  const visible=smooth((1-Math.abs(q))/.23)*rise(.78,.42)
+  for(const side of [-1,1]){
+   const lane=side*(n%2?-1:1)
+   const at=u=>thread(u*side,lane)
+   const [x,y]=at(q)
+   const len=.29+.09*shimmer
+   const tail=Math.max(-1,q-len)
+   const [X,Y]=at(tail)
+   const shine=pen.createLinearGradient(X,Y,x,y)
+   shine.addColorStop(0,'#fff0');shine.addColorStop(1,'#fff')
+   drawCurve(at,tail,q,shine,visible*.14,7,36)
+   drawCurve(at,tail,q,shine,visible,2.3,36)
+   nib(x,y,(3.1+1.1*contact)*soft,visible)
+   for(const d of [.085,.14]){
+    if(q-d>-1)point(...at(q-d),soft*(d<.1?1.42:.83),visible*.85)
    }
   }
-  cross(0,0,.035+.035*accent,1)
+  if(contact>.002){
+   const [x,y]=thread(0,1)
+   pen.strokeStyle='#fff'
+   ring(x,y,(6+15*(1-contact))*soft,contact*.52*visible,1)
+  }
  }
- function study(t){
-  for(let j=0;j<5;j++){
-   const y=(j-2)*.31,h=rise(.105*j),u=loop(t*.26-j*.17+.4)
-   const end=.98-.12*(j%3),s=j%2?-1:1
-   const x=s*(2*smooth(u/.76)-1)*end
-   line(-end*s,y,(2*h-1)*end*s,y,.28*h)
-   const fade=h*smooth((1-u)*5)*smooth(u*12)
-   line(-end*s,y,x,y,fade,1.6)
-   nib(x,y,.029,fade)
-   if(u>.72)ring(x,y,.02+.42*(u-.72),fade*smooth((u-.72)*18))
+ // The four recordings share a 120 bpm pulse. Offsets include the source trim.
+ const downbeats={'m10-0.opus':.36,'m10-1.opus':.30,'m10-2.opus':.25,'m10-3.opus':.37}
+ let sync=0
+ function tunnel(t,dt){
+  if(dt){
+   const offset=downbeats[unit?.current?.file]
+   if(Number.isFinite(offset)&&Number.isFinite(unit.sectionStart)){
+    const error=ctx.currentTime-unit.sectionStart-offset-t-sync
+    const adjust=(error-Math.round(error*2)/2)*(1-exp(-dt*4))
+    sync+=Math.max(-dt*.16,Math.min(dt*.16,adjust))
+   }
+  }
+  const time=t+sync
+  const px=Math.max(1,r/220)/r
+  const W=Math.min(width*.48/r,3.85)
+  const H=1.22
+  // The cross-section changes from a gallery to a faceted vault to an
+  // arcade. Delay the change along the viewing axis, keeping both spans.
+  const profiles=[[.24,.56],[.54,.29],[.095,.84]]
+  function section(d){
+   const phase=(time-4.8*d)/8
+   const i=Math.floor(phase)
+   const [a,b]=profiles[(i+3)%3], [c,e]=profiles[(i+4)%3]
+   const mix=smooth((loop(phase)-.55)/.45)
+   const u=1-a-(c-a)*mix,v=b+(e-b)*mix
+   return [[1,v],[u,1],[-u,1],[-1,v],[-1,-v],[-u,-1],[u,-1],[1,-v]]
+  }
+  const white=(a)=>'rgba(255,255,255,'+clamp(a)+')'
+  const ink=(x,y,X,Y,stops)=>{
+   const g=pen.createLinearGradient(x,y,X,Y)
+   for(const [at,a] of stops)g.addColorStop(at,white(a))
+   return g
+  }
+  const travel=time*.64+.43
+  const light=loop(time)
+  const pulse=bell(light)**.65*(.77+.23*f0)
+  // Sample the same surface for the longitudinal seams and their highlights.
+  const steps=48
+  const ribs=Array.from({length:steps+1},(_,i)=>section(i/steps))
+  for(let j=0;j<8;j++){
+   const entry=rise(.08*(j%4),1.02)
+   if(entry<.001)continue
+   const side=j===0||j===3||j===4||j===7
+   function seam(start,end,stops,strength,w,glow=false){
+    const sample=d=>{
+     const [x,y]=section(d)[j]
+     return [x*d*W,y*d*H]
+    }
+    const from=sample(start),to=sample(end)
+    pen.strokeStyle=ink(...from,...to,stops)
+    pen.beginPath()
+    pen.moveTo(...from)
+    for(let k=Math.floor(start*steps)+1;k<end*steps;k++){
+     const [x,y]=ribs[k][j]
+     pen.lineTo(x*W*k/steps,y*H*k/steps)
+    }
+    pen.lineTo(...to)
+    if(glow)stroke(strength*.12,5)
+    stroke(strength,w)
+   }
+   seam(.045+.955*(1-entry),1,[[0,0],[.1,.36],[.43,1],[.77,.5],[1,0]],entry*(side?.31:.23),1)
+   const pos=loop(light+(side?0:.5))
+   const front=.06+.94*pos*pos
+   const power=bell(pos)**.65*entry*(.81+.31*f0+.16*accent)
+   seam(front*(.42+.15*pos),front,[[0,0],[.8,.72],[.98,1],[1,.5]],power,1.65,true)
+  }
+  for(let i=0;i<7;i++){
+   const depth=loop((i+travel)/7)
+   const d=exp(3.23*(depth-1))
+   const fade=smooth(depth/.29)*smooth((1-depth)/.21)
+   if(fade<.001)continue
+   const corners=section(d)
+   const key=exp(-(((depth-.66)/.13)**2))
+   const flash=exp(-(((d-.06-.94*light*light)/.115)**2))*pulse
+   for(let j=0;j<8;j++){
+    const [u,v]=corners[j], [U,V]=corners[(j+1)%8]
+    const join=rise(.055*((3*j)%8)+depth*.43,.93)
+    if(!join)continue
+    const slide=(1-join)**2
+    const dx=(u+U)*slide*W*.52,dy=(v+V)*slide*H*.64
+    const x=u*W*d+dx,y=v*H*d+dy,X=U*W*d+dx,Y=V*H*d+dy
+    const side=j===3||j===7
+    const lintel=j===1||j===5
+    const alpha=fade*join*(.205+.64*key+.31*flash+.08*accent)
+    if(side){
+     // Grazing light on the inner face of each doorway.
+     const rim=x*(1-.24*join)
+     pen.fillStyle=ink(x,0,rim,0,[[0,1],[.26,.46],[1,0]])
+     pen.globalAlpha=opacity*alpha*.195
+     pen.beginPath();pen.moveTo(x,y);pen.lineTo(X,Y)
+     pen.lineTo(rim,Y*.76);pen.lineTo(rim,y*.76);pen.closePath();pen.fill()
+    }
+    pen.strokeStyle=lintel?ink(x,y,X,Y,[[0,.94],[.27,.26],[.5,.15],[.73,.26],[1,.94]]):'#fff'
+    line(x,y,X,Y,alpha*(side?1.27:1),side?1.55:1.14)
+   }
+  }
+  nib(0,0,px*(2.1+.55*accent),rise(0,.36))
+ }
+ // Study recordings have a three-second phrase. Anchor the crest of the
+ // turning sheet to a bass accent, easing any correction after a mix change.
+ const studyPeaks={'m11-0.opus':1.81,'m11-1.opus':2.88,'m11-2.opus':.06,'m11-3.opus':2.14}
+ let bookShift=0
+ function study(t,dt){
+  const peak=studyPeaks[unit?.current?.file]
+  if(dt&&Number.isFinite(peak)&&Number.isFinite(unit.sectionStart)){
+   const delta=ctx.currentTime-unit.sectionStart-peak+2.05-t-bookShift
+   const change=(delta-3*Math.round(delta/3))*(1-exp(-dt*2))
+   bookShift+=Math.max(-.28*dt,Math.min(.28*dt,change))
+  }
+  const time=t+bookShift
+  const cycle=time%3
+  const fan=Math.floor(time/3)%4===3
+  const beat=time*tau/3
+  const yaw=.115*sin(beat*.25-.46)
+  const pitch=.428+.032*cos(beat*.5)
+  const size=Math.min(1.07+.13*immersion,width*.455/(r*1.97))
+  pen.scale(size,size)
+  const steps=48
+  // Integrate a strip of fixed length for each row of paper. The near
+  // corner leads the turn, then the curl travels diagonally up the sheet.
+  function sheet(turn,stack=0){
+   const rows=new Map()
+   const arch=sin(PI*turn)
+   const side=turn<.5?1:-1
+   const wake=sin(beat+side*.6)
+   function strip(v){
+    const row=[[0,0]]
+    const tilt=PI*turn+arch*(v-.5)*.84
+    let x=0,z=0
+    for(let k=1;k<=steps;k++){
+     const u=(k-.5)/steps
+     const wave=sin(PI*1.7*u-beat+v*1.24)
+     const bend=.19+.53*cos(PI*u)+.095*wave+.044*sin(beat*2+v+u*4)
+     const angle=tilt+bend*cos(PI*turn)+arch*(.47-1.42*u)
+     x+=1.64*cos(angle)/steps
+     z+=1.30*sin(angle)/steps
+     const X=x*cos(yaw)-(v-.5)*2.3*sin(yaw)
+     const depth=(v-.5)*2.3*cos(yaw)+x*sin(yaw)
+     const Z=z-stack*(.032+(.05+.022*wake)*u)
+     const scale=1/(1-.085*(depth*.87+Z*pitch))
+     row.push([X*scale,(depth*pitch-Z*.835)*scale+.24])
+    }
+    const depth=(v-.5)*2.3*cos(yaw),Z=-stack*.032
+    const scale=1/(1-.085*(depth*.87+Z*pitch))
+    row[0]=[-(v-.5)*2.3*sin(yaw)*scale,(depth*pitch-Z*.835)*scale+.24]
+    rows.set(v,row)
+    return row
+   }
+   return (u,v)=>{
+    const row=rows.get(v)||strip(v)
+    const at=u*steps,i=Math.min(steps-1,Math.floor(at)),f=at-i
+    const [x,y]=row[i],[X,Y]=row[i+1]
+    return [x+(X-x)*f,y+(Y-y)*f]
+   }
+  }
+  const left=sheet(1),right=sheet(0)
+  function contour(page){
+   pen.beginPath()
+   for(let j=0;j<=steps;j++)pen.lineTo(...page(j/steps,0))
+   for(let j=1;j<14;j++)pen.lineTo(...page(1,j/14))
+   for(let j=steps;j>=0;j--)pen.lineTo(...page(j/steps,1))
+   pen.closePath()
+  }
+  function row(page,y,start,end,alpha,w){
+   if(alpha<.001||end<=start)return
+   path(u=>page(start+(end-start)*u,y),alpha,w,36)
+  }
+  const opening=rise(.06,1.28)
+  for(const side of [0,1]){
+   const page=side?left:right
+   pen.strokeStyle='#fff'
+   for(let layer=2;layer>0;layer--){
+    const base=sheet(side,layer)
+    pen.beginPath()
+    pen.moveTo(...base(1,0))
+    for(let k=steps;k>=0;k--)pen.lineTo(...base(k/steps,1))
+    stroke((.36-.1*layer)*opening,1)
+   }
+   const edge=rise(.17*side,1.08)
+   for(const y of [0,1])row(page,y,0,edge,.83*edge,1.35)
+   path(v=>page(1,v),.67*rise(.76,.5),1.2,14)
+   for(let j=0;j<7;j++){
+    const progress=rise(.12+j*.093+.11*side,.79)
+    const end=j===6?.66:.86
+    const y=.15+j*.116
+    // A crest of light lifts successive lines away from the open spread.
+    const phase=loop(time/3+.17-j*.045-(side?0:.34))
+    const bright=bell(clamp(phase/.37))
+    const ink=u=>{
+     const [x,Y]=page(u,y)
+     const crest=sin(PI*u)*bright
+     return [x,Y-crest*(.10+.04*shimmer)]
+    }
+    const scan=smooth(phase/.37)
+    const head=side?end-(end-.13)*scan:.13+(end-.13)*scan
+    const length=(end-.13)*progress
+    path(u=>ink(.13+u*length),progress*(.29+.39*bright),1.05,40)
+    if(bright>.001){
+     const glow=bright*progress
+     const start=Math.max(.13,head-.13),stop=Math.min(end,head+.13)
+     const tip=u=>ink(start+(stop-start)*u)
+     path(tip,.14*glow,5,18)
+     path(tip,glow,1.55,18)
+     if(j===1||j===5)nib(...ink(head),.013,glow)
+    }
+   }
+  }
+  line(...right(0,0),...right(0,1),.48*opening)
+  // Stagger three leaves every fourth turn. Fade in at the resting page
+  // and out on landing so neither the mesh nor the ink pops at the seam.
+  const leaves=fan?3:1
+  for(let j=0;j<leaves;j++){
+   const turn=smooth((cycle-(fan?.68+j*.34:1.04))/(fan?1.64:1.94))
+   const alpha=opening*smooth(Math.min(turn,1-turn)/.13)
+   if(alpha<.001)continue
+   const page=sheet(turn)
+   contour(page)
+   const [a,b]=page(0,.5),[x,y]=page(1,.5)
+   const silk=pen.createLinearGradient(a,b,x,y)
+   silk.addColorStop(0,'#020202')
+   silk.addColorStop(.42,'#121212')
+   silk.addColorStop(.76,'#050505')
+   silk.addColorStop(1,'#242424')
+   pen.fillStyle=silk
+   pen.globalAlpha=opacity*alpha*.92
+   pen.fill()
+   pen.strokeStyle='#fff'
+   stroke(alpha*.94,1.4)
+   for(let k=0;k<7;k++){
+    const shine=exp(-(((turn*11-k-2)/1.8)**2))
+    row(page,.15+k*.116,.13,k===6?.66:.86,alpha*(.32+.54*shine),1.12)
+   }
+   row(page,0,0,1,alpha*.11,6)
+   pen.fillStyle='#fff'
   }
  }
  function odyssey(t){
@@ -464,48 +804,515 @@ const pictures=(()=>{
   }
   ring(0,0,.108+.04*f0,.9,1.4);point(0,0,.023)
  }
+ // Four seconds opening, six seconds closing. Music affects light only.
  function calm(t){
-  for(let i=-2;i<=2;i++){
-   const h=rise(.12*(i+2),1.25),k=t*.75-i*.51
-   const at=u=>[.13*i+(.31+.09*f1)*sin(6*u-k)*sin(PI*u),.96-1.92*u]
-   path(u=>at(u*h),h*(.93-.28*Math.abs(i)),1.24)
-   const v=loop(.17*t+i*.21)
-   nib(...at(v*h),.021,h*bell(v))
+  const seconds=t%10
+  const breath=smooth(seconds<4?seconds/4:(10-seconds)/6)
+  const phase=tau*t/10
+  const shift=cos(phase/2)
+  const scale=Math.min(1+.21*immersion,width*.445/(1.14*r))
+  pen.scale(scale,scale)
+  for(let i=0;i<8;i++){
+   const group=i%2?1:-1
+   const join=rise((i%4)*.13,1.48)
+   if(join<.001)continue
+   const depth=group*shift
+   const length=(.735+.399*breath)*(1-.095*(1-depth))
+   const breadth=.235+.105*breath+.07*group*sin(phase/2)
+   const twist=.42*sin(phase/2)+.15*group*sin(phase)
+   const light=.74+.16*depth+.085*f0+.075*shimmer
+   pen.save()
+   pen.rotate(i*PI/4-PI/2+group*.105*sin(phase))
+   pen.translate((1-join)*1.82,0)
+   // Each contour runs from the inner fold to the outer rim and back.
+   // The two families exchange prominence with every breath.
+   const ink=pen.createLinearGradient(0,0,length,0)
+   ink.addColorStop(0,'#ffffff2b')
+   ink.addColorStop(.31,'#ffffff92')
+   ink.addColorStop(.82,'#ffffffff')
+   ink.addColorStop(1,'#ffffffcd')
+   pen.strokeStyle=ink
+   function petal(u,layer=0){
+    const a=tau*u
+    const v=.5-.5*cos(a)
+    const w=sin(a)
+    const x=.074+(length-.074)*v
+    const y=breadth*w*(.58+.72*v+.32*depth*(v-.5))
+    const fold=twist*(1-v)+layer*(.065+.055*sin(phase))
+    const c=cos(fold),s=sin(fold)
+    return [(x*c-y*s)*(1-.052*layer),x*s+y*c]
+   }
+   for(let j=2;j>=0;j--){
+    const alpha=j===0?1:j===1?.31:.12
+    path(u=>petal(.5+(u-.5)*join,j),join*light*alpha,j?1:1.43,100)
+   }
+   if(i%2===0){
+    const u=loop(t/8+(i%4)/4+.29)
+    const strength=rise(1.12,.75)*smooth(bell(u)*2.8)
+    pen.strokeStyle='#fff'
+    path(v=>petal(u-.048+.058*v),strength*.78,1.65,16)
+    nib(...petal(u),.0135,strength)
+   }
+   pen.restore()
   }
  }
+ // Recovery: a single slow wave keeps adjacent pendulums close in phase.
  function recovery(t){
-  // Ripples start exactly when the falling drop meets the surface.
-  const phase=t*.72+.51,u=loop(phase)
-  for(let i=0;i<3;i++){
-   const v=(u+i)/3,h=rise(.1*i)
-   ellipse(0,.33,(.04+1.04*Math.sqrt(v))*h,(.02+.42*v)*h,h*(1-v)**1.5)
+  const span=Math.min(2.52,width*.36/r)
+  const zoom=1+.085*immersion
+  const scale=Math.min(1,span/1.55)
+  const phase=tau*t/10
+  const pitch=.59,vertical=Math.sqrt(1-pitch*pitch)
+  const lateral=.39*span/2.52
+  const forward=Math.sqrt(1-lateral*lateral)
+  pen.scale(zoom,zoom)
+  for(let i=0;i<7;i++){
+   const join=rise(i*.075,1.5)
+   if(!join)continue
+   const x=span*(i-3)/3
+   const length=1.98-.105*i
+   const pivot=.22-length*vertical
+   const drop=-.23*(1-join)
+   const angle=.29*sin(phase-(i-3)*.67)
+   const z=length*sin(angle)
+   const y=length*(cos(angle)-1)
+   const perspective=1/(1-.045*(vertical*forward*z-pitch*y))
+   const X=(x+lateral*z)*perspective
+   const Y=(.22+drop+(vertical*y+pitch*forward*z)*perspective)*scale
+   const depth=.5+.8*z
+   const radius=(.061+.012*z)*(.5+.5*scale)
+   const thread=pen.createLinearGradient(x,(pivot+drop)*scale,X,Y)
+   thread.addColorStop(0,'#ffffff00')
+   thread.addColorStop(.4,'#ffffff50')
+   thread.addColorStop(1,'#ffffffff')
+   pen.strokeStyle=thread
+   line(x,(pivot+drop)*scale,X,Y,join*(.39+.14*depth),1)
+   pen.fillStyle='#000'
+   point(X,Y,radius,join)
+   pen.fillStyle=pen.strokeStyle='#fff'
+   point(X,Y,radius,join*(.07+.36*depth))
+   ring(X,Y,radius,join*(.52+.24*depth),1.15)
   }
-  const y=.33-1.24*(1-u*u)
-  line(0,y-.23*u*u,0,y,u*.84*smooth((1-u)*14),1.45)
-  nib(0,y,.041+.013*f0,smooth(u*6)*smooth((1-u)*15))
-  for(const s of [-1,1])point(.29*s*u,.33-.28*sin(PI*u),.02,1-u)
+ }
+ // Build one branch in a hexagonal lattice. The same seed always gives
+ // the same engraving, including when the player is paused or resized.
+ const frostCache=new Map()
+ function frostBranch(index){
+  if(frostCache.has(index))return frostCache.get(index)
+  let seed=Math.imul(index+13,0x9e3779b1)
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+  const branch=[]
+  function edge(x,y,X,Y,start,alpha,width,tip=false){
+   const length=Math.hypot(X-x,Y-y)
+   branch.push({x,y,X,Y,start,length,alpha,width,tip})
+  }
+  const h=Math.sqrt(3)/2
+  const size=1.025+.07*rand()
+  const core=.145+.055*rand()
+  // Alternate fine needles, broad facets and long forked rays.
+  const form=(index%3+3)%3
+  const tiers=[5,3,4][form]+Math.floor(rand()*2)
+  edge(.035,0,size,0,.035,.8,1.4,true)
+  for(const side of [-1,1]){
+   // Hollow star at the centre and a cut facet at the end of each ray.
+   edge(.035,0,core*.75,side*core*.433,.035,.6,1)
+   edge(core,0,core*.75,side*core*.433,core,.76,1.1)
+   edge(core*.75,side*core*.433,core*1.52,0,core*1.22,.43,1)
+   edge(size-.18,0,size-.09,side*.041,size-.18,.55,1)
+   edge(size-.09,side*.041,size,0,size-.081,.55,1)
+  }
+  for(let j=0;j<tiers;j++){
+   const u=j/(tiers-1)
+   const root=.275+.55*u+.033*(rand()-.5)
+   const spread=[.17+.16*sin(u*PI),.28+.18*sin(u*PI),.12+.37*u][form]
+   const arm=Math.min(.89*root,1.1-root,spread*(.86+.27*rand()))
+   const cuts=arm>.25?2:1
+   const style=form===1?0:.36+.64*rand()
+   const echo=rand()>.6
+   const vein=.23+.16*rand()
+   for(const side of [-1,1]){
+    const end=root+.5*arm
+    edge(root,0,end,side*h*arm,root,.63,1.12,true)
+    if(echo)edge(root-.037,0,end-.074,side*h*(arm-.074),root+.04,.28,.9)
+    if(form===2&&j>=tiers-2){
+     // Split the outer pair into a delicate three-pronged tip.
+     const fork=arm*.6
+     const x=root+.5*fork,y=side*h*fork
+     edge(x,y,x+.39*arm,y,root+fork,.6,1,true)
+     edge(x,y,x-.2*arm,y+side*h*.4*arm,root+fork,.54,1,true)
+    }else if(style<.32){
+     edge(end,side*h*arm,root+arm,0,root+arm,.52,1)
+     edge(root+.24*arm,0,end,side*h*arm*.58,root+.24*arm,.36,.95)
+    }else{
+     for(let k=0;k<cuts;k++){
+      const offset=arm*(.38+.32*k)
+      const x=root+.5*offset,y=side*h*offset
+      const len=arm*vein*(1-.34*k)
+      edge(x,y,x+len,y,root+offset,.51,.98)
+      if(style>.58)edge(x,y,x-.42*len,y+side*.84*h*len,root+offset,.4,.92)
+     }
+    }
+   }
+  }
+  if(frostCache.size>=2)frostCache.delete(frostCache.keys().next().value)
+  frostCache.set(index,branch)
+  return branch
+ }
+ // Independent frost fronts float in from the sides. Keep their tips
+ // outside the main crystal even as the viewport changes aspect ratio.
+ function edgeFrost(t,scale,pixel,reveal){
+  const half=width/(2*r)
+  const room=Math.max(0,half-scale*1.1)
+  const extent=Math.min(2.35,room*.88)
+  if(extent<.16)return
+  for(const side of [-1,1]){
+   for(let j=0;j<2;j++){
+    const phase=loop(t/(j?31:23)+.33*side+j*.26+.15)
+    const alpha=opacity*reveal*(.12+.13*bell(phase))*(j?.65:1)*smooth(extent/.85)
+    const growth=.77-.22*cos(tau*phase)
+    const len=extent*(j?.67:1)
+    const y=side*(j?.91:-.7)+.08*sin(phase*tau)
+    pen.save()
+    pen.translate(side*(half+.055),y)
+    pen.scale(-side,side)
+    pen.rotate(j?-.47:.44)
+    function stem(x,y,angle,length,level,progress){
+     if(progress<=0)return
+     const d=length*clamp(progress)
+     pen.beginPath();pen.moveTo(x,y);pen.lineTo(x+d*cos(angle),y+d*sin(angle))
+     pen.globalAlpha=alpha*clamp(progress*5)*(1-level*.24)
+     pen.lineWidth=pixel*(1.34-level*.21)
+     pen.stroke()
+     if(level===2)return
+     const count=level?3:5
+     for(let k=0;k<count;k++){
+      const v=.18+.69*k/(count-1)
+      const off=length*v
+      for(const sign of [-1,1]){
+       const ratio=(level?.34:.39)*(1-.55*v)*(.88+.12*sin(k*11+sign+side*7+j))
+       stem(x+off*cos(angle),y+off*sin(angle),angle+sign*PI/3,
+            length*ratio,level+1,(progress-v)/ratio)
+      }
+     }
+    }
+    stem(0,0,0,len,0,growth)
+    pen.restore()
+   }
+  }
  }
  function hibernate(t){
-  stars(t*.18,8)
-  for(let i=0;i<6;i++){
-   const h=rise(.14*i,1),a=.7*sin(t*.52-i*.52),d=.18+i*.124+.035*a
-   const start=-.56+.23*i+a
-   ring(0,0,d,h*(.97-i*.105),1.4,start,start+h*(4.6-.51*a))
-   if(i%2===0)nib(...polar(start,d),.02,h)
+  const period=28
+  const time=t+12
+  const index=Math.floor(time/period)
+  const hidden=smooth(immersion)
+  const center=Math.min(cy,frostLimit*.5)
+  const radius=Math.min(1.35*r,(center-12)/1.1)
+  const scale=Math.min((radius*(1-hidden)+height*.376*hidden)/r,width*.415/r)
+  const pixel=Math.max(1,r/220)/r
+  const reveal=rise(0,1.95)
+  pen.translate(0,(center-cy)*(1-hidden)/r)
+  edgeFrost(t,scale,pixel,reveal)
+  // A few distant grains fall past the crystal without wrapping in view.
+  for(let i=0;i<39;i++){
+   const u=loop(i*.7236+t*(.031+.009*sin(i*9)))
+   const x=(loop(i*.38197+.16)-.5)*width*.98/r+.14*sin(t*.23+i)
+   const y=(u-.5)*(2.94+1.42*immersion)
+   const fade=bell(u)*smooth((Math.hypot(x,y)-.48)/.6)
+   point(x,y,pixel*(.66+.62*sin(i*11)**2),fade*reveal*.59)
+   if(i%5===0){
+    const d=pixel*(3.5+2*sin(i)**2)
+    pen.globalAlpha=opacity*fade*reveal*.48
+    pen.lineWidth=pixel
+    pen.beginPath()
+    for(let k=0;k<3;k++){
+     const angle=t*.095+i+k*PI/3
+     pen.moveTo(x-d*cos(angle),y-d*sin(angle))
+     pen.lineTo(x+d*cos(angle),y+d*sin(angle))
+    }
+    pen.stroke()
+   }
   }
-  point(0,0,.04+.018*cos(t*.61))
+  pen.scale(scale,scale)
+  for(let n=index-1;n<=index;n++){
+   const age=time-period*n
+   if(age>=period+14)continue
+   const branch=frostBranch(n)
+   pen.save()
+   pen.rotate(-PI/2+(n%2)*PI/6)
+   for(let i=0;i<6;i++){
+    // Opposing rays grow together, with a slight delay between pairs.
+    const local=age-(i%3)*.48
+    const reach=(.84*smooth(local/12)+.51*smooth((local-8)/12))*reveal
+    const shine=(local-18)*.185
+    const sweep=smooth((local-17)/1.6)*(1-smooth((local-24)/1.7))
+    if(sweep>0){
+     const x=Math.min(reach,branch[0].X)*smooth((local-17)/8)
+     point(x,0,pixel*3.6,sweep*.105)
+     point(x,0,pixel*1.45,sweep*.84)
+    }
+    for(const e of branch){
+     if(reach<=e.start)continue
+     const u=clamp((reach-e.start)/e.length)
+     const x=e.x+(e.X-e.x)*u,y=e.y+(e.Y-e.y)*u
+     // Replace the old lattice from the core out as its successor grows.
+     const distance=e.start+.5*e.length
+     const fade=1-smooth((local-period-6.8*distance)/5.4)
+     const glint=exp(-(((shine-e.start-e.length)/.19)**2))
+     const intensity=fade*smooth(u*5)
+     pen.globalAlpha=opacity*intensity*(e.alpha+.16*glint)
+     pen.lineWidth=e.width*pixel/Math.sqrt(scale)
+     pen.beginPath();pen.moveTo(e.x,e.y);pen.lineTo(x,y);pen.stroke()
+     if(e.tip){
+      const glow=intensity*(.8*(1-smooth(u))+.7*glint)
+      if(glow>.005)point(x,y,pixel*1.85,glow)
+     }
+    }
+    pen.rotate(PI/3)
+   }
+   pen.restore()
+  }
+  point(0,0,pixel*1.8,.75*rise(0,.45))
  }
- function shapes(t){
-  // Hinged line segments change sides in waves, then close into a polygon.
-  for(let j=0;j<3;j++){
-   const n=j+3,u=t*.42+j*.31,turn=Math.floor(u)*PI/n+smooth(loop(u)*2)*PI/n
-   for(let i=0;i<n;i++){
-    const h=rise(i*.075+j*.12),a=turn+i*tau/n
-    const d=.87-.235*j+.17*bell(loop(u-i*.07))+.85*(1-h)
-    const [x,y]=polar(a,d),[X,Y]=polar(a+tau/n,d)
-    const k=h*(1-.65*bell(loop(u-i*.07)))
-    line(x,y,x+(X-x)*k,y+(Y-y)*k,h*(1-.22*j),1.45)
-    if(j===0)nib(x,y,.023,h)
+ // A single continuous track. Reflect the next pass so its first frame
+ // coincides with the last, including the velocity of the returning ball.
+ function shapes(clock){
+  const pass=Math.floor(clock/courseDuration),t=clock%courseDuration
+  const sign=pass%2?-1:1
+  const scale=Math.min(width*.45/(r*2.89),1+.18*immersion)
+  const ball=.076
+  const alternate=pass%4>=2
+  const S=(a,b)=>smooth((t-a)/(b-a))
+  const mix=(a,b,u)=>a+(b-a)*u
+  const blend=(a,b,u)=>[mix(a[0],b[0],u),mix(a[1],b[1],u)]
+  const white='#fff'
+  pen.scale(sign*scale,scale)
+  const alpha=rise(0,.68)
+  function rail(fn,lo,hi,power,w=1.35){
+   if(hi<=lo||power<.002)return
+   pen.strokeStyle=white
+   path(u=>fn(mix(lo,hi,u)),alpha*power,w,64)
+  }
+  function impact(x,y,age){
+   if(age<0||age>.58)return
+   const u=age/.58
+   pen.strokeStyle=white
+   ring(x,y,ball+.192*(1-(1-u)**2),alpha*.49*(1-u)**2,1.1)
+  }
+  function marble(x,y,R=ball){
+   pen.fillStyle=white
+   point(x,y,R,alpha)
+  }
+  // Cubic Hermite segments keep the ball tangent at joins.
+  function travel(a,b,va,vb,u){
+   const p=blend(a,b,smooth(u))
+   return p.map((v,i)=>v+u*(1-u)*((1-u)*va[i]-u*vb[i]))
+  }
+  const cx=-1.12,cy=-.08,R=.73
+  const ramp=u=>[cx-1.85*(1-u),cy+R-.98*(1-u)**2]
+  function railAt(u){
+   const [a,b]=ramp(u)
+   const slope=1.96*(1-u)/1.85
+   const normal=ball/Math.hypot(1,slope)
+   return [a-normal*slope,b+normal]
+  }
+  // The ball trades speed for height at the crown. Match tangents on
+  // both sides of the loop, including the run-up on the curved ramp.
+  const loopPhase=u=>u+.135*sin(tau*u)/tau
+  const speed=tau*R*1.135/2.5
+  const loopAt=u=>[cx+R*sin(tau*u),cy+R*cos(tau*u)]
+  const start=.19
+  const [sx,sy]=ramp(start)
+  const hub=1.09,base=.175,inside=.576
+  const wall=(n,i)=>{
+   const a=PI/2+i*tau/n
+   return [hub+inside*cos(a),base+inside*sin(a)]
+  }
+  const order=alternate?[3,3,6,6,4,4]:[3,3,4,4,6,6]
+  const faces=alternate?[2,0,2,3,1,3]:[2,0,1,2,4,5]
+  const hits=order.map((n,i)=>wall(n,faces[i]))
+  // Split the perimeter into 12 segments, a common multiple of 3, 4 and 6.
+  // Index zero is always the bottom face, so hinges keep their identity.
+  function vertex(n,j){
+   const k=j*n/12,i=Math.floor(k)
+   const corner=m=>{
+    const a=PI/2+(m-.5)*tau/n,d=(inside+ball)/cos(PI/n)
+    return [hub+d*cos(a),base+d*sin(a)]
+   }
+   return blend(corner(i),corner(i+1),k-i)
+  }
+  const portal=[-.83,.01]
+  const disk=.48*S(10.9,12.38)*(1-S(14.1,15.52))
+  const end=[-2.42,.01]
+  const lane=(u,j)=>[mix(end[0],2.04,u),.01+j*(alternate?.72:.76)*bell(u)*(alternate?cos(tau*u):1)]
+  // Preserve momentum through the split and reunion.
+  const split=u=>.74*u+.26*smooth(u)
+  const launch=(2.04-end[0])*.74/3.8
+  function position(now){
+   if(now<1)return [sx,mix(-1.09,sy,now*now)]
+   if(now<3){
+    const p=(now-1)/2
+    const [x,y]=ramp(start+(1-start)*p**(2*speed/(1.85*(1-start))))
+    const flight=now<1.64?(now-1)/.64:(now-1.64)/.36
+    return [x,y-(now<1.64?.29:.083)*4*flight*Math.max(0,1-flight)]
+   }
+   if(now<5.5){
+    const u=(now-3)/2.5
+    return loopAt(loopPhase(u))
+   }
+   if(now<7)return travel(loopAt(0),hits[0],[speed*1.5,0],[1.48,-.46],(now-5.5)/1.5)
+   if(now<11.5){
+    const k=(now-7)/.9,i=Math.min(4,Math.floor(k)),u=k-i
+    const p=blend(hits[i],hits[i+1],u)
+    p[1]-=.106*u*(1-u)
+    return p
+   }
+   // Carry the inverted trail across the lens and round the return bend.
+   if(now<13.18)return travel(hits[5],portal,[-2.62,alternate?-.42:-1.22],[-2.15,-.32],(now-11.5)/1.68)
+   if(now<14.35)return travel(portal,[end[0],-.39],[-1.5,-.223],[-1.13,0],(now-13.18)/1.17)
+   if(now<15){
+    const a=PI*(now-14.35)/.65
+    return [end[0]-.2*sin(a),-.19-.2*cos(a)]
+   }
+   if(now<18.8)return lane(split((now-15)/3.8),0)
+   return travel(lane(1,0),[-sx,-1.09],[launch*1.2,0],[0,0],(now-18.8)/1.2)
+  }
+  const [x,y]=position(t)
+  // A faint construction drawing previews the next mechanism. Fade it in
+  // from the opposite side during the return, before the pass is reflected.
+  function blueprint(level){
+   if(level<=0)return
+   pen.save()
+   pen.strokeStyle=white
+   pen.setLineDash([.042,.059])
+   ring(cx,cy,R+ball,level*.27,1)
+   for(let j=0;j<3;j++)line(...vertex(3,4*j),...vertex(3,4*j+4),level*.31,1)
+   pen.setLineDash([])
+   line(cx,cy+R+ball,hub,base+inside+ball,level*.26)
+   for(const [a,b] of [[cx,cy],[hub,base]]){
+    cross(a,b,.043,level*.48)
+    ring(a,b,.18,level*.14)
+   }
+   for(let j=0;j<3;j++)ring(...vertex(3,4*j),.031,level*.65,1.2)
+   pen.restore()
+  }
+  if(t>17.5){
+   pen.save()
+   pen.scale(-1,1)
+   blueprint(alpha*S(17.5,20))
+   pen.restore()
+  }
+  blueprint(alpha*(1-S(1.75,4.9)))
+  // The pencil-thin wake follows the actual path through each rebound.
+  if(t>.02&&t<15){
+   const tail=Math.max(0,t-.26)
+   const from=position(tail)
+   pen.strokeStyle=pen.createLinearGradient(...from,x,y)
+   pen.strokeStyle.addColorStop(0,'#ffffff00')
+   pen.strokeStyle.addColorStop(1,'#ffffffbd')
+   path(u=>position(mix(tail,t,u)),alpha*.57,1.1,22)
+  }
+  // Two rails arrive separately and curl into the first orbit.
+  // Start building the next ramp while the three tracks converge.
+  if(t>18.4){
+   const incoming=u=>{const [a,b]=railAt(u);return [-a,b]}
+   rail(incoming,.44*(1-S(19.06,20)),.44,1)
+   rail(incoming,.44,.44+.21*S(19.02,20),.81)
+  }
+  if(t<4.45){
+   rail(railAt,S(2.1,4.45),.44,1-S(3,4))
+   rail(railAt,Math.max(.44,S(2.1,4.45)),.65+.35*S(.28,2.91),.81)
+   for(const at of [1,1.64,2])impact(...position(at),t-at)
+  }
+  if(t>1.65&&t<7.32){
+   for(let j=0;j<3;j++){
+    const opening=S(5.25+j*.14,6.9+j*.19)
+    const lo=j/3+.025*opening,hi=Math.min((j+1)/3-.025*opening,S(1.65,4.84))
+    const radius=R+ball+opening*(.19+.095*j)
+    const curve=u=>[cx+radius*sin(tau*u),cy+radius*cos(tau*u)]
+    const gate=j===0?1-S(5.3,5.67):1
+    rail(curve,lo,hi,.85*(1-opening)*gate)
+   }
+   const u=clamp((t-3)/2.5)
+   const p=loopPhase(u)
+   // Catch a moving highlight on the inside rim directly beneath the ball.
+   const rim=v=>[cx+(R+ball)*sin(tau*v),cy+(R+ball)*cos(tau*v)]
+   rail(rim,p-.052,p+.052,.16*bell(u),5)
+   rail(rim,p-.032,p+.032,.95*bell(u),2.1)
+  }
+  if(t>4.8&&t<13.4){
+   const A=S(7.94,8.65),B=S(9.74,10.45)
+   const shape=j=>blend(blend(vertex(3,j),vertex(order[2],j),A),vertex(order[4],j),B)
+   for(let j=0;j<12;j++){
+    const entrance=j>=4&&j<8
+    const arrive=entrance?S(6.38,6.97):S(4.8+.09*j,5.92+.09*j)
+    const depart=j<9?S(11.5,11.97):S(11.76,12.86)
+    const a=shape(j),b=shape(j+1)
+    const extend=arrive*(1-depart)
+    const mid=blend(a,b,.5)
+    const offset=(1-extend)*.74
+    const dx=offset*(mid[0]-hub),dy=offset*(mid[1]-base)
+    pen.strokeStyle=white
+    line(a[0]+dx,a[1]+dy,mix(a[0],b[0],extend)+dx,mix(a[1],b[1],extend)+dy,alpha*extend*.78,1.45)
+   }
+   hits.forEach(([a,b],i)=>{
+    const age=t-7-i*.9
+    if(age<-.14||age>.4)return
+    const nx=(a-hub)/inside,ny=(b-base)/inside
+    const q=clamp(age/.4)
+    const power=smooth((age+.14)/.14)*(1-smooth(q))
+    const reach=.036+.27*Math.sqrt(q)
+    const centre=[a+nx*ball,b+ny*ball]
+    const edge=u=>[centre[0]-ny*u,centre[1]+nx*u]
+    rail(edge,-reach,reach,.19*power,5)
+    rail(edge,-reach,reach,power,2.08)
+    impact(...centre,age)
+   })
+  }
+  if(t>11.6&&t<16.9){
+   const guide=u=>position(12+3*u)
+   rail(guide,S(13.5,16.9),S(11.6,14.75),.27,1.05)
+  }
+  if(disk>0){
+   const near=1-smooth((Math.abs(Math.hypot(x-portal[0],y-portal[1])-disk))/.21)
+   const angle=Math.atan2(y-portal[1],x-portal[0])
+   pen.strokeStyle=white
+   ring(...portal,disk+.11,near*.56,1.3,angle-.61,angle+.61)
+   pen.fillStyle=white
+   point(...portal,disk,alpha)
+   pen.strokeStyle=white
+   ring(...portal,disk*1.19,.36*alpha*disk/.48,1)
+  }
+  if(t>13.65&&t<19.5){
+   const p=split(clamp((t-15)/3.8))
+   // Shrink as the centres separate, keeping their combined area close
+   // to that of the original sphere. The mirrored pass reverses the effect.
+   const separation=Math.abs(lane(p,1)[1]-lane(p,0)[1])
+   const part=smooth(separation/(1.25*ball))
+   const bright=S(13.65,15.6)*(1-S(18,19.5))
+   for(const j of [-1,0,1]){
+    const curve=u=>lane(u,j)
+    rail(curve,Math.max(0,p-.43),Math.min(1,p+.29),bright*(j?.65:.36),1.05)
+    if(t>=15&&t<18.8)marble(...curve(p),ball*mix(1,1/Math.sqrt(3),part))
+   }
+   impact(...end,t-15)
+   impact(...lane(1,0),t-18.8)
+  }
+  if(t>=18.8){
+   const run=S(18.8,19.92)
+   rail(u=>position(18.8+1.2*u),run*.95,(t-18.8)/1.2,.47*(1-run))
+  }
+  if(t<15||t>=18.8){
+   marble(x,y)
+   // Apply the inverse colour only to the exact area inside the lens.
+   if(disk>0){
+    pen.save()
+    pen.beginPath();pen.arc(...portal,disk,0,tau);pen.clip()
+    if(t>11.5&&t<15){
+     pen.strokeStyle='#000'
+     path(u=>position(t-.24*(1-u)),alpha*.5,1.15,16)
+    }
+    pen.fillStyle='#000';point(x,y,ball,alpha)
+    pen.restore()
    }
   }
  }
@@ -550,7 +1357,7 @@ const pictures=(()=>{
  }
  function rain(t){
   for(let i=0;i<12;i++){
-   const x=(i-5.5)*.179,u=loop(i*.618+t*(.35+.042*(i%4))),h=rise(.051*i)
+   const x=(i-5.5)*.179,u=loop(i*.7236+t*(.35+.042*(i%4))),h=rise(.051*i)
    const ground=.51+.24*sin(i*33),v=clamp(u/.69),y=-.94+v*v*(ground+.94)
    if(u<.69)line(x-.19*y,y,x-.19*y+.035*v,y-.185*v,h*smooth(v*4)*smooth((1-v)*15),1.55)
    else{

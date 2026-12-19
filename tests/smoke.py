@@ -6,7 +6,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':390,'height':844},reduced_motion='reduce')
  p.set_default_timeout(45000); errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
- p.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:3000/')
+ p.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:3000/studio/')
  p.wait_for_selector('#volumePct')
  print(p.url,p.title(),flush=True)
  p.click('#mixer');p.get_by_text('Фокус на 25 минут',exact=False).click()

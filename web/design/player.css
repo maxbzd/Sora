@@ -34,15 +34,6 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
 @media(pointer:fine){
  .listening :is(.logo,.tools,.transport,.volume,#current,#allModes){opacity:0;transition-duration:1.4s}
 }
-#land{position:absolute;inset:-1.5%;transform:translateX(var(--pan,0));pointer-events:none;z-index:-2;overflow:hidden}
-#land img,.relief,#land:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom}
-#land:after{content:"";background:linear-gradient(transparent 64%,#0006 78%,#0006 84%,#000e 100%)}
-.relief{background:black;overflow:hidden;transition:opacity .8s}
-#land[data-sky="original"] .relief{opacity:0}
-.relief canvas{position:absolute;inset:auto 0 0;width:100%;height:50%;z-index:auto}
-.relief canvas.distance{height:100%}
-.relief:after{content:"";position:absolute;inset:0;background:url(grain.png);mix-blend-mode:overlay;opacity:.104}
-@media(min-aspect-ratio:19/10){#land img{object-fit:fill}}
 
 /* Session lengths live in a separate, compact sheet. */
 #collection{position:fixed;inset:auto auto calc(var(--base)/2 + 38px) var(--edgeX);margin:0;width:min(640px,92vw);max-width:92vw;max-height:calc(100dvh - var(--base)/2 - 56px);height:auto;overflow:auto;border:1px solid #ffffff21;background:#101010f5;color:white;padding:0 26px 20px;border-radius:22px;box-shadow:0 22px 86px #0009}
@@ -59,10 +50,6 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
 .sessions small{white-space:nowrap;font-size:12px;color:#999;font-variant-numeric:tabular-nums}
 .sessions button:is(:hover,[aria-current]){color:white;border-color:#999}
 .sessions button:hover small{color:white}
-#content .scenery{display:flex;gap:12px;margin-bottom:16px}
-#content .scenery button{border-bottom:1px solid #333;border-radius:0;color:#aaa;padding:14px 3px;gap:4px}
-#content .scenery [aria-pressed=true]{border-color:#fff;color:white}
-.scenery [aria-pressed=true]:after{content:'✓'}
 dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 #content button:hover{background:#ffffff0b}
 #content .primary:hover{background:#ddd}
@@ -79,8 +66,6 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
  #progress{top:67%}
 }
 @media(max-width:740px) and (orientation:portrait){
- #land .relief{height:78%;top:auto;width:176%;left:-38%}
- #land img{height:72%;top:auto;mask-image:linear-gradient(transparent,#000 25%)}
  :is(#space,#stageBounds){inset:var(--top) 4vw 43%}
  #current{top:60%;font-size:23px}
 }
@@ -123,9 +108,6 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 @media(max-width:940px){.presets{grid-template-columns:repeat(5,1fr)}}
 @media(prefers-reduced-motion:reduce){*::after{transition:none!important}}
 
-/* Clear the horizon for the moon's reflection. */
-#land{transition:opacity .75s}
-.lake #land{opacity:0}
 
 @media(prefers-reduced-motion:no-preference){
  #current{transition:opacity .45s,color .3s,top .75s cubic-bezier(.22,.7,.24,1)}
@@ -137,8 +119,7 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
  opacity:0!important;visibility:hidden;pointer-events:none;transition:opacity .48s,visibility 0s .48s
 }
 .cinema #space{inset:0}
-.cinema:not(.lake) #land{opacity:.27}
-@media(prefers-reduced-motion:reduce){#land,.cinema :is(.logo,.tools,.transport,.volume,#current,#ribbon,#progress,#allModes){transition:none}}
+@media(prefers-reduced-motion:reduce){.cinema :is(.logo,.tools,.transport,.volume,#current,#ribbon,#progress,#allModes){transition:none}}
 .cinema:not(.hint){cursor:none}
 #restore{
  position:fixed;z-index:5;top:calc(var(--top)/2 - 22px);right:calc(var(--edgeX) - 10px);
@@ -223,3 +204,14 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 body.reduce #modes .ink{animation:none}
 body.reduce #modes :is(.glyph,i){transition:none}
 @media(prefers-reduced-motion:reduce){#modes .ink{animation:none!important}}
+
+/* Only show delayed loads. Keep the pause target usable through the wait. */
+#play[aria-busy=true]{position:relative}
+#play[aria-busy=true]::after{
+ content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid #ffffff40;
+ border-top-color:white;pointer-events:none;opacity:0;animation:waiting 1s linear .4s infinite
+}
+@keyframes waiting{from{opacity:1;transform:rotate(0)}to{opacity:1;transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+ #play[aria-busy=true]::after{animation:none;opacity:1;border-style:dashed}
+}

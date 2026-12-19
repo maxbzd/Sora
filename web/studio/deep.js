@@ -200,14 +200,19 @@ async function readDeep(item,signal){
  const local=document.getElementById('long-'+item.file)
  const decode=async()=>{
   if(local)return ctx.decodeAudioData(fromBase64(local.textContent))
-  if(!needsMP3){
+  const backup=async()=>ctx.decodeAudioData(await soundBytes('compat/'+item.file.replace('.opus','.mp3'),signal))
+  if(needsMP3)return backup()
+  try{
    const bytes=await soundBytes('long/'+item.file,signal)
-   try{return await ctx.decodeAudioData(bytes)}
-   catch(e){if(e.name!=='EncodingError'&&e.name!=='NotSupportedError')throw e}
+   return await ctx.decodeAudioData(bytes)
+  }catch(e){
+   if(signal?.aborted||e.name==='AbortError')throw e
+   // A missing file can be recovered locally without downgrading every
+   // subsequent take. Only persist a codec failure after successful decode.
+   const buf=await backup()
+   if(e.name==='EncodingError'||e.name==='NotSupportedError')needsMP3=true
+   return buf
   }
-  const buf=await ctx.decodeAudioData(await soundBytes('compat/'+item.file.replace('.opus','.mp3'),signal))
-  needsMP3=true
-  return buf
  }
  return mendFocus(await decode(),deepBank.indexOf(item),0,item.patches)
 }
@@ -264,7 +269,7 @@ function focusEntry(opening,version){
  if(version>=4&&opening===focusMatches.opening)return {...entry,span:entry.span-focusMatches.advance}
  return entry
 }
-async function deepStart(u,session){
+async function deepStart(u,session,signal){
  const {seed,opening=0,route=-1,skip=false,version=1}=session
  const entry=focusEntry(opening,version)
  // Older saves used a shorter intro. Keep their phase lengths in the
@@ -278,11 +283,11 @@ async function deepStart(u,session){
  const active=()=>!u.dead&&revision===u.serial
  const first=plan.next()
  const intro=async()=>{
-  if(opening)return readDeep(entry)
-  const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('intro.mp3')
+  if(opening)return readDeep(entry,signal)
+  const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('intro.mp3',signal)
   return mendFocus(await ctx.decodeAudioData(bytes),40,Math.round(entry.offset*ctx.sampleRate))
  }
- const [b,start]=await Promise.all([readDeep(first),skip?null:intro().catch(()=>{
+ const [b,start]=await Promise.all([readDeep(first,signal),skip?null:intro().catch(()=>{
   if(active())toast('Вступление недоступно. Начинаем с основной части')
   u.skipIntro=true
   return null
@@ -365,7 +370,7 @@ async function deepStart(u,session){
 
 // Keep only the current excerpt and the following one decoded. Each cycle
 // exhausts all four takes, including across a manual reshuffle.
-async function landscape(u,items){
+async function landscape(u,items,signal){
  const active=()=>!u.dead&&u.serial===revision
  let pool=[],previous=unit?.current
  function next(){
@@ -376,7 +381,7 @@ async function landscape(u,items){
   previous=item
   return item
  }
- const first=next(),buf=await readDeep(first)
+ const first=next(),buf=await readDeep(first,signal)
  if(!active())return
  u.current=first
  u.low=ctx.createBiquadFilter();u.low.type='lowshelf';u.low.frequency.value=250
@@ -399,6 +404,7 @@ async function landscape(u,items){
    cue.disconnect();u.sources=u.sources.filter(s=>s!==cue)
    if(!active())return
    u.current=item
+   u.sectionStart=at
    const following=next()
    try{schedule(following,await readDeep(following),at+72,true)}
    catch{if(active()){toast('Повторяем текущий фрагмент');schedule(item,b,at+72,true)}}

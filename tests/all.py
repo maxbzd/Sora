@@ -6,7 +6,7 @@ with sync_playwright() as pw:
  p.set_default_timeout(55000)
  errors=[];p.on('pageerror',lambda error:errors.append(str(error)))
  p.on('console',lambda msg:print('Error',msg.text[:200],flush=True) if msg.type=='error' else None)
- p.goto('http://localhost:3000/' if len(sys.argv)==1 else sys.argv[1],timeout=80000)
+ p.goto('http://localhost:3000/studio/' if len(sys.argv)==1 else sys.argv[1],timeout=80000)
  ev=p.evaluate;wait=p.wait_for_function
  print('loaded',ev('[groups.length,deepBank.length,Object.keys(extended),document.querySelectorAll("[type^=audio]").length]'),flush=True)
  p.click('#next');wait('playing&&unit?.deep&&!loading&&unit.sources.filter(s=>s.buffer).length===2')

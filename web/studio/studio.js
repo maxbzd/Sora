@@ -26,7 +26,7 @@ let mode=0,record=null,shape=0,revision=0,ctx,analysis,master,unit,playing=false
 const profiles=['Focus','Dynamic Focus','Relax','Sleep','Nature Elements']
 const originals=profiles.map(name=>groups.find(g=>g.name===name))
 const positions=[0,0,0,3,4],bands=[1,1,1],field=[1]
-let originalBuffer,focusProfile='deep',loading=0
+let originalBuffer,focusProfile='deep',loading=0,preparing,resumeSession
 let savedFocus,withIntro=true
 try{withIntro=localStorage.getItem('sona.intro')!=='off'}catch{}
 try{savedFocus=JSON.parse(localStorage.getItem('sona.savedFocus'))}catch{}
@@ -82,7 +82,10 @@ function show(){
  if($('#scenarios'))$('#allModes').setAttribute('aria-pressed',!timed()&&(!record||!!record.direct))
  $('#scenarios')?.setAttribute('aria-pressed',timed())
  updateProgress()
- $('#play').innerHTML=svg(playing?'pause':'play');$('#play').title=playing?'Пауза':'Играть'
+ const busy=!!(playing&&loading===revision&&loading)
+ $('#play').setAttribute('aria-busy',String(busy))
+ $('#play').innerHTML=svg(playing?'pause':'play')
+ $('#play').title=busy?'Загрузка звука · Пауза':playing?'Пауза':'Играть'
  $('#next').innerHTML=svg(timed()?'library':'mix')
  if($('#next').closest('.volume'))$('#next').hidden=timed()
  else $('#next').title=!record&&mode===0&&focusProfile==='recording'?'Перейти к длинному сеансу Endel':timed()?'Выбрать сценарий':record?'Следующая запись':'Новый вариант'
@@ -175,6 +178,11 @@ async function queueClip(u,item,when,overlap){
  if(overlap)env.gain.setValueCurveAtTime(fadeIn,t,overlap)
  env.gain.setValueCurveAtTime(fadeOut,end-fade,fade)
  src.start(t,opt.skip,end-t);u.sources.push(src)
+ // Expose the active decoded clip to the shape animation without changing playback.
+ const markClip=()=>{
+  if(item.g===groups[9])u.shapeClip={buffer:b,origin:t-opt.skip}
+ }
+ if(!overlap)markClip()
  // Prepare one item ahead. On a suspended context callbacks wait with the audio.
  const next=u.scene===4?item:following(u,item)
  const ahead=()=>queueClip(u,next,end-fade,fade).catch(()=>{if(!u.dead)toast('Не удалось загрузить следующую запись')})
@@ -186,6 +194,7 @@ async function queueClip(u,item,when,overlap){
    if(u!==unit||u.dead||u.serial!==revision)return
    if(u.scene)positions[u.scene]=item.g.takes.indexOf(item.t)
    else record=item
+   markClip()
    show();ahead()
   }
  }else ahead()
@@ -292,6 +301,10 @@ function filter(u){
  ramp(u.high.gain,(tone[0]-.5)*16)
 }
 async function build(session){
+ preparing?.abort()
+ const request=new AbortController()
+ preparing=request
+ resumeSession=session
  const serial=++revision,selection=record,m=mode
  const scene=selection?null:m
  const longSet=extended[scene!==null?groups.indexOf(originals[m]):selection?.direct?selection.i:-1]
@@ -303,12 +316,12 @@ async function build(session){
    await sessionSound(u,selection)
   }else if(scene===0&&focusProfile==='deep'){
    const next=session||freshFocus(!withIntro)
-   await deepStart(u,next)
+   await deepStart(u,next,request.signal)
    if(!session&&serial===revision)rememberFocus(next)
   }else if(scene===0){
    await playOriginal(u)
   }else if(longSet){
-   await landscape(u,longSet)
+   await landscape(u,longSet,request.signal)
   }else if(scene!==null){
    const g=originals[m],t=g.takes[positions[m]]
    u.low=ctx.createGain()
@@ -333,10 +346,13 @@ async function build(session){
   retire(unit,u.deep||u.original?u.anchor:0);unit=u;u.bus.connect(analysis);ramp(u.bus.gain,1,switching?.26:.055)
   if(selection?.session)sessionEnvelope(u)
   if(armed&&playing)resetClock(limit)
+  resumeSession=undefined
   loading=0;show()
- }catch(e){retire(u);if(serial===revision){loading=0;console.error(e);pause();retire(unit);unit=null;toast('Не удалось загрузить звук. Нажми ▶ для повтора или открой плеер в Chrome.')}}
+ }catch(e){retire(u);if(serial===revision){console.error(e);pause();toast('Не удалось загрузить звук. Нажми ▶ для повтора или открой плеер в Chrome.')}}
+ finally{if(preparing===request)preparing=null}
 }
 function change(){
+ resumeSession=undefined
  show()
  if(playing)return build()
  loading=0;revision++
@@ -349,11 +365,18 @@ async function start(session,restart=false){
  if(!playing)return
  if(!limit)clearCue()
  ramp(master.gain,level,.09)
- if(!unit||restart)await build(session)
+ if(!unit||restart)await build(restart?session:resumeSession)
  else if(armed)resetClock(limit)
 }
 function pause(){
- if(loading||!unit){revision++;loading=0}
+ // During a switch, unit still belongs to the outgoing mode. Resuming
+ // that graph would play the wrong take and its queue is already obsolete.
+ if(loading||!unit){
+  revision++;loading=0
+  preparing?.abort()
+  retire(unit,ctx.currentTime+.07)
+  unit=null
+ }
  playing=false;show();ramp(master.gain,0,.03)
  setTimeout(()=>{if(!playing)ctx.suspend()},180)
 }
