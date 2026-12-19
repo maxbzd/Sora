@@ -123,7 +123,7 @@ function render(now){
   if(id===12&&window.moonLake&&weights[id]<.001)clocks[id]=0
   if(identity===-1){weights.fill(0);weights[id]=1}
   entrance=identity===-1?2:weights[id]>.12?phases[id]:0
-  if(identity===-1&&(id===10||id===11))entrance=0
+  if(identity===-1&&(id===10||id===11||id===13))entrance=0
  }
  entrance=still?2:Math.min(2,entrance+dt)
  frame=shape;identity=id;wasStill=still
@@ -157,7 +157,7 @@ function render(now){
   entering=phases[i]
   opacity=weights[i]*(i===id?.28+.72*Math.min(1,entering*3):1)
   pen.save()
-  const locked=i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11
+  const locked=i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13
   const zoom=locked?1:.83+.15*energy+(i===0?0:.025*f0)
   if(travel[i])pen.translate(travel[i]*Math.min(1.65,width*.32/r),0)
   pen.scale(zoom,zoom)
@@ -1541,17 +1541,98 @@ const pictures=(()=>{
    if(k>0&&k<1)nib(A+(X-A)*k,B+(Y-B)*k,.021,v)
   })
  }
- function rain(t){
-  for(let i=0;i<12;i++){
-   const x=(i-5.5)*.179,u=loop(i*.7236+t*(.35+.042*(i%4))),h=rise(.051*i)
-   const ground=.51+.24*sin(i*33),v=clamp(u/.69),y=-.94+v*v*(ground+.94)
-   if(u<.69)line(x-.19*y,y,x-.19*y+.035*v,y-.185*v,h*smooth(v*4)*smooth((1-v)*15),1.55)
-   else{
-    const d=(u-.69)/.31
-    ellipse(x-.19*ground,ground,.028+.22*d,.009+.064*d,(1-d)*h)
-    point(x-.19*ground,ground,.027,Math.max(0,1-4*d)*h)
+ const wake=[]
+ let lastBrush=null
+ function rain(t,dt=0){
+  const open=smooth(immersion),mobile=smooth((820-width)/470)
+  const span=width*(.34+.035*open)/r
+  const far=-.13-.13*open
+  const near=Math.min(.8,(frostLimit-cy)/r-.21)+.39*open
+  const top=-1.23-.39*open
+  const wind=.14+.052*sin(t*.76)+.18*smooth((sin(.59*t)-.36)/.64)*sin(t*1.35)
+  const rand=n=>loop(sin(57.73*n+13.8)*41651.34)
+  const light=.94+.18*shimmer+.08*f2
+  // Depth changes both the footprint of a drop and the viewing angle of its rings.
+  function splash(x,y,z,age,alpha,brush=false){
+   const scale=(.51+.61*z)*(1-.29*mobile)*(brush?.72:1)
+   const tilt=.105+.145*z
+   const life=brush?1.48:2.32
+   if(age<0||age>=life)return
+   const flash=clamp(alpha)*(1-smooth(age/.36))
+   if(flash>0){
+    const length=scale*(.067+.21*sin(PI*age/.36))
+    // A reflection separates into short glints as the wavefront passes.
+    for(let j=0;j<8;j++){
+     const u=j/8,dx=.019*scale*sin(17*u+age*24)*smooth(age/.24)
+     const gap=.12-.067*smooth(age/.26)
+     line(x+dx,y+length*u,x+dx,y+length*(u+gap),flash*(1-u)**1.25,1.8)
+    }
+    nib(x,y,.015*scale,flash)
+   }
+   const count=brush||z<.48?2:3
+   for(let j=0;j<count;j++){
+    const a=(age-j*.24)/life
+    if(a<=0)continue
+    const radius=scale*(.018+.64*a/(.72+a))
+    const power=alpha*smooth(a/.07)*(1-smooth((age/life-.18)/.82))*(1-.24*j)
+    // Alternating bright and dim rims let the black surface show through.
+    const ink=pen.createLinearGradient(x-radius,y,x+radius,y)
+    const peak=.48+.25*sin(x*4+j*.72-age*1.8)
+    ink.addColorStop(0,'#ffffff36')
+    ink.addColorStop(peak,'#fff')
+    ink.addColorStop(1,'#ffffff28')
+    pen.strokeStyle=ink
+    pen.beginPath();pen.ellipse(x,y,radius,radius*tilt,0,0,tau)
+    stroke(power,1.21+.34*z)
+    pen.strokeStyle='#fff'
    }
   }
+  // Index by impact time so the falling stroke meets its own reflection
+  // at any frame rate, including after a pause or a change of window size.
+  const interval=.216,now=(t+.115)/interval
+  for(let i=Math.floor(now)-11;i<=Math.floor(now)+7;i++){
+   const age=(now-i-.36*rand(i))*interval
+   const z=loop(.24512233*i+.34*rand(i+19)+.56)
+   const x=span*(2*loop(i*.61803399+.158*rand(i+7)+.46)-1)
+   const y=far+(near-far)*z
+   const alpha=rise(.44*rand(i+12),.89)*(.52+.48*z)*light
+   if(age>=0){
+    splash(x,y,z,age,alpha)
+    continue
+   }
+   const duration=1.22-.47*z+.18*rand(i+2)
+   const u=1+age/duration
+   if(u<=0)continue
+   const slope=wind+.037*sin(i*4)
+   const h=(y-top)*(1-u*(.74+.26*u))
+   const length=(.055+.14*z)*smooth(u/.31)
+   const X=x+h*slope,Y=y-h
+   const ink=pen.createLinearGradient(X,Y-length,X,Y)
+   ink.addColorStop(0,'#ffffff00');ink.addColorStop(1,'#fff')
+   pen.strokeStyle=ink
+   line(X+length*slope,Y-length,X,Y,alpha*smooth(u/.21),1.26+.55*z)
+   pen.strokeStyle='#fff'
+   point(X,Y,(.004+.004*z),clamp(alpha*smooth(u/.25)))
+  }
+  // A finer curtain dissolves before the water, leaving the impacts readable.
+  for(let i=0;i<43;i++){
+   const u=loop(t*(.47+.55*rand(i+14))+rand(i+1))
+   const h=(near-top)*(1-u)
+   const x=span*1.12*(2*rand(i+67)-1)+wind*h
+   const len=.047+.111*rand(i+22)
+   line(x+wind*len,near-h-len,x,near-h,rise(.34*rand(i),.8)*bell(u)*(.16+.32*rand(i+5)),.93)
+  }
+  while(wake.length&&t-wake[0].time>=1.48)wake.shift()
+  if(dt&&pointer.inside&&!dlg.open&&(!lastBrush||pointer.x!==lastBrush.x||pointer.y!==lastBrush.y)){
+   const p=pen.getTransform().inverse().transformPoint({x:pointer.x*dpr,y:pointer.y*dpr})
+   const x=p.x/span,z=(p.y-far)/(near-far),prev=wake.at(-1)
+   if(Math.abs(x)<1.09&&z>=0&&z<=1&&
+      (!prev||t-prev.time>.15&&Math.hypot((x-prev.x)*span,(z-prev.z)*(near-far))>.18)){
+    wake.push({x,z,time:t})
+    lastBrush={x:pointer.x,y:pointer.y}
+   }
+  }
+  for(const w of wake)splash(w.x*span,far+w.z*(near-far),w.z,t-w.time,.77,true)
  }
  function horizon(t){
   const y=.015,d=.24+.31*(1+cos(.47*t)),h=rise(0,1.2)
