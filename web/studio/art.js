@@ -123,7 +123,7 @@ function render(now){
   if(id===12&&window.moonLake&&weights[id]<.001)clocks[id]=0
   if(identity===-1){weights.fill(0);weights[id]=1}
   entrance=identity===-1?2:weights[id]>.12?phases[id]:0
-  if(identity===-1&&(id===10||id===11||id===13))entrance=0
+  if(identity===-1&&(id===10||id===11||id===13||id===14))entrance=0
  }
  entrance=still?2:Math.min(2,entrance+dt)
  frame=shape;identity=id;wasStill=still
@@ -157,7 +157,7 @@ function render(now){
   entering=phases[i]
   opacity=weights[i]*(i===id?.28+.72*Math.min(1,entering*3):1)
   pen.save()
-  const locked=i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13
+  const locked=i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13||i===14
   const zoom=locked?1:.83+.15*energy+(i===0?0:.025*f0)
   if(travel[i])pen.translate(travel[i]*Math.min(1.65,width*.32/r),0)
   pen.scale(zoom,zoom)
@@ -1634,15 +1634,103 @@ const pictures=(()=>{
   }
   for(const w of wake)splash(w.x*span,far+w.z*(near-far),w.z,t-w.time,.77,true)
  }
+ // Both halves share the same waterline. Its signed phase exchanges their
+ // roles continuously, so there is no frame where the scene has to reset.
  function horizon(t){
-  const y=.015,d=.24+.31*(1+cos(.47*t)),h=rise(0,1.2)
-  ring(0,y,.48,.93*h,1.5,PI,PI+PI*h)
-  line(-1.04*h,y,1.04*h,y,.91)
-  for(let i=1;i<8;i++){
-   const v=rise(i*.104),x=.14*sin(i*2+t*.95),w=(1-i*.1)*(.6+.19*cos(i+t*1.3))*v
-   line(x-w,i*.102,x+w,i*.102,v*(1-i*.1),1.25)
+  const open=smooth(immersion),span=Math.min(3.4,width*.405/r)
+  const scale=Math.max(.6,Math.min(1,(frostLimit-cy)/r*.96))*(1+.065*open)
+  const phase=cos(PI*t/21),turn=exp(-23*phase*phase)
+  const R=.548,reach=span/scale
+  const rand=n=>loop(sin(n*43.61+1.3)*15813.11)
+  const intro=rise(0,1.26)
+  const swell=.5+.5*cos(t*.74)
+  pen.save()
+  pen.scale(scale,scale)
+  function glow(x,y,w,h,strength){
+   pen.save()
+   pen.translate(x,y);pen.scale(w,h)
+   const ink=pen.createRadialGradient(0,0,0,0,0,1)
+   ink.addColorStop(0,'#fff');ink.addColorStop(.32,'#ffffff63');ink.addColorStop(1,'#ffffff00')
+   pen.fillStyle=ink;point(0,0,1,clamp(strength)*intro)
+   pen.restore()
   }
-  for(const s of [-1,1])nib(s*d,y,.018,h)
+  glow(0,0,reach*.86,.18,.052+.062*turn)
+  glow(0,0,1.02,.037,.15+.25*turn+.04*f1)
+  // Long, nearly invisible crests make the reflection read as open water.
+  for(const side of [-1,1]){
+   const sun=-side*phase
+   const height=.082+.86*smooth((sun+.065)/1.11)
+   const sky=smooth((sun+.22)/.38),water=1-sky
+   const center=height-R
+   pen.save()
+   pen.scale(1,side)
+   glow(0,Math.max(0,center),.8,.76,.085*sky)
+   for(let j=0;j<13;j++){
+    const s=j%2?1:-1
+    const x=s*(.26+.7*rand(j))*reach+.045*sin(t*.21+j)
+    const y=.26+.92*rand(j+43)+.028*cos(t*.32+2*j)
+    const power=sky*rise(.46*rand(j+3),1.14)*(.37+.25*cos(.64*t+j*6.7))
+    if(j%5===0)nib(x,y,.008,power)
+    else point(x,y,.006,power)
+   }
+   for(let j=0;j<23;j++){
+    const u=rand(j+31),s=j%2?1:-1
+    const x=s*(.15+.72*rand(j+17))*reach+.074*sin(.63*t+j)
+    const y=.025+.66*u*u+.009*sin(t+j)
+    const w=(.025+.17*rand(j+9))*(.68+.32*sin(.73*t+j*11))
+    line(x-w,y,x+w,y,water*intro*(1-u*.78)*(.14+.1*sin(t*.85+j)),.93)
+   }
+   // The same row travels from the water to its chord. Compress the
+   // intervening space before the arc opens on the opposite side.
+   const rows=24
+   for(let j=0;j<rows;j++){
+    const u=(j+.56)/rows,y=height*u
+    const arrive=rise(.018*j+.23*rand(j),1.16)
+    if(!arrive)continue
+    const slide=(j%2?1:-1)*(reach+.64)*(1-arrive)
+    const chord=Math.sqrt(Math.max(0,R*R-(y-center)**2))
+    const solid=smooth((sun+.34-.085*u)/.29)
+    const ripple=sin(17*u-t*1.74+.45*sin(4*u+t*.57))
+    const sweep=exp(-74*(u-loop(.121*t+.23)*1.6+.3)**2)
+    const drift=.088*ripple+.044*sin(9*u+t*.81)+.07*sin(j*21+t*.84)
+    const half=(.56-.43*u)*(.64+.27*rand(j+12)+.17*cos(j*11+t*1.25)+.17*sweep)
+    const w=half*(1-solid)+chord*solid
+    const x=slide+drift*(1-solid)
+    const Y=y+(1-solid)*((.958-height)*u+.006*ripple+.006*sin(j+1.3*t))
+    const reflected=(1-.79*u)*(.54+.26*sin(j*7+.91*t)+.34*sweep+.12*shimmer)
+    // Thin alternate rows gradually near the horizon to avoid aliasing.
+    const spacing=height*r*scale/rows
+    const keep=j%2?smooth((spacing-1.25)/2.35):j%4?smooth((spacing-.52)/1.08):1
+    const strength=arrive*(reflected*(1-solid)+solid*keep*(.54+.43*smooth(u)))
+    const weight=(1.24+1.67*solid*(.28+.72*u)*smooth(height/.62))*(.65+.35*smooth(r/190))
+    if(strength<.003)continue
+    const cut=(1-solid)*w*(.12+.08*sin(t*1.53+j))
+    const join=x+w*.46*sin(t*.67+j*4.8)
+    if(cut<.002)line(x-w,Y,x+w,Y,strength,weight)
+    else{
+     line(x-w,Y,join-cut,Y,strength,weight)
+     line(join+cut,Y,x+w,Y,strength,weight)
+    }
+    if(sweep>.01&&solid<1){
+     const glint=x+.32*w*ripple
+     line(glint-.08*w,Y,glint+.08*w,Y,arrive*sweep*(1-solid)*.64,1.76)
+    }
+   }
+   // A fine outer limb stays visible as the last few stripes submerge.
+   const arc=Math.acos(-center/(R+.006))
+   ring(0,center,R+.006,sky*rise(.84,1.07)*.74,1.12,PI/2-arc,PI/2+arc)
+   pen.restore()
+  }
+  const silver=pen.createLinearGradient(-reach,0,reach,0)
+  for(const [stop,color] of [[0,'00'],[.23,'63'],[.5,'ff'],[.77,'63'],[1,'00']])
+   silver.addColorStop(stop,'#ffffff'+color)
+  pen.strokeStyle=silver
+  line(-reach*intro,0,reach*intro,0,intro,1.21)
+  pen.strokeStyle='#fff'
+  const beam=.18+.16*swell+.35*turn
+  glow(0,0,beam,.015,.42+.28*turn)
+  line(-beam,0,beam,0,intro*(.52+.42*turn),1.52)
+  pen.restore()
  }
  function lullaby(t){
   stars(t*.35,9)
