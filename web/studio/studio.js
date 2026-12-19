@@ -427,6 +427,11 @@ function slider(name,arr,i,fn){
  el.oninput=()=>{arr[i]=el.value/100;el.style.setProperty('--v',el.value+'%');fn()}
  content.append(label)
 }
+function longDescription(items){
+ if(items===extended[6])return items.length+' фрагментов с плавными переходами по 10 секунд.'
+ if(items===extended[1])return items.length+' фрагментов с переходами в ритме музыки.'
+ return 'Четыре отрывка по 80 секунд с плавными переходами.'
+}
 function mixer(){
  openPanel(window.sonaStage?.addSettings?'Настройки':'Микшер')
  window.sonaStage?.addSettings?.(content)
@@ -438,7 +443,7 @@ function mixer(){
   if(record.i===11)noisePanel()
   const longMode=record.direct&&extended[record.i]
   if(!longMode&&record.g.takes.length>1)button(content,'Смена записей <span>'+(auto?'Авто':'Повтор одной')+'</span>',()=>{auto=!auto;change();mixer()})
-  textLine((longMode===extended[1]?extended[1].length+' фрагментов сменяют друг друга в ритме музыки. ':longMode?'Четыре отрывка по 80 секунд сменяют друг друга в разном порядке. ':record.g.takes.length>1&&auto?'Записи режима плавно сменяют друг друга. ':'Фрагмент играет по кругу с плавным переходом. ')+'Сдвигай ползунок вправо, чтобы сделать звук светлее.')
+  textLine((longMode?longDescription(longMode)+' ':record.g.takes.length>1&&auto?'Записи режима плавно сменяют друг друга. ':'Фрагмент играет по кругу с плавным переходом. ')+'Сдвигай ползунок вправо, чтобы сделать звук светлее.')
   slider('Тембр',tone,0,()=>{if(unit?.high)filter(unit)})
   button(content,'Другие записи',()=>catalog(record.g.scenario))
  }else if(mode===0){
@@ -479,7 +484,7 @@ function mixer(){
   }
   button(content,'Другие записи Focus',()=>takes(groups.indexOf(originals[0])))
  }else if(mode<4){
-  textLine(profiles[mode]+(mode===1?' · '+extended[1].length+' фрагментов с переходами в ритме музыки.':' · Четыре отрывка по 80 секунд с плавными переходами.'))
+  textLine(profiles[mode]+' · '+longDescription(extended[mainIndex()]))
   slider('Тембр',tone,0,()=>{if(unit?.high)filter(unit)})
   button(content,'Выбрать запись',()=>takes(groups.indexOf(originals[mode])))
  }else{

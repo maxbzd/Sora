@@ -375,12 +375,14 @@ async function deepStart(u,session,signal){
  schedule(first,b,firstAt,!!start)
 }
 
-// Plan one rotation at a time. At each step exclude the last twelve audible
-// takes, including those from the previous rotation or a different session.
+// Plan a rotation using the measured joins. Relax has fewer compatible
+// neighbours, so leave a wider choice at the start of each new rotation.
 class FlowPlan {
  constructor(items,history=[],random=Math.random){
   this.items=items
-  this.history=history.filter(i=>Number.isInteger(i)&&items[i]).slice(-12)
+  this.relax=items[0].channel===7
+  this.window=this.relax?9:12
+  this.history=history.filter(i=>Number.isInteger(i)&&items[i]).slice(-this.window)
   this.random=random
   this.queue=[]
  }
@@ -390,13 +392,15 @@ class FlowPlan {
    const route=[]
    const extend=()=>{
     if(route.length===items.length)return true
-    const recent=history.concat(route).slice(-12)
+    const recent=history.concat(route).slice(-this.window)
     const from=items[recent.at(-1)]
     const options=[]
     for(let i=0;i<items.length;i++){
      if(route.includes(i)||recent.includes(i))continue
-     const error=from?.joins[i][0]||0
-     if(error<=1.3)options.push({i,score:error+this.random()*.8})
+     // Relax also measures the level and note distribution at both ends.
+     const [error,,cost=error]=from?.joins[i]||[0]
+     if(this.relax?error>.9||cost>1.4:error>1.3)continue
+     options.push({i,score:cost+this.random()*.8})
     }
     for(const {i} of options.sort((a,b)=>a.score-b.score)){
      route.push(i)
@@ -405,12 +409,12 @@ class FlowPlan {
     }
     return false
    }
-   if(!extend())throw Error('Нет совместимого перехода Dynamic Focus')
+   if(!extend())throw Error('Нет совместимого перехода')
    this.queue=route
   }
   const index=this.queue.shift()
   history.push(index)
-  if(history.length>12)history.shift()
+  if(history.length>this.window)history.shift()
   return items[index]
  }
 }
@@ -420,17 +424,18 @@ if(typeof module!=='undefined')module.exports.FlowPlan=FlowPlan
 async function landscape(u,items,signal){
  const active=()=>!u.dead&&u.serial===revision
  let pool=[],previous=unit?.current
- const flow=items===extended[1]
+ const relax=items===extended[6]
+ const historyKey=relax?'sona.relax.v1':items===extended[1]?'sona.flow.v1':null
  let history=[]
- if(flow){
+ if(historyKey){
   try{
-   const saved=JSON.parse(localStorage.getItem('sona.flow.v1'))
+   const saved=JSON.parse(localStorage.getItem(historyKey))
    if(Array.isArray(saved))history=saved
   }catch{}
   const current=items.indexOf(previous)
   if(current>=0&&current!==history.at(-1))history.push(current)
  }
- const plan=flow?new FlowPlan(items,history):null
+ const plan=historyKey?new FlowPlan(items,history):null
  function next(){
   if(plan)return plan.next()
   if(!pool.length)pool=items.slice()
@@ -446,9 +451,9 @@ async function landscape(u,items,signal){
  u.low=ctx.createBiquadFilter();u.low.type='lowshelf';u.low.frequency.value=250
  u.high=ctx.createBiquadFilter();u.high.type='highshelf';u.high.frequency.value=2200
  filter(u);u.low.connect(u.high).connect(u.bus)
- const input=flow?ctx.createGain():u.low
- if(flow)input.connect(u.low)
- const overlap=flow?5.304:8
+ const input=plan?ctx.createGain():u.low
+ if(plan)input.connect(u.low)
+ const overlap=relax?10:plan?5.304:8
  function schedule(item,b,when,prior){
   if(!active())return
   const at=Math.max(ctx.currentTime+.02,when)
@@ -456,12 +461,12 @@ async function landscape(u,items,signal){
   const step=item.step??72
   volume.gain.value=item.gain
   source.buffer=b;source.connect(volume).connect(fade).connect(input)
-  if(flow&&prior){
+  if(plan&&prior){
    const curve=prior.joins[items.indexOf(item)][1]
    input.gain.setValueCurveAtTime(Float32Array.from(curve),at,overlap)
   }
   // A fractional start can produce one sample before the gain curve begins.
-  if(prior||flow){
+  if(prior||plan){
    fade.gain.value=0
    fade.gain.setValueCurveAtTime(fadeIn,at,prior?overlap:overlap/2)
   }
@@ -476,9 +481,9 @@ async function landscape(u,items,signal){
    if(!active())return
    u.current=item
    u.sectionStart=at
-   if(flow&&item!==prior){
-    history=[...history,items.indexOf(item)].slice(-12)
-    try{localStorage.setItem('sona.flow.v1',JSON.stringify(history))}catch{}
+   if(plan&&item!==prior){
+    history=[...history,items.indexOf(item)].slice(-plan.window)
+    try{localStorage.setItem(historyKey,JSON.stringify(history))}catch{}
    }
    const following=u.pending||next()
    u.pending=following

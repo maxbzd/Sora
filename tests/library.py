@@ -8,7 +8,7 @@ files=[web/'audio'/t['file'] for g in lib for t in g['takes']]
 long=[web/'long'/t['file'] for t in load('long/bank.js')+sum(load('long/extended.js').values(),[])]
 fallback=[web/'compat'/f.with_suffix('.mp3').name for f in long]
 rows=list(csv.reader((web/'balance.csv').open(encoding='utf-8-sig'),delimiter=';'))[1:]
-assert len(files)==149 and len(long)==len(fallback)==121
+assert len(files)==149 and len(long)==len(fallback)==133
 assert {a[1] for a in rows}=={f.name for f in files+long}
 assert all(f.stat().st_size>1024 for f in files+long+fallback)
 for q in csv.reader((r/'Focus-hour/clips.csv').open(encoding='utf-8-sig'),delimiter=';'):

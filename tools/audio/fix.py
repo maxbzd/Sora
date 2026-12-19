@@ -17,11 +17,11 @@ def repairs(i,x):
  if i==8:out=[[8.46,8.58]]
  if i==40:out=[[23.02,23.09]]
  return [(*repair(x,a,c),) for a,c in out]
-def repair(x,a,c,period=None):
- f=round(sr*.055)
+def repair(x,a,c,period=None,fade=.055,search=.012):
+ f=round(sr*fade)
  start=round(sr*a)-f;end=round(sr*c)+f
  n=end-start
- width=round(sr*.012)
+ width=round(sr*search)
  candidates=[]
  edge=np.r_[np.arange(f),np.arange(n-f,n)]
  to=x[start:end]
@@ -29,7 +29,7 @@ def repair(x,a,c,period=None):
  if period:offsets=[k*period for k in (1,-1,2,-2,4,-4,8,-8,3,-3,6,-6)]
  for offset in offsets:
   u=start+round(sr*offset)
-  if u-width<0 or u+width+n>=len(x):continue
+  if u-width<0 or u+width+n>=len(x) or abs(u-start)<n+width:continue
   other=x[u-width:u+width+n]
   scores=[];gains=[]
   for base in (0,n-f):

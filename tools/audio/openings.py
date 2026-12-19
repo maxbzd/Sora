@@ -20,7 +20,7 @@ for channel, pts, length, start, stop in choices:
     name = ('focus-first-%d.opus' if pts <= 28 else 'focus-in-%d.opus') % channel
     audio = path/'long'/name
     sp.run(['ffmpeg','-y','-v','error','-ss',str(pts),'-i',takes[channel-1],
-            '-t',str(length),'-c:a','copy',audio],check=True)
+            '-t',str(length),'-c:a','copy','-avoid_negative_ts','make_zero',audio],check=True)
     x = decode(audio,length+1).copy()
     assert len(x) >= stop*sr
     startFrame,endFrame = round(start*sr),round(stop*sr)
