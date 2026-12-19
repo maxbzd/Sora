@@ -12,6 +12,7 @@ with sync_playwright() as pw:
  ev=p.evaluate
  wait=p.wait_for_function
  played=[]
+ first_by_opening={}
  for i in range(21):
   if i==14:p.reload()
   ev('window.previousTake=unit')
@@ -25,6 +26,9 @@ with sync_playwright() as pw:
    wait('ctx.currentTime>=unit.anchor')
    assert ev('previousTake.dead&&previousTake.bus.gain.value===0')
   if i>0:assert played[-1][0]!=data[0]
+  first=ev("JSON.parse(localStorage.getItem('sona.starts.v2')).first")
+  assert first and first_by_opening.get(data[0])!=first
+  first_by_opening[data[0]]=first
   played.append(data)
   if i%7==6:assert len(set(j[0] for j in played[-7:]))==7
  p.click('#play');wait('ctx.state==="suspended"')

@@ -17,7 +17,7 @@ def repairs(i,x):
  if i==8:out=[[8.46,8.58]]
  if i==40:out=[[23.02,23.09]]
  return [(*repair(x,a,c),) for a,c in out]
-def repair(x,a,c):
+def repair(x,a,c,period=None):
  f=round(sr*.055)
  start=round(sr*a)-f;end=round(sr*c)+f
  n=end-start
@@ -25,7 +25,9 @@ def repair(x,a,c):
  candidates=[]
  edge=np.r_[np.arange(f),np.arange(n-f,n)]
  to=x[start:end]
- for offset in [4,-4,8,-8,2,-2,1,-1,16,-16,12,-12,-.5,.5]:
+ offsets=[4,-4,8,-8,2,-2,1,-1,16,-16,12,-12,-.5,.5]
+ if period:offsets=[k*period for k in (1,-1,2,-2,4,-4,8,-8,3,-3,6,-6)]
+ for offset in offsets:
   u=start+round(sr*offset)
   if u-width<0 or u+width+n>=len(x):continue
   other=x[u-width:u+width+n]
@@ -39,7 +41,7 @@ def repair(x,a,c):
    norm=(w*w).sum()
    scores.append(match/np.sqrt(power*norm+1e-20))
    gains.append(np.sqrt(norm/(power+1e-20)))
-  score=(scores[0]+scores[1])*.5-.25*abs(scores[0]-scores[1])-.22*(abs(np.log(gains[0]))+abs(np.log(gains[1])))-.12*(abs(offset)%2!=0)
+  score=(scores[0]+scores[1])*.5-.25*abs(scores[0]-scores[1])-.22*(abs(np.log(gains[0]))+abs(np.log(gains[1])))-.12*(not period and abs(offset)%2!=0)
   k=np.argmax(score);source=u-width+k
   v=x[source:source+n];p=db((v[:len(v)//480*480].reshape(-1,480,2)**2).mean((1,2)))
   if p.min()<-58:continue

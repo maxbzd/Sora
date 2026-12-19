@@ -175,7 +175,10 @@ async function queueClip(u,item,when,overlap){
  const end=t+(opt.span?opt.span+fade:span)
  const src=ctx.createBufferSource(),env=ctx.createGain()
  src.buffer=u.sleep?.get(item.t)||b;src.connect(env).connect(u.low)
- if(overlap)env.gain.setValueCurveAtTime(fadeIn,t,overlap)
+ if(overlap){
+  env.gain.value=0
+  env.gain.setValueCurveAtTime(fadeIn,t,overlap)
+ }
  env.gain.setValueCurveAtTime(fadeOut,end-fade,fade)
  src.start(t,opt.skip,end-t);u.sources.push(src)
  // Expose the active decoded clip to the shape animation without changing playback.
@@ -435,7 +438,7 @@ function mixer(){
   if(record.i===11)noisePanel()
   const longMode=record.direct&&extended[record.i]
   if(!longMode&&record.g.takes.length>1)button(content,'Смена записей <span>'+(auto?'Авто':'Повтор одной')+'</span>',()=>{auto=!auto;change();mixer()})
-  textLine((longMode?'Четыре отрывка по 80 секунд сменяют друг друга в разном порядке. ':record.g.takes.length>1&&auto?'Записи режима плавно сменяют друг друга. ':'Фрагмент играет по кругу с плавным переходом. ')+'Сдвигай ползунок вправо, чтобы сделать звук светлее.')
+  textLine((longMode===extended[1]?extended[1].length+' фрагментов сменяют друг друга в ритме музыки. ':longMode?'Четыре отрывка по 80 секунд сменяют друг друга в разном порядке. ':record.g.takes.length>1&&auto?'Записи режима плавно сменяют друг друга. ':'Фрагмент играет по кругу с плавным переходом. ')+'Сдвигай ползунок вправо, чтобы сделать звук светлее.')
   slider('Тембр',tone,0,()=>{if(unit?.high)filter(unit)})
   button(content,'Другие записи',()=>catalog(record.g.scenario))
  }else if(mode===0){
@@ -476,7 +479,7 @@ function mixer(){
   }
   button(content,'Другие записи Focus',()=>takes(groups.indexOf(originals[0])))
  }else if(mode<4){
-  textLine(profiles[mode]+' · Четыре отрывка по 80 секунд с плавными переходами.')
+  textLine(profiles[mode]+(mode===1?' · '+extended[1].length+' фрагментов с переходами в ритме музыки.':' · Четыре отрывка по 80 секунд с плавными переходами.'))
   slider('Тембр',tone,0,()=>{if(unit?.high)filter(unit)})
   button(content,'Выбрать запись',()=>takes(groups.indexOf(originals[mode])))
  }else{

@@ -248,18 +248,24 @@ function freshFocus(skip){
  // Start with the untouched reference on the first visit, then rotate.
  const opening=skip||!used.length?0:pick(available)
  const lead=skip?0:focusEntry(opening,4).span-6
- let seed,first
- for(let n=0;n<20;n++){
-  seed=1+random(2147483646)
-  first=new FocusPlan(seed,deepBank,joinErrors,opening,4,lead).next().file
-  if(first!==recentStarts.first&&first!==unit?.current?.file)break
+ // Rotate the approved continuations independently for each opening.
+ const history=recentStarts['after'+opening]||[]
+ let best,score=Infinity
+ for(let n=0;n<64;n++){
+  const seed=1+random(2147483646)
+  const first=new FocusPlan(seed,deepBank,joinErrors,opening,4,lead).next().file
+  const cost=8*(first===unit?.current?.file)+4*(first===recentStarts.first)
+   +(skip?0:2*(first===history[0])+(first===history[1]))
+  if(cost<score){score=cost;best={seed,opening,skip,first,version:4}}
+  if(!cost)break
  }
- return {seed,opening,skip,first,version:4}
+ return best
 }
 function rememberFocus(session){
  const {opening,skip,first}=session
  const used=Array.isArray(recentStarts.used)?recentStarts.used:[]
  recentStarts.first=first
+ if(!skip)recentStarts['after'+opening]=[first,recentStarts['after'+opening]?.[0]]
  if(!skip)recentStarts.used=used.length>focusOpenings.length?[opening]:[...used,opening]
  try{localStorage.setItem('sona.starts.v2',JSON.stringify(recentStarts))}catch{}
 }
@@ -327,6 +333,7 @@ async function deepStart(u,session,signal){
    const curve=!prior&&plan.matches?.opening===opening?plan.matches.row[to].curve:
     joins[(prior?deepBank.indexOf(prior):plan.entry)+'-'+to]
    if(curve)u.deepInput.gain.setValueCurveAtTime(Float32Array.from(curve),at,6)
+   fade.gain.value=0
    fade.gain.setValueCurveAtTime(fadeIn,at,6)
   }
   fade.gain.setValueCurveAtTime(fadeOut,at+50,6)
@@ -368,12 +375,64 @@ async function deepStart(u,session,signal){
  schedule(first,b,firstAt,!!start)
 }
 
-// Keep only the current excerpt and the following one decoded. Each cycle
-// exhausts all four takes, including across a manual reshuffle.
+// Plan one rotation at a time. At each step exclude the last twelve audible
+// takes, including those from the previous rotation or a different session.
+class FlowPlan {
+ constructor(items,history=[],random=Math.random){
+  this.items=items
+  this.history=history.filter(i=>Number.isInteger(i)&&items[i]).slice(-12)
+  this.random=random
+  this.queue=[]
+ }
+ next(){
+  const {items,history}=this
+  if(!this.queue.length){
+   const route=[]
+   const extend=()=>{
+    if(route.length===items.length)return true
+    const recent=history.concat(route).slice(-12)
+    const from=items[recent.at(-1)]
+    const options=[]
+    for(let i=0;i<items.length;i++){
+     if(route.includes(i)||recent.includes(i))continue
+     const error=from?.joins[i][0]||0
+     if(error<=1.3)options.push({i,score:error+this.random()*.8})
+    }
+    for(const {i} of options.sort((a,b)=>a.score-b.score)){
+     route.push(i)
+     if(extend())return true
+     route.pop()
+    }
+    return false
+   }
+   if(!extend())throw Error('Нет совместимого перехода Dynamic Focus')
+   this.queue=route
+  }
+  const index=this.queue.shift()
+  history.push(index)
+  if(history.length>12)history.shift()
+  return items[index]
+ }
+}
+if(typeof module!=='undefined')module.exports.FlowPlan=FlowPlan
+
+// Keep only the current excerpt and the following one decoded.
 async function landscape(u,items,signal){
  const active=()=>!u.dead&&u.serial===revision
  let pool=[],previous=unit?.current
+ const flow=items===extended[1]
+ let history=[]
+ if(flow){
+  try{
+   const saved=JSON.parse(localStorage.getItem('sona.flow.v1'))
+   if(Array.isArray(saved))history=saved
+  }catch{}
+  const current=items.indexOf(previous)
+  if(current>=0&&current!==history.at(-1))history.push(current)
+ }
+ const plan=flow?new FlowPlan(items,history):null
  function next(){
+  if(plan)return plan.next()
   if(!pool.length)pool=items.slice()
   const choices=pool.filter(t=>t!==previous)
   const item=choices[Math.floor(Math.random()*choices.length)]
@@ -387,15 +446,27 @@ async function landscape(u,items,signal){
  u.low=ctx.createBiquadFilter();u.low.type='lowshelf';u.low.frequency.value=250
  u.high=ctx.createBiquadFilter();u.high.type='highshelf';u.high.frequency.value=2200
  filter(u);u.low.connect(u.high).connect(u.bus)
- function schedule(item,b,when,overlap){
+ const input=flow?ctx.createGain():u.low
+ if(flow)input.connect(u.low)
+ const overlap=flow?5.304:8
+ function schedule(item,b,when,prior){
   if(!active())return
   const at=Math.max(ctx.currentTime+.02,when)
   const source=ctx.createBufferSource(),volume=ctx.createGain(),fade=ctx.createGain()
+  const step=item.step??72
   volume.gain.value=item.gain
-  source.buffer=b;source.connect(volume).connect(fade).connect(u.low)
-  if(overlap)fade.gain.setValueCurveAtTime(fadeIn,at,8)
-  fade.gain.setValueCurveAtTime(fadeOut,at+72,8)
-  source.start(at,.15,80)
+  source.buffer=b;source.connect(volume).connect(fade).connect(input)
+  if(flow&&prior){
+   const curve=prior.joins[items.indexOf(item)][1]
+   input.gain.setValueCurveAtTime(Float32Array.from(curve),at,overlap)
+  }
+  // A fractional start can produce one sample before the gain curve begins.
+  if(prior||flow){
+   fade.gain.value=0
+   fade.gain.setValueCurveAtTime(fadeIn,at,prior?overlap:overlap/2)
+  }
+  fade.gain.setValueCurveAtTime(fadeOut,at+step,overlap)
+  source.start(at,item.offset??.15,step+overlap)
   const cue=ctx.createConstantSource()
   cue.offset.value=0;cue.connect(u.low);cue.start(at);cue.stop(at+.05)
   u.sources.push(source,cue)
@@ -405,10 +476,26 @@ async function landscape(u,items,signal){
    if(!active())return
    u.current=item
    u.sectionStart=at
-   const following=next()
-   try{schedule(following,await readDeep(following),at+72,true)}
-   catch{if(active()){toast('Повторяем текущий фрагмент');schedule(item,b,at+72,true)}}
+   if(flow&&item!==prior){
+    history=[...history,items.indexOf(item)].slice(-12)
+    try{localStorage.setItem('sona.flow.v1',JSON.stringify(history))}catch{}
+   }
+   const following=u.pending||next()
+   u.pending=following
+   const request=new AbortController()
+   u.request=request
+   const timeout=setTimeout(()=>request.abort(),40000)
+   try{
+    const audio=await readDeep(following,request.signal)
+    schedule(following,audio,at+step,item)
+    u.pending=null
+   }catch{
+    if(active()){
+     toast('Повторяем текущий фрагмент')
+     schedule(item,b,at+step,item)
+    }
+   }finally{clearTimeout(timeout);u.request=null}
   }
  }
- schedule(first,buf,ctx.currentTime+.04,false)
+ schedule(first,buf,ctx.currentTime+.04)
 }
