@@ -169,6 +169,9 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 #modes button:focus-visible{color:white}
 .glyph .ink{transform-origin:24px 24px}
 #modes button:is(:hover,:focus-visible,[aria-pressed=true]) .ink{animation:var(--gesture) 3.6s ease-in-out infinite}
+@keyframes currentInk{50%{transform:translate(3.8px,-4.55px)}}
+@keyframes pinInk{50%{transform:scale(1.28)}}
+@keyframes readInk{50%{transform:translateY(2px)}}
 @keyframes focusInk{50%{transform:scale(.76)}}
 @keyframes moonInk{50%{transform:translateY(-1.5px) rotate(-4deg)}}
 @keyframes expandInk{50%{transform:scale(.68)}}
