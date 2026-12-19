@@ -418,14 +418,55 @@ class FlowPlan {
   return items[index]
  }
 }
-if(typeof module!=='undefined')module.exports.FlowPlan=FlowPlan
+// Sleep progresses in one direction. Only the quiet final section rotates.
+// Keep the actual Endel onset on the first visit, then vary the opening.
+class SleepPlan {
+ constructor(items,history=[],random=Math.random){
+  this.items=items
+  this.random=random
+  this.window=6
+  this.indices=items.map((_,i)=>i)
+  this.stage='intro'
+  this.remaining=[]
+  this.recent=[]
+  this.first=history.slice().reverse().find(i=>items[i]?.stage==='intro')
+  this.previous=null
+ }
+ next(){
+  const {items,stage,previous}=this
+  if(!this.remaining.length){
+   this.remaining=this.indices.filter(i=>items[i].stage===stage)
+   if(stage==='intro'){
+    this.remaining=[this.remaining.find(i=>i!==this.first)]
+   }
+  }
+  const candidates=this.remaining.filter(i=>!this.recent.includes(i))
+  const choices=candidates.map(i=>{
+   const [error,,cost]=previous===null?[0,0,0]:items[previous].joins[i]
+   // Start the night on a gentle transition. Prefer complementary colours
+   // while allowing a different order on each pass.
+   return {i,score:cost+this.random()*.55+(error>.85?2:0)}
+  })
+  const index=choices.sort((a,b)=>a.score-b.score)[0].i
+  this.previous=index
+  this.recent=[...this.recent,index].slice(-this.window)
+  this.remaining.splice(this.remaining.indexOf(index),1)
+  if(stage==='intro')this.remaining=[]
+  if(!this.remaining.length){
+   this.stage={intro:'settle',settle:'drift',drift:'night',night:'night'}[stage]
+  }
+  return items[index]
+ }
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{FlowPlan,SleepPlan})
 
 // Keep only the current excerpt and the following one decoded.
 async function landscape(u,items,signal){
  const active=()=>!u.dead&&u.serial===revision
  let pool=[],previous=unit?.current
  const relax=items===extended[6]
- const historyKey=relax?'sona.relax.v1':items===extended[1]?'sona.flow.v1':null
+ const sleep=items===extended[12]
+ const historyKey=sleep?'sona.sleep.v1':relax?'sona.relax.v1':items===extended[1]?'sona.flow.v1':null
  let history=[]
  if(historyKey){
   try{
@@ -435,7 +476,7 @@ async function landscape(u,items,signal){
   const current=items.indexOf(previous)
   if(current>=0&&current!==history.at(-1))history.push(current)
  }
- const plan=historyKey?new FlowPlan(items,history):null
+ const plan=sleep?new SleepPlan(items,history):historyKey?new FlowPlan(items,history):null
  function next(){
   if(plan)return plan.next()
   if(!pool.length)pool=items.slice()
@@ -453,7 +494,7 @@ async function landscape(u,items,signal){
  filter(u);u.low.connect(u.high).connect(u.bus)
  const input=plan?ctx.createGain():u.low
  if(plan)input.connect(u.low)
- const overlap=relax?10:plan?5.304:8
+ const overlap=sleep?14:relax?10:plan?5.304:8
  function schedule(item,b,when,prior){
   if(!active())return
   const at=Math.max(ctx.currentTime+.02,when)
@@ -468,7 +509,8 @@ async function landscape(u,items,signal){
   // A fractional start can produce one sample before the gain curve begins.
   if(prior||plan){
    fade.gain.value=0
-   fade.gain.setValueCurveAtTime(fadeIn,at,prior?overlap:overlap/2)
+   const attack=sleep&&item.start===0?1:overlap/2
+   fade.gain.setValueCurveAtTime(fadeIn,at,prior?overlap:attack)
   }
   fade.gain.setValueCurveAtTime(fadeOut,at+step,overlap)
   source.start(at,item.offset??.15,step+overlap)
@@ -481,15 +523,16 @@ async function landscape(u,items,signal){
    if(!active())return
    u.current=item
    u.sectionStart=at
-   if(plan&&item!==prior){
-    history=[...history,items.indexOf(item)].slice(-plan.window)
+   // Sleep persists just the opening. A new session always starts softly.
+   if(plan&&item!==prior&&(!sleep||item.stage==='intro')){
+    history=sleep?[items.indexOf(item)]:[...history,items.indexOf(item)].slice(-plan.window)
     try{localStorage.setItem(historyKey,JSON.stringify(history))}catch{}
    }
    const following=u.pending||next()
    u.pending=following
    const request=new AbortController()
    u.request=request
-   const timeout=setTimeout(()=>request.abort(),40000)
+   const timeout=setTimeout(()=>request.abort(),Math.min(40000,(step-8)*1000))
    try{
     const audio=await readDeep(following,request.signal)
     schedule(following,audio,at+step,item)

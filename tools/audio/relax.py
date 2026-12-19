@@ -84,7 +84,7 @@ def colour(edge):
 
 
 def power(x):
-    return (x*x).reshape(OVERLAP*2, -1).mean(1)
+    return (x*x).reshape(len(x)*2//sr, -1).mean(1)
 
 
 def join(outgoing, incoming, distance, level):
@@ -98,7 +98,7 @@ def join(outgoing, incoming, distance, level):
     curve = np.interp(ticks, ticks[1::2], correction)
     curve[0] = curve[-1] = 0
     gains = np.round(10**(curve/20), 5)
-    result = y * np.interp(np.linspace(0, len(curve)-1, N), ticks, gains)[:, None]
+    result = y * np.interp(np.linspace(0, len(curve)-1, len(y)), ticks, gains)[:, None]
     error = abs(db(power(result)/target)).max()
     assert abs(result).max() < .65
     cost = .48*error + .85*distance + .16*level

@@ -111,7 +111,8 @@ function resetClock(min,defer=false){
  deadline=(ctx?.currentTime||0)+min*60
  if(min&&!armed){
   const now=ctx.currentTime
-  cutoff.gain.setValueAtTime(1,deadline-6)
+  const fade=mainIndex()===12?Math.min(30,min*30):6
+  cutoff.gain.setValueAtTime(1,deadline-fade)
   cutoff.gain.linearRampToValueAtTime(0,deadline)
   const cue=ctx.createConstantSource()
   cue.offset.value=0;cue.connect(cutoff);stopCue=cue

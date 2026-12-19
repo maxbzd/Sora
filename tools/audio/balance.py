@@ -4,8 +4,11 @@ d=Path('analysis')
 root=Path('web/studio')
 L={q.split()[0]:json.loads(q.split(' ',1)[1]) for q in (d/'profile.log').read_text().splitlines()}
 out=[]
-def trim(i,f,loud,peak):
+def trim(i,f,loud,peak,stage=None):
  target={4:-27,5:-27,6:-25,7:-25,8:-26,10:-25,11:-25,12:-26,13:-26,14:-26,15:-26,22:-26,29:-26}.get(i,-24.5)
+ if i==12 and stage:
+  # Leave the night section quieter than the melody and settling sections.
+  target={'intro':-26.5,'settle':-27,'drift':-28,'night':-30.5}[stage]
  db=min(target-loud+np.clip(.12*(loud-target),-.65,.65),-3.2-peak,5.5)
  g=round(float(10**(db/20)),6)
  out.append([i,f,loud,peak,round(float(db),2),round(float(loud+db),2)])
@@ -25,7 +28,7 @@ for name,var in [('bank','deepBank'),('extended','extended')]:
  for i,items in ({0:obj} if name=='bank' else obj).items():
   for t in items:
    l,_,peak=L[t['file']]
-   t['gain']=trim(int(i),t['file'],l,peak)
+   t['gain']=trim(int(i),t['file'],l,peak,t.get('stage'))
  store('long/'+name+'.js','const '+var+'=',obj)
  if name=='bank':
   focus_bank=obj

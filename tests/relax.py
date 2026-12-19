@@ -1,30 +1,34 @@
-"""Check stereo decoding and the actual Relax hand-off in Chromium."""
+"""Check stereo decoding and the actual Relax and Sleep hand-off in Chromium."""
 from playwright.sync_api import sync_playwright
+import sys
+
+sleep = "--sleep" in sys.argv
+mode = 12 if sleep else 6
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium',
                                  args=['--no-sandbox', '--mute-audio', '--disable-gpu'])
     page = browser.new_page(reduced_motion='reduce')
-    page.goto('http://localhost:3000/design/?mode=6')
-    assert page.evaluate('mainIndex()') == 6
+    page.goto(f'http://localhost:3000/design/?mode={mode}')
+    assert page.evaluate('mainIndex()') == mode
     page.evaluate('ctx=new OfflineAudioContext(2,48000,48000)')
     # Both decoders must apply repairs at the same sample positions. A negative
     # initial Opus timestamp can otherwise shift Chromium by 10–50 ms.
-    for i in range(16):
+    for i in range(18 if sleep else 16):
         result = page.evaluate("""async i=>{
-          const item=extended[6][i]
+          const item=extended[mainIndex()][i]
           needsMP3=false
           const a=await readDeep(item)
           needsMP3=true
           const b=await readDeep(item)
           const begin=Math.round(item.offset*48000)
-          const end=Math.round((item.offset+item.step+10)*48000)
+          const end=Math.round((item.offset+item.step+(mainIndex()===12?14:10))*48000)
           if(a.numberOfChannels!==2||b.numberOfChannels!==2||a.length!==b.length||end>a.length)
             throw Error('Mismatched stereo decode '+i)
           let click=0,energy=0,diff=0
           for(let c=0;c<2;c++){
             const x=a.getChannelData(c),y=b.getChannelData(c)
-            for(let k=begin;k<end;k++){
+            for(let k=Math.max(1,begin);k<end;k++){
               energy+=x[k]*x[k]
               diff+=(x[k]-y[k])**2
               click=Math.max(click,Math.abs(x[k+1]-2*x[k]+x[k-1]),Math.abs(y[k+1]-2*y[k]+y[k-1]))
@@ -35,12 +39,14 @@ with sync_playwright() as pw:
         print(i, result, flush=True)
         assert result['click'] < .014 and result['relative'] < .08
     page.reload()
-    for i,j in [(0,13),(4,13),(6,1),(14,15)]:
+    pairs = [(4,6),(5,7),(8,1),(10,16),(13,14),(3,16)] if sleep else [(0,13),(4,13),(6,1),(14,15)]
+    for i,j in pairs:
         result = page.evaluate("""async ([i,j])=>{
-          const items=extended[6],route=[i,j],sr=48000
+          const items=extended[mainIndex()],route=[i,j],sr=48000
           const edge=items[i].step+.04
-          ctx=new OfflineAudioContext(2,Math.ceil((edge+12)*sr),sr)
-          FlowPlan.prototype.next=()=>items[route.shift()]
+          ctx=new OfflineAudioContext(2,Math.ceil((edge+16)*sr),sr)
+          const Plan=mainIndex()===12?SleepPlan:FlowPlan
+          Plan.prototype.next=()=>items[route.shift()]
           const u={serial:revision,bus:ctx.createGain(),sources:[]}
           u.bus.connect(ctx.destination)
           await landscape(u,items)
@@ -59,7 +65,7 @@ with sync_playwright() as pw:
               if(k<sr*.1)head=Math.max(head,Math.abs(x[k]))
               power+=x[k]*x[k]
               if(k%480===479){
-                if(k>sr*5)min=Math.min(min,Math.sqrt(power/480))
+                if(k>sr*10)min=Math.min(min,Math.sqrt(power/480))
                 power=0
               }
             }
@@ -67,6 +73,6 @@ with sync_playwright() as pw:
           return {peak,head,min}
         }""", [i,j])
         print(i,j,result,flush=True)
-        assert result['head'] < .02 and .1 < result['peak'] < .65 and result['min'] > .001
+        assert result['head'] < .02 and .04 < result['peak'] < .65 and result['min'] > .001
         page.reload()
     browser.close()

@@ -428,6 +428,7 @@ function slider(name,arr,i,fn){
  content.append(label)
 }
 function longDescription(items){
+ if(items===extended[12])return items.length+' фрагментов. После вступления музыка постепенно переходит в тихий фон.'
  if(items===extended[6])return items.length+' фрагментов с плавными переходами по 10 секунд.'
  if(items===extended[1])return items.length+' фрагментов с переходами в ритме музыки.'
  return 'Четыре отрывка по 80 секунд с плавными переходами.'
