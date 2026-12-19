@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#080808">
 <link rel="icon" href="data:,">
 <title>Sona · Выбор иконок</title>
-<link rel="stylesheet" href="icons.css">
+<link rel="stylesheet" href="icons.css?v=3">
 <style id="motion">
 .sample g[class]{transform-origin:24px 24px}
 .sample .layer{--pose:translateY(-4px)}
@@ -19,6 +19,18 @@
 .sample .orbit{--pose:rotate(-18deg)}
 .sample .dream{--pose:translateY(-4px)}
 .sample .buoy{--pose:translate(-2px,-2px)}
+.sample .crossing{--pose:translate(4px,-3.3px)}
+.sample .drift{--pose:translate(3.8px,-4.55px)}
+.sample .whirl{--pose:rotate(28deg)}
+.sample .through{--pose:translateX(10px)}
+.sample .crest{--pose:translateY(-1.4px)}
+.sample .pin{--pose:scale(1.28)}
+.sample .depth{--pose:scale(.81)}
+.sample .read{--pose:translateY(2px)}
+.sample .leaf{--pose:skewY(-7deg)}
+.sample .tab{--pose:scaleY(1.16);transform-origin:28px 5px}
+.sample .write{--pose:translate(2px,-2px)}
+.sample .tassel{--pose:rotate(9deg);transform-origin:44px 18px}
 @media(prefers-reduced-motion:no-preference){
  button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g[class]{animation:traceIcon 3.6s ease-in-out infinite}
  @keyframes traceIcon{50%{transform:var(--pose,none)}}
@@ -34,12 +46,13 @@
 </header>
 <main>
  <div class="intro">
-  <h1>Выбор иконок</h1>
-  <p>Наведи курсор или коснись иконки.<br>Выбери по одному знаку для каждого режима.</p>
+  <h1>Значки режимов</h1>
+  <p>Выбери по одному значку в каждой строке.<br>Внизу — примерка рядом с «Фокусом» и «Сном».</p>
  </div>
  <div id="sheet"></div>
  <footer>
   <output aria-live="polite"></output>
+  <div id="strip" aria-label="Сравнение с Фокусом и Сном"></div>
   <button class="copy" disabled>Скопировать выбор</button>
  </footer>
 </main>
@@ -51,5 +64,7 @@
   <button id="choose">Выбрать</button>
  </div>
 </dialog>
-<script src="icons.js"></script>
+<script>let emblem</script>
+<script src="glyphs.js?v=53"></script>
+<script src="icons.js?v=3"></script>
 </body></html>
