@@ -28,7 +28,6 @@ const room=(()=>{
   time:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
   equal:'M4 7h5m5 0h6M4 17h9m4 0h3M13 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm4 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
   info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 4v-5m0-3v.1',
-  shift:'M2 11q4 0 7-4 1-1.4 2.7-2M2 16c8 0 7-8 15-8M6 20c6 0 7-8 15-8M17 2v4m-2-2h4',
   plus:'M5 12h14M12 5v14',minus:'M5 12h14',stop:'M6 6h12v12H6Z',
   contract:'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6'
  }
@@ -192,7 +191,6 @@ const room=(()=>{
   const fragment=$('#fragment')
   fragment.hidden=!(record&&!record.direct&&!timed())||!!limit
   if(!fragment.hidden)fragment.innerHTML='Фрагмент · '+format(record.t.seconds)+(i>=16?'　Открыть сценарий':'　Записи режима')+icon('forward')
-  if(!timed())$('#next').innerHTML=icon('shift')
   const isLoading=!!loading&&playing
   if(!isLoading){
    clearTimeout(waiting);waiting=null
