@@ -81,6 +81,22 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
 #collection #dismiss:focus-visible{outline-color:#666}
 .plan{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%;padding:clamp(12px,4.8vh,60px) 0}
 .planIntro{text-align:center}
+#collection canvas.sceneArt{display:block;position:static;z-index:auto;object-fit:contain}
+.workGallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,3.8vh,44px) 12px}
+.workGallery button{
+ flex-direction:column;padding:16px 0 20px;gap:16px;border-radius:18px;
+ font-size:17px;letter-spacing:-.025em;color:#ddd;white-space:normal;text-wrap:balance
+}
+.workGallery canvas{height:clamp(88px,18vh,155px)}
+.workGallery button:is(:hover,:focus-visible){background:#ffffff08;color:#fff}
+@media(max-width:899px){
+ .workGallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .workGallery button{font-size:clamp(13px,3.6vw,16px);gap:6px;padding:8px 0 16px}
+ .workGallery canvas{height:clamp(70px,21vw,120px)}
+}
+@media(max-width:389px){
+ #collection:has(.workGallery) #library{display:none}
+}
 .planIntro .sceneArt{height:auto;max-height:174px}
 .planIntro h3{font-size:clamp(25px,2.45vw,36px);font-weight:400;letter-spacing:-.04em;color:white;margin:20px 0 0;text-wrap:balance}
 .planControls{max-width:400px;width:100%;justify-self:center}

@@ -72,6 +72,7 @@
  for(const el of [rail,space])el.addEventListener('wheel',wheel,{passive:false})
  const back=shelf.querySelector('.return')
  function sessions(){
+  $('#collectionTitle').textContent='Сценарии'
   back.hidden=true
   back.onclick=null
   picks.innerHTML='<div class="sessions"></div>'
@@ -108,15 +109,67 @@
    next[Math.min(index,next.length-1)].focus()
   }
  })
- function plan(i){
+ const scoreCanvas='<canvas class="sceneArt" width="480" height="200" aria-hidden="true"></canvas>'
+ // A direct link for comparing the six scores without starting six players.
+ function workGallery(){
+  const section=scenarioSections.find(group=>workScenes[group.ids[0]])
+  $('#collectionTitle').textContent=section.name
+  back.hidden=false
+  back.onclick=sessions
+  picks.innerHTML='<div class="workGallery"></div>'
+  const gallery=picks.firstElementChild
+  for(const i of section.ids){
+   const item=button(gallery,scoreCanvas+'<span>'+titles[i]+'</span>',()=>plan(i,workGallery))
+   item.dataset.index=i
+   previewScore(i,item.querySelector('canvas'))
+  }
+  shelf.scrollTop=0
+  reveal()
+ }
+ // The miniature uses the selected score on its own timeline. No audio
+ // context is needed to browse and closing the plan stops its frame loop.
+ function previewScore(i,canvas){
+  const pen=canvas.getContext('2d')
+  const draw=workIllustrations(pen,true)[i]
+  const start=performance.now()
+  let units=0
+  function paint(now){
+   if(!shelf.open||!canvas.isConnected)return
+   // Match the fitted 12:5 image to device pixels so fine lines survive
+   // downsampling even when six canvases share a phone screen.
+   const fit=Math.min(canvas.clientWidth/12,canvas.clientHeight/5)
+   const next=Math.max(1,Math.round(fit*Math.min(2,devicePixelRatio)))
+   if(next!==units){
+    units=next
+    canvas.width=12*units
+    canvas.height=5*units
+    // The feather and rising bubbles need more space above the horizon.
+    const raised=i===28||i===25
+    const scale=canvas.height*(raised?.368:.423)
+    pen.setTransform(scale,0,0,scale,canvas.width/2,canvas.height*(raised?.59:.5))
+    pen.fillStyle=pen.strokeStyle='#fff'
+    pen.lineCap='round'
+   }
+   pen.clearRect(-4,-2,8,4)
+   pen.save()
+   draw(2+(now-start)/1000)
+   pen.restore()
+   if(!still)requestAnimationFrame(paint)
+  }
+  paint(start)
+ }
+ function plan(i,returnTo=sessions){
+  $('#collectionTitle').textContent='Сценарии'
   const editing=timed()&&record.i===i&&!finished
   const section=scenarioSections.find(group=>group.ids.includes(i))
+  const art=workScenes[i]?scoreCanvas:section.art
   back.hidden=false
-  picks.innerHTML='<div class="plan"><div class="planIntro">'+section.art+
+  picks.innerHTML='<div class="plan"><div class="planIntro">'+art+
    '<h3 id="planTitle">'+titles[i]+'</h3></div><div class="planControls">'+
    '<label for="duration"><span id="durationLabel">Длительность</span> <output for="duration"></output></label>'+
    '<input id="duration" type="range" min="1" max="120" aria-labelledby="planTitle durationLabel">'+
    '<div class="presets"></div></div></div>'
+  if(workScenes[i])previewScore(i,picks.querySelector('canvas.sceneArt'))
   const el=$('.planControls'),input=$('#duration'),presets=$('.presets')
   function minutes(n){
    input.value=n
@@ -138,7 +191,7 @@
   }).className='primary'
   if(editing)button(el,playing?'Вернуться к сеансу':'Продолжить сеанс',()=>{shelf.close();if(!playing)start()})
   back.onclick=()=>{
-   sessions()
+   returnTo()
    picks.querySelector('[data-index="'+i+'"]').focus()
   }
   shelf.scrollTop=0
@@ -242,6 +295,7 @@
  if(Number.isInteger(preset)&&preset>0&&preset<16)selectMode(preset,false)
  size()
  if(params.get('menu')==='scenarios')browseSounds()
+ if(params.get('menu')==='work'){browseSounds();workGallery()}
 })()
 
 // Keep this independent of the automatic listening fade and the regular
