@@ -9,26 +9,19 @@ const room=(()=>{
  const write=(key,v)=>{
   try{localStorage.setItem('sona.'+key,JSON.stringify(v));return true}catch{return false}
  }
- const preferences={motion:'system',idle:true,clock:false,...read('appearance',{})}
  const minutes=read('durations',{})
  const duration=i=>minutes[i]||lengths[i-16]
  function saveDuration(i,n){minutes[i]=n;write('durations',minutes)}
  const media=matchMedia('(prefers-reduced-motion: reduce)')
  function apply(){
-  still=preferences.motion==='off'||(preferences.motion==='system'&&media.matches)
+  still=media.matches
   body.classList.toggle('reduce',still)
-  body.classList.toggle('keepTime',preferences.clock)
   resetIdle()
-  write('appearance',preferences)
  }
  const marks={
   back:'m14 5-7 7 7 7',forward:'m9 5 7 7-7 7',check:'m4 12 5 5L20 6',
-  favorite:'M12 20C8 17 3 13.5 3 8.7a4.7 4.7 0 0 1 9-1.9 4.7 4.7 0 0 1 9 1.9C21 13.5 16 17 12 20Z',
   mini:'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm7 6h7v5h-7Z',
-  time:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
-  equal:'M4 7h5m5 0h6M4 17h9m4 0h3M13 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm4 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
-  info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 4v-5m0-3v.1',
-  plus:'M5 12h14M12 5v14',minus:'M5 12h14',stop:'M6 6h12v12H6Z',
+  plus:'M5 12h14M12 5v14',stop:'M6 6h12v12H6Z',
   contract:'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6'
  }
  const icon=id=>marks[id]?'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="'+marks[id]+'"/></svg>':svg(id)
@@ -48,6 +41,11 @@ const room=(()=>{
   body.classList.toggle('complete',active&&finished)
   $('#afterSession').hidden=!(active&&finished)
   timeline.hidden=!active&&!limit
+  const quick=$('#quickTimer')
+  if(quick.classList.contains('running')!==!!limit){
+   quick.classList.toggle('running',!!limit)
+   quick.title=limit?'Изменить таймер':'Таймер'
+  }
   const clock=format(Math.ceil(time))
   const timerLeft=$('#timerLeft')
   if(timerLeft)txt(timerLeft,limit?clock:'Выкл')
@@ -123,16 +121,16 @@ const room=(()=>{
   return {i,file:record?.t?.file,direct:record?.direct,auto,seed,focusProfile,
    first:firstFile||(unit?.serial===revision&&unit.index===i?unit.current?.file:null),
    skip:unit?.deep&&unit.serial===revision?unit.skipIntro:!withIntro,
-   bands:[...bands],tone:tone[0],nature:[...nature],field:field[0],colorIndex}
+   nature:[...nature],field:field[0]}
  }
  function saveChoice(){
   if(timed()||mainIndex()>=16)return
   lastMode=snapshot()
   write('lastMode',lastMode)
  }
- const valid=v=>v&&Number.isInteger(v.i)&&groups[v.i]&&(
-  v.file?groups[v.i].takes.some(t=>t.file===v.file):originals.includes(groups[v.i]))
- function restore(s,listen=false){
+ const valid=v=>v&&Number.isInteger(v.i)&&v.i>=0&&v.i<16&&(
+  v.file?v.direct&&groups[v.i].takes.some(t=>t.file===v.file):originals.includes(groups[v.i]))
+ function restore(s){
   if(!valid(s))return
   const {i,file}=s
   const g=groups[i],m=originals.indexOf(g)
@@ -145,18 +143,15 @@ const room=(()=>{
   if(i===0){
    focusProfile=s.focusProfile==='deep'?'deep':'recording'
    if(s.seed)seed=s.seed
-   if(s.bands?.length===3)bands.splice(0,3,...s.bands)
   }
   if(i===10&&s.nature?.length===9){
    nature.splice(0,9,...s.nature);field[0]=s.field
   }
   if(i===11&&t)colorIndex=g.takes.indexOf(t)
-  tone[0]=s.tone??.5
   auto=s.auto??false
   firstFile=s.first||null
   const skip=i===0&&focusProfile==='deep'?s.skip:undefined
   change(skip)
-  if(listen&&!playing)start(skip)
  }
  function firstTake(){const file=firstFile;firstFile=null;return file}
  function leaveToModes(){
@@ -167,30 +162,13 @@ const room=(()=>{
   else selectMode(0,false)
   if(resumePoint)action('Сеанс на паузе','Продолжить',resume)
  }
- const favs=read('favorites',[])
- const signature=s=>{
-  if(s.file&&!s.direct)return JSON.stringify([s.i,s.file,s.auto,s.tone])
-  if(s.i===0)return JSON.stringify(s.focusProfile==='deep'?[0,s.seed,s.bands,s.skip]:[0])
-  if(s.i===10)return JSON.stringify([10,s.field,s.nature])
-  return JSON.stringify([s.i,extended[s.i]?s.first:s.file,s.auto,s.tone])
- }
- function findFav(s){return favs.findIndex(x=>signature(x)===signature(s))}
- function toggleFav(s){
-  const j=findFav(s)
-  if(j<0)favs.unshift({...s,at:Date.now()})
-  else favs.splice(j,1)
-  if(!write('favorites',favs))toast('Избранное доступно до закрытия страницы')
- }
- const choice=(i,t)=>({i,file:t.file,direct:false,auto:false,tone:.5})
- function saveDate(stamp){return new Date(stamp).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
  let waiting
  function sync(){
   const i=mainIndex()
   if(!timed()&&i<16)saveChoice()
   if(i===11&&record?.direct)colorIndex=record.g.takes.indexOf(record.t)
-  const fragment=$('#fragment')
-  fragment.hidden=!(record&&!record.direct&&!timed())||!!limit
-  if(!fragment.hidden)fragment.innerHTML='Фрагмент · '+format(record.t.seconds)+(i>=16?'　Открыть сценарий':'　Записи режима')+icon('forward')
+  $('#quickTimer').hidden=timed()
+
   const isLoading=!!loading&&playing
   if(!isLoading){
    clearTimeout(waiting);waiting=null
@@ -248,10 +226,7 @@ const room=(()=>{
   ],{duration:680,easing:'cubic-bezier(.29,.02,.2,1)'})
   a.onfinish=()=>glyph.remove()
  }
-
- // A drawer keeps a return path even when the user changes tabs, previews
- // a recording or edits a slider. Only the active view owns audio previews.
- let view=null,history=[],fromCollection=null,trial=null
+ let view=null,history=[],trial=null
  const back=$('#panelBack')
  function close(){
   stopTrial()
@@ -261,15 +236,15 @@ const room=(()=>{
   stopTrial()
   view=render
   content.replaceChildren()
-  back.hidden=!history.length&&!fromCollection
+  back.hidden=!history.length
   render()
   if(!dlg.open)dlg.showModal()
   const target=focus?.isConnected?focus:focus!==undefined&&content.querySelectorAll('button,input')[focus]
   ;(target||$('#close')).focus({preventScroll:true})
   dlg.scrollTop=scroll
  }
- function open(render,origin=null){
-  history=[];fromCollection=origin
+ function open(render){
+  history=[]
   paint(render)
  }
  function focusIndex(){return [...content.querySelectorAll('button,input')].indexOf(document.activeElement)}
@@ -282,11 +257,7 @@ const room=(()=>{
   if(history.length){
    const entry=history.pop()
    paint(entry.render,entry.focus,entry.scroll)
-  }else{
-   const origin=fromCollection
-   close()
-   origin?.()
-  }
+  }else close()
  }
  function heading(name){txt($('#panel'),name)}
  function section(label,reset){
@@ -319,12 +290,6 @@ const room=(()=>{
  function range(label,arr,k,fn,zero=0,unitName='%'){
   slider(label,arr,k,()=>{
    fn();update()
-   const heart=$('.soundName .heart')
-   if(heart){
-    const liked=findFav(snapshot())>=0
-    heart.setAttribute('aria-pressed',liked)
-    heart.title=liked?'Убрать из избранного':'В избранное'
-   }
   })
   const wrap=content.lastElementChild,input=wrap.querySelector('input')
   wrap.className='soundRange'
@@ -339,92 +304,31 @@ const room=(()=>{
   update()
   return input
  }
- function storeMotion(value){preferences.motion=value;apply()}
  function mixer(){
   const i=mainIndex()
-  heading('Настройки')
-  const title=document.createElement('div')
-  title.className='soundName'
-  const description=record&&!record.direct&&!timed()?'Фрагмент · '+format(record.t.seconds):
-   ['','Ровный пульс','Плотный низкий звук','Лёгкий ритм','Движение звука в наушниках','Объёмное звучание','Мягкие волны','Плавные переливы','Глубокий фон','Переменный ритм','','','Тихий протяжный фон','Шум дождя','Мягкое затихание','Нежная мелодия'][i]
-  title.innerHTML=(i<16?emblem(i):icon('time'))+'<strong>'+titles[i]+(description?'<small>'+description+'</small>':'')+'</strong>'
-  content.append(title)
-  if(!timed()){
-   const s=snapshot()
-   const heart=button(title,icon('favorite'),()=>{toggleFav(snapshot());repaint()})
-   heart.className='heart'
-   heart.setAttribute('aria-pressed',findFav(s)>=0)
-   heart.title=findFav(s)>=0?'Убрать из избранного':'В избранное'
-   if(matchMedia('(max-width:560px)').matches)volumeControl()
-   if(!record&&mode===0)focusControls()
-   else if(!record&&mode===4)natureControls()
-   else{
-    if(i===11)noiseControls()
-    if(record&&!(record.direct&&extended[i])&&record.g.takes.length>1){
-     choices([[false,i===11?'Один шум':'Одна запись'],[true,'Автосмена']],auto,v=>{auto=v;change()},'Смена записей')
-    }
-    range('Тембр',tone,0,()=>{if(unit?.high)filter(unit);saveChoice()},50)
-    content.lastElementChild.classList.add('temperature')
-    const ends=document.createElement('div')
-    ends.className='ends';ends.innerHTML='<span>Теплее</span><span>Светлее</span>'
-    content.append(ends)
-   }
-   if(i<16)row('Записи режима',()=>push(()=>tracks(i)),icon('forward'),'library')
-   else row('Открыть сценарий',()=>configure(i))
-  }else{
-   if(matchMedia('(max-width:560px)').matches)volumeControl()
+  heading(titles[i])
+  volumeControl()
+  if(timed()){
    row('Настроить сценарий',()=>configure(i))
    if(!finished)row('Управление сеансом',()=>push(sessionControls))
+  }else if(i===0)focusControls()
+  else if(i===10)natureControls()
+  else{
+   if(i===11)noiseControls()
+   if(record&&!extended[i]&&record.g.takes.length>1){
+    choices([[false,i===11?'Один шум':'Один вариант'],[true,'Автосмена']],auto,v=>{auto=v;change()},'Смена звучания')
+   }
   }
-  section('Воспроизведение')
-  if(!timed()){
-   row('Таймер',()=>push(timer),'<small id="timerLeft">'+(limit?format(Math.ceil(left())):'Выкл')+'</small>'+icon('forward'),'time').id='timer'
-  }
-  row('Избранное',()=>push(()=>catalog(2)),'<small>'+favs.length+'</small>'+icon('forward'),'favorite')
-  row('Фонотека',()=>push(()=>catalog(timed()?1:0)),icon('forward'),'library')
   if(!matchMedia('(max-width:560px)').matches)
    row('Мини-плеер',()=>{close();miniPlayer.open()},'<kbd>P</kbd>','mini')
-  section('Интерфейс')
-  const caption=document.createElement('div')
-  caption.textContent='Анимация';caption.className='captionSmall';content.append(caption)
-  choices([['system','Как в системе'],['on','Вкл'],['off','Выкл']],preferences.motion,storeMotion,'Анимация')
-  toggle('Скрывать управление',preferences.idle,v=>{preferences.idle=v;apply()})
-  if(preferences.idle)toggle('Оставлять время на экране',preferences.clock,v=>{preferences.clock=v;apply()})
  }
- let savedUndo
  function focusControls(){
-  choices([['recording','Запись'],['deep','Длинный сеанс']],focusProfile,v=>{focusProfile=v;change()},'Источник звука')
-  if(focusProfile==='recording'){
-   row('Остановить через 25 мин',()=>{
-    close()
-    resetClock(25,!playing||!!loading)
-    if(!playing)start()
-   },icon('time'))
-  }else{
-   section('Баланс',()=>{bands.fill(1);unit?.setMix?.();saveChoice();repaint()})
-   ;['Низкие','Средние','Высокие'].forEach((name,i)=>range(name,bands,i,()=>{unit?.setMix?.();saveChoice()},100))
-   toggle('Вступление при следующем запуске',withIntro,v=>{
-    withIntro=v
-    try{localStorage.setItem('sona.intro',v?'on':'off')}catch{}
-    saveChoice()
-   })
-   if(savedFocus?.bands?.length===3){
-    row('Мой фокус',()=>{
-     seed=savedFocus.seed;bands.splice(0,3,...savedFocus.bands)
-     close();start(savedFocus.skip,true)
-    },'<small>'+(savedFocus.at?saveDate(savedFocus.at):'')+'</small>'+icon('play'))
-   }
-   if(unit?.deep&&!loading)row(savedFocus?'Заменить сохранённый сеанс':'Сохранить как «Мой фокус»',()=>{
-    savedUndo={previous:savedFocus}
-    savedFocus={seed:unit.seed,skip:unit.skipIntro,bands:[...bands],at:Date.now()}
-    write('savedFocus',savedFocus)
-    repaint()
-   },icon('plus'))
-   if(savedUndo)row('Сохранено',()=>{
-    savedFocus=savedUndo.previous||null;savedUndo=null
-    write('savedFocus',savedFocus);repaint()
-   },'<small>Отменить</small>')
-  }
+  choices([['recording','Классика'],['deep','Длинный сеанс']],focusProfile,v=>{focusProfile=v;change()},'Источник звука')
+  if(focusProfile==='deep')toggle('Вступление при запуске',withIntro,v=>{
+   withIntro=v
+   try{localStorage.setItem('sona.intro',v?'on':'off')}catch{}
+   saveChoice()
+  })
  }
  function natureControls(){
   const adjust=()=>{if(unit?.scene===4)beds(unit).catch(()=>toast('Не удалось загрузить слой'));saveChoice()}
@@ -514,7 +418,6 @@ const room=(()=>{
    row('Вернуться к режимам',leaveToModes)
   }
  }
-
  function stopTrial(restorePlayer=true){
   if(!trial)return
   const {audio,resume,control}=trial
@@ -554,89 +457,17 @@ const room=(()=>{
   content.append(group)
   return group
  }
- function trackName(i,t,n){
-  if(i>=16)return titles[i]
-  if(i===11)return noiseName(t,n)
-  if(i===10&&n>=7)return t.label
-  const name=t.label.replace(/^(Rise|Peak|Rest|Flow|Fall|Deep|Wind Down) · /,'')
-  return /^(Смена варианта|Перезагрузка|Повторный вход|Повторный пуск)$/.test(name)?'Вариант '+pad(n+1):name
- }
- function track(i,n){
-  const t=groups[i].takes[n],s=choice(i,t)
-  const el=trackRow(t,trackName(i,t,n),()=>{
-   stopTrial(false)
-   close()
-   restore(s,true)
-  },'<small>'+format(t.seconds)+'</small>')
-  if(record?.t===t)el.classList.add('currentTrack')
-  const like=button(el,icon('favorite'),()=>{
-   toggleFav(s)
-   liked()
-  })
-  function liked(){
-   like.setAttribute('aria-pressed',findFav(s)>=0)
-   like.title=findFav(s)>=0?'Убрать из избранного':'В избранное'
-  }
-  like.className='heart'
-  liked()
-  const more=button(el,icon('info'),()=>push(()=>{
-   heading('О записи')
-   section(titles[i])
-   textLine(groups[i].name+' · Endel')
-   textLine(pad(t.n)+' · '+t.label+' · '+format(t.seconds))
-   if(t.similar)textLine('Похожие фрагменты · '+t.similar)
-   if(i>=16)row('Открыть сценарий',()=>configure(i))
-  }))
-  more.title='Сведения о записи'
- }
- function tracks(i){
-  heading(titles[i])
-  textLine('Кнопка воспроизведения включает пробу. Нажмите на название, чтобы выбрать запись.')
-  groups[i].takes.forEach((t,n)=>track(i,n))
- }
- function catalog(tab){
-  heading('Фонотека')
-  choices([[0,'Режимы'],[1,'Фрагменты'],[2,'Избранное']],tab,v=>{view=()=>catalog(v)},'Раздел фонотеки')
-  if(tab===1){
-   textLine('Фрагменты сценариев. Прослушайте запись или откройте полный сценарий в сведениях.')
-   for(const s of scenarioSections){
-    section(s.name);s.ids.forEach(i=>track(i,0))
-   }
-  }else if(tab===2){
-   if(!favs.length)textLine('Нажмите на сердце рядом с названием в настройках или фонотеке. Здесь появятся ваши звуки и миксы.')
-   favs.filter(valid).forEach(s=>{
-    const group=document.createElement('div')
-    group.className='trackRow favoriteRow'
-    const t=groups[s.i].takes.find(t=>t.file===s.file)
-    const label=!s.direct&&t?trackName(s.i,t,t.n-1):s.i===10?'Микс':s.i===0&&s.focusProfile==='deep'?'Длинный сеанс':'Звучание'
-    const apply=button(group,icon('play')+'<span>'+titles[s.i]+'<small>'+label+' · '+saveDate(s.at)+'</small></span>',()=>{
-     close();restore(s,true)
-    })
-    apply.className='trackTitle'
-    const like=button(group,icon('favorite'),()=>{toggleFav(s);repaint()})
-    like.className='heart';like.title='Убрать из избранного'
-    like.setAttribute('aria-pressed','true')
-    content.append(group)
-   })
-  }else{
-   for(const i of [0,1,2,3,6,7,8,9,10,11,4,5,12,13,14,15]){
-    const el=row(titles[i],()=>push(()=>tracks(i)),'<small>'+groups[i].takes.length+'</small>'+icon('forward'))
-    el.insertAdjacentHTML('afterbegin',emblem(i))
-   }
-  }
- }
- function library(origin){open(()=>catalog(1),origin)}
  function init(params){
   apply()
   media.addEventListener('change',apply)
-  $('#mixer').onclick=()=>{savedUndo=null;open(mixer)}
+  $('#mixer').onclick=()=>open(mixer)
   $('#close').onclick=close
   back.onclick=pop
   dlg.oncancel=e=>{e.preventDefault();pop()}
   dlg.addEventListener('close',()=>{if(!dlg.open)stopTrial()})
   $('#again').onclick=()=>browse(true)
   $('#backModes').onclick=leaveToModes
-  $('#fragment').onclick=()=>record.i>=16?configure(record.i):open(()=>tracks(mainIndex()))
+  $('#quickTimer').onclick=()=>open(timer)
   timeline.onclick=()=>open(timed()?sessionControls:timer)
   $('#problem button').onclick=()=>play.click()
   const volume=$('#vol')
@@ -665,10 +496,7 @@ const room=(()=>{
    if(timed())return
    const old=snapshot(),id=mainIndex()
    firstFile=null
-   if(record&&!record.direct){
-    const {g,t,i}=record
-    restore(choice(i,g.takes[(g.takes.indexOf(t)+1)%g.takes.length]),true)
-   }else vary()
+   vary()
    if(!still)canvas.animate([{filter:'brightness(1)'},{filter:'brightness(1.65)',offset:.32},{filter:'brightness(1)'}],{duration:830})
    action(id===10?'Новый микс':id===0&&old.focusProfile==='recording'?'Фокус · длинный сеанс':'Новый вариант','Вернуть',()=>restore(old))
   }
@@ -679,5 +507,5 @@ const room=(()=>{
   window.addEventListener('pagehide',()=>{remember();saveChoice()})
  }
  return {init,sync,progress,beforeSession,remember,returnBar,resize,duration,saveDuration,elapsed,left,icon,clearAction,
-  launchGlyph,library,close,firstTake,failed,hideIdle:()=>preferences.idle}
+  launchGlyph,close,firstTake,failed}
 })()

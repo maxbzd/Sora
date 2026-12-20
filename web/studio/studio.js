@@ -78,7 +78,7 @@ function show(){
   $('#subtitle').append(elapsed);updateElapsed()
  }
  $$('#quick button').forEach((b,i)=>b.setAttribute('aria-pressed',!record&&i===mode))
- $('#library').classList.toggle('active',!!record&&!record.direct&&!timed())
+ $('#library')?.classList.toggle('active',!!record&&!record.direct&&!timed())
  if($('#scenarios'))$('#allModes').setAttribute('aria-pressed',!timed()&&(!record||!!record.direct))
  $('#scenarios')?.setAttribute('aria-pressed',timed())
  updateProgress()
@@ -479,7 +479,7 @@ function catalog(scenario=false){
  textLine(scenario?'Фрагменты сценариев. Нажми на название для прослушивания.':'Выбери режим и запись. Чтобы вернуться к сеансу, выбери режим на главном экране.')
  groups.forEach((g,i)=>{if(g.scenario===scenario)button(content,g.name+'<small>'+(scenario?format(g.takes[0].seconds):g.takes.length+'　›')+'</small>',()=>scenario?choose(i,0):takes(i),record?.i===i)})
 }
-$('#library').onclick=()=>catalog(record?.g.scenario)
+if($('#library'))$('#library').onclick=()=>catalog(record?.g.scenario)
 const timerControl=document.createElement('button')
 timerControl.id='timer'
 timerControl.innerHTML='<span id="time">Таймер</span>'+svg('chevron')

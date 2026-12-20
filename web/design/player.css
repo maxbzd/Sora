@@ -47,14 +47,12 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
 #collection::backdrop{background:#0009;backdrop-filter:blur(9px)}
 .collectionHead{display:flex;align-items:center;gap:18px;min-height:clamp(74px,10.5vh,98px);position:sticky;top:0;background:#080808;z-index:1}
 .collectionHead h2{margin-right:auto;font:500 clamp(24px,2.2vw,32px)/1.2 Manrope,sans-serif;letter-spacing:-.045em}
-#library{padding:0;color:#b6b6b6;font-size:14px;gap:9px}
-#library svg{display:block;width:18px;height:18px}
 #dismiss,.collectionHead .return{padding:0;color:#ccc}
 #dismiss{margin-right:-10px;background:#ffffff0b}
 #dismiss svg{width:22px;height:22px;stroke-width:1.4}
 .collectionHead .return{margin:0 -14px 0 -11px}
 .collectionHead .return svg{transform:rotate(90deg)}
-#library:hover,#dismiss:hover,.collectionHead .return:hover{color:white}
+#dismiss:hover,.collectionHead .return:hover{color:white}
 #dismiss:hover,.collectionHead .return:hover{background:#ffffff10}
 .sessions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(32px,4.2vw,60px)}
 .sceneArt{
@@ -94,9 +92,6 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
  .scoreGallery button{font-size:clamp(13px,3.6vw,16px);gap:6px;padding:8px 0 16px}
  .scoreGallery canvas{height:clamp(70px,21vw,120px)}
 }
-@media(max-width:389px){
- #collection:has(.scoreGallery) #library{display:none}
-}
 /* Five drawings share the same optical centres as the six-drawing sections. */
 @media(min-width:900px){
  .sleepGallery{grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -105,9 +100,6 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
 }
 @media(max-width:899px){
  .sleepGallery button:last-child{grid-column:1/-1;justify-self:center;width:calc(50% - 3px)}
-}
-@media(max-width:475px){
- #collection:has(.sleepGallery) #library{display:none}
 }
 .planIntro .sceneArt{height:auto;max-height:174px}
 .planIntro h3{font-size:clamp(25px,2.45vw,36px);font-weight:400;letter-spacing:-.04em;color:white;margin:20px 0 0;text-wrap:balance}
@@ -145,8 +137,6 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
  #collection{width:100vw;max-width:100vw;max-height:94dvh;inset:auto 0 0;border-radius:22px 22px 0 0;border-width:1px 0 0;padding-bottom:max(26px,env(safe-area-inset-bottom))}
  .collectionHead{gap:10px;min-height:66px}
  .collectionHead h2{font-size:21px}
- #library{font-size:13px}
- #library svg{display:none}
  .collectionHead .return{margin-right:-8px}
  .sessions h3{font-size:17px}
  .sessions button{min-height:46px}

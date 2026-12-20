@@ -130,13 +130,13 @@ window.moonLake=(()=>{
   const elapsed=t
   if(identity!==12||t===0&&trail.length&&trail.at(-1).time>0)trail.length=0
   if(still)t=6.4
-  const w=width,h=height,R=Math.min(h*.097,w*.128),sky=h*waterline()
+  const w=width,h=height,R=Math.min(h*.097,w*.128)*(1+.17*expansion),sky=h*waterline()
   const u=(t%14)*18/14,cycle=Math.floor(t/14),side=cycle%2?-1:1
   const tide=t%42
   const sink=ease((tide-37)/2.5)*ease((42-tide)/2.5)
   const rise=ease(t/3.9)
   const x=travel[12]*Math.min(w*.32,h*.32)-side*Math.max(0,R*1.26-w*.082)*ease(u/5)*ease((17-u)/5)
-  const y=sky-R*1.08-(Math.min(h*.15,R*1.94)-R*1.08)*rise+R*.037*sin(t*.37)+R*3.08*sink
+  const y=sky-R*1.08-(Math.min(h*(.15+.023*expansion),R*1.94)-R*1.08)*rise+R*.037*sin(t*.37)+R*3.08*sink
   pen.setTransform(dpr,0,0,dpr,w*dpr/2,0)
   pen.strokeStyle=pen.fillStyle='#fff'
   function dash(x,y,len,thick,a){

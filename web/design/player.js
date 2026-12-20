@@ -84,7 +84,6 @@
  const back=shelf.querySelector('.return')
  function sessions(){
   $('#collectionTitle').textContent='Сценарии'
-  $('#library').hidden=false
   back.hidden=true
   back.onclick=null
   picks.replaceChildren()
@@ -162,7 +161,6 @@
  function scoreGallery(section){
   $('#collectionTitle').textContent=section.name
   back.hidden=false
-  $('#library').hidden=true
   back.onclick=()=>{sessions();focusRow()}
   picks.innerHTML='<div class="scoreGallery '+section.key+'Gallery"></div>'
   const gallery=picks.firstElementChild
@@ -210,7 +208,6 @@
  function plan(i,returnTo=sessions){
   const editing=timed()&&record.i===i&&!finished
   $('#collectionTitle').textContent=editing?'Текущий сеанс':'Сценарии'
-  $('#library').hidden=true
   back.hidden=false
   const type=stageOf(i)
   const desc={work:'Плавный вход в работу и тихое завершение',sleep:'К концу сеанса звук станет тише',rest:'Мягкое начало и постепенное затихание',rise:'Громкость постепенно нарастает'}
@@ -300,11 +297,6 @@
   const b=shelf.getBoundingClientRect()
   if(e.target===shelf&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))shelf.close()
  }
- $('#library').onclick=()=>{
-  const scroll=shelf.scrollTop
-  shelf.close()
-  room.library(()=>{browseSounds();shelf.scrollTop=scroll;$('#library').focus({preventScroll:true})})
- }
  function step(dir){
   if(timed()||document.body.classList.contains('cinema'))return
   const i=sequence.indexOf(mainIndex())
@@ -378,7 +370,7 @@
 // full-screen button. Leave a pre-existing full-screen session intact.
 ;(()=>{
  const enter=$('#cinema'),back=$('#restore'),body=document.body
- const controls=document.querySelectorAll('header,footer,#current,#ribbon,#progress,#fragment,#afterSession,#problem')
+ const controls=document.querySelectorAll('header,footer,#current,#ribbon,#progress,#afterSession,#problem')
  let timer
  function reveal(){
   body.classList.add('hint')

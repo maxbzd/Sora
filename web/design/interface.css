@@ -23,14 +23,14 @@
 #exitHint{top:auto;bottom:5%;font-size:13px;pointer-events:none;animation:hintExit 1.88s both}
 @keyframes hintExit{0%,100%{opacity:0}20%,79%{opacity:1}}
 #restore{z-index:8}
-.cinema :is(#fragment,#afterSession,#problem){opacity:0;visibility:hidden;pointer-events:none}
-.listening :is(.logo,.tools,.transport,.volume,#ribbon,#current,#allModes,#afterSession,#fragment),.listening:not(.keepTime) #progress{pointer-events:none;opacity:0;transition:opacity 1s}
+.cinema :is(#afterSession,#problem){opacity:0;visibility:hidden;pointer-events:none}
+.listening :is(.logo,.tools,.transport,.volume,#ribbon,#current,#allModes,#afterSession),.listening:not(.keepTime) #progress{pointer-events:none;opacity:0;transition:opacity 1s}
 .listening #space{cursor:none}
-#progress,#fragment,#afterSession{position:absolute;z-index:4;left:50%;top:calc(min(77%,100% - var(--base) - 31px) - 66px);width:max-content;max-width:96vw;margin:0;transform:translate(-50%,-50%);transition:opacity .42s,color .25s;padding:0 10px;gap:6px;font-size:13px;color:#bdbdbd}
-#fragment svg,#progress svg{height:15px;width:15px}
+#progress,#afterSession{position:absolute;z-index:4;left:50%;top:calc(min(77%,100% - var(--base) - 31px) - 66px);width:max-content;max-width:96vw;margin:0;transform:translate(-50%,-50%);transition:opacity .42s,color .25s;padding:0 10px;gap:6px;font-size:13px;color:#bdbdbd}
+#progress svg{height:15px;width:15px}
 #progress{display:flex;flex-direction:column;gap:12px;min-height:36px;line-height:1.45;font-variant-numeric:tabular-nums}
 #progress:after{display:none}
-#fragment:hover,#progress:hover,#afterSession button:hover{color:white}
+#progress:hover,#afterSession button:hover{color:white}
 .clockFace,.clockFace i{display:flex;align-items:center;gap:8px;justify-content:center}
 .clockFace i{color:#999}
 #progress .track,#progress .stages{display:none}
@@ -98,11 +98,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
  #current{font-size:22px;top:59%}
  #ribbon{top:min(74%,calc(100% - var(--base) - 30px))}
  #modeHint{top:calc(100% - 8px)}
- #progress,#fragment{top:calc(min(74%,100% - var(--base) - 30px) - 58px)}
+ #progress{top:calc(min(74%,100% - var(--base) - 30px) - 58px)}
 }
 @media(max-width:560px) and (orientation:portrait){
  #current,.inSession #current{top:55%;font-size:21px}
- #progress,#fragment{top:64%}
+ #progress{top:64%}
  .inSession #progress{width:95vw;top:72%}
  .inSession #progress .stages{font-size:clamp(10px,3.15vw,13px)}
  #volumePct,#next:before{display:none}
@@ -114,7 +114,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 }
 @media(max-height:700px){
  #current{top:55%}
- #progress,#fragment{top:62%}
+ #progress{top:62%}
  #ribbon{top:74%}
  #modes{height:60px}
  #modes i{bottom:4px}
@@ -127,7 +127,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @media(max-height:555px){
  #current,.inSession #current{top:48%;font-size:19px}
  #stageBounds,#space{bottom:56%}
- #progress,#fragment{top:56%}
+ #progress{top:56%}
  #ribbon{top:69%}
  .inSession #progress{top:68%;gap:8px}
  .complete #progress{top:61%}
@@ -139,15 +139,15 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
  .planIntro p{display:none}
 }
 
-/* One surface and one hierarchy across sound, timer, recordings and favorites. */
+/* Compact sound and timer panels. */
 dialog:not(#collection){
- inset:0 0 0 auto;margin:0;width:min(466px,100%);height:100dvh;max-height:100dvh;max-width:100%;
- background:var(--ash);color:#f5f5f5;filter:none;padding:0 32px 36px;border:0;border-left:1px solid #222;border-radius:0;
+ inset:calc(var(--top) / 2 + 34px) var(--edgeX) auto auto;margin:0;width:min(400px,94vw);height:fit-content;max-height:calc(100dvh - var(--top) / 2 - 52px);max-width:100%;
+ background:var(--ash);color:#f5f5f5;filter:none;padding:0 24px 22px;border:1px solid #282828;border-radius:23px;
  scroll-padding:92px 0 36px;scrollbar-color:#434343 transparent;box-shadow:-28px 0 90px #0008
 }
-dialog:not(#collection)::backdrop{background:#0008;backdrop-filter:blur(7px)}
+dialog:not(#collection)::backdrop{background:#0005;backdrop-filter:blur(4px)}
 dialog:not(#collection) .head{gap:10px;justify-content:start;padding:22px 0 18px;background:var(--ash);z-index:3}
-#panel{font-size:clamp(22px,2.1vw,29px);letter-spacing:-.04em;font-weight:500;line-height:1.15}
+#panel{font-size:clamp(21px,1.75vw,25px);letter-spacing:-.04em;font-weight:500;line-height:1.15}
 #close{margin-left:auto;margin-right:-6px;background:#ffffff0a;color:#ccc;padding:0}
 #panelBack{margin-left:-12px;padding:0}
 #panelBack svg{transform:rotate(90deg)}
@@ -162,17 +162,12 @@ dialog:not(#collection) .head{gap:10px;justify-content:start;padding:22px 0 18px
 #content .roomRow svg:last-child{width:16px;color:#aaa}
 #content .roomRow :is(kbd,small){margin:0;font-size:13px;color:#aaa;font-variant-numeric:tabular-nums}
 #content kbd{font:inherit;font-size:12px;border:1px solid #363636;border-radius:6px;padding:2px 7px}
-.soundName,.sessionLeft{display:flex;align-items:center;gap:12px;margin:4px 0 17px;padding-left:5px;font-size:20px;letter-spacing:-.035em}
-.soundName strong{font-weight:450}
-.soundName .glyph{height:29px;width:29px;stroke-width:1.9}
+.sessionLeft{display:flex;align-items:center;gap:12px;margin:4px 0 17px;padding-left:5px;font-size:20px;letter-spacing:-.035em}
 .sessionLeft{justify-content:space-between;padding:4px 6px 12px;border-bottom:1px solid var(--faint)}
 #sessionLeft{font-size:15px;color:#aaa;font-variant-numeric:tabular-nums;white-space:nowrap}
-#content :is(.heart,.audition,.trackRow button:not(.trackTitle)){
+#content :is(.audition,.trackRow button:not(.trackTitle)){
  width:40px;min-width:40px;min-height:40px;justify-content:center;padding:0;border-radius:50%;color:#aaa
 }
-#content .heart{margin-left:auto}
-#content .heart svg{width:19px;height:19px}
-#content .heart[aria-pressed=true] svg{fill:#fff;color:#fff}
 #content .divider{
  display:flex;align-items:center;justify-content:space-between;margin:19px 0 7px;border-top:1px solid var(--faint);
  padding:21px 8px 3px;color:#a6a6a6;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase
@@ -185,7 +180,6 @@ dialog:not(#collection) .head{gap:10px;justify-content:start;padding:22px 0 18px
 }
 #content .choices button[aria-pressed=true]{background:#333;box-shadow:inset 0 0 0 1px #ffffff0a;color:white}
 #content .choices button:hover{color:white}
-#content .captionSmall{margin:14px 8px 12px}
 #content .toggle{flex:none;display:block;width:36px;height:21px;border-radius:20px;background:#343434;padding:3px;transition:background .25s}
 #content .toggle:after{content:"";display:block;width:15px;height:15px;border-radius:50%;background:#eee;transition:translate .24s,background .24s}
 #content [aria-checked=true] .toggle{background:#eee}
@@ -193,9 +187,6 @@ dialog:not(#collection) .head{gap:10px;justify-content:start;padding:22px 0 18px
 #content .soundRange{font-size:15px;display:grid;grid-template-columns:minmax(78px,1fr) 47% 44px;gap:10px;padding-inline:8px}
 #content .soundRange input{width:100%;min-width:0}
 #content .soundRange output{text-align:right;font-size:12px;color:#aaa;font-variant-numeric:tabular-nums}
-#content .temperature{position:relative}
-#content .temperature:before{content:"";position:absolute;right:calc(23.5% + 58px);height:8px;width:1px;background:#bbb;pointer-events:none}
-.ends{display:flex;justify-content:space-between;font-size:11px;color:#aaa;margin:-6px 62px 13px auto;width:calc(47% - 8px)}
 #content .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:0 0 20px}
 #content .chips button{font-size:13px;min-height:44px;color:#ccc;background:#ffffff07}
 #content .chips .active{background:#ffffff19;color:white;box-shadow:inset 0 0 0 1px #ffffff42}
@@ -214,8 +205,7 @@ dialog:not(#collection) .head{gap:10px;justify-content:start;padding:22px 0 18px
 #content .audition[aria-pressed=true]{background:#fff;color:#000}
 #content .trackTitle[aria-pressed=true]{color:white}
 #content .trackTitle[aria-pressed=true] svg{color:white;width:18px}
-#content .favoriteRow .trackTitle{font-size:16px;padding:11px 8px}
-@keyframes drawerIn{from{opacity:0;translate:24px 0}}
+@keyframes drawerIn{from{opacity:0;translate:0 -8px}}
 @keyframes sheetIn{from{opacity:0;translate:0 18px}}
 body:not(.reduce) dialog[open]:not(#collection){animation:drawerIn .26s ease-out}
 @media(max-width:600px){
@@ -225,19 +215,15 @@ body:not(.reduce) dialog[open]:not(#collection){animation:drawerIn .26s ease-out
  #content .divider{margin-top:16px;padding-top:16px}
  #content .choices button{font-size:13px}
  #content .soundRange{grid-template-columns:minmax(76px,1fr) 42% 39px;gap:8px;font-size:14px}
- .ends{margin-right:55px;width:calc(42% - 7px)}
- #content .temperature:before{right:calc(21% + 52px)}
  #content .chips button{font-size:12px;gap:2px}
- .soundName,.sessionLeft{font-size:18px}
+ .sessionLeft{font-size:18px}
  #content .trackRow .trackTitle{font-size:13px}
  .trackRow{gap:0}
- #content :is(.heart,.audition,.trackRow button:not(.trackTitle)){width:38px;min-width:38px}
+ #content :is(.audition,.trackRow button:not(.trackTitle)){width:38px;min-width:38px}
 }
 body.reduce :is(button,.ink,.sceneArt,.toggle,.toggle:after,.track i){animation:none!important;transition:none!important}
-.soundName strong small{display:block;color:#aaa;letter-spacing:-.01em;font-size:13px;font-weight:400;line-height:1.6;margin-top:3px}
 #content .primary{text-align:center}
 #content .primary:focus-visible{background:#e5e5e5;color:black}
-#content #timer svg{transform:none}
 .stages span.active{background:none}
 #content .choices[aria-label="Смена записей"] [aria-pressed=true]:before{content:"✓";margin-right:6px}
 #content .roomRow .toggle{flex-shrink:0}
@@ -257,11 +243,16 @@ body.reduce :is(button,.ink,.sceneArt,.toggle,.toggle:after,.track i){animation:
 }
 @media(max-width:600px){
  #afterSession button{font-size:13px;padding-inline:11px}
- #content .soundName strong small{font-size:12px}
  .sessionLeft{font-size:16px}
 }
 @media(max-height:420px){
- #progress:not(.inSession #progress),#fragment{min-height:24px}
+ body:not(.inSession) #progress{min-height:24px}
  .inSession #progress{gap:5px}
  #modeHint{font-size:11px}
 }
+#quickTimer.running{background:#ffffff14;color:white}
+#quickTimer.running:after{content:"";position:absolute;bottom:4px;width:3px;height:3px;border-radius:50%;background:white}
+#quickTimer{position:relative}
+#content .soundRange{margin:5px 0 16px}
+#content .roomRow:has(kbd){border-top:1px solid var(--faint);margin-top:10px;padding-top:18px;border-radius:0}
+@media(max-width:380px){.tools{gap:0}.tools button{width:40px;min-width:40px}}

@@ -1,4 +1,4 @@
-"""Check animation cadence, visible mix button and fixed framing in cinema."""
+"""Check animation cadence, visible mix button and adaptive framing in cinema."""
 import sys
 from playwright.sync_api import sync_playwright
 url=sys.argv[1] if len(sys.argv)>1 else 'http://localhost:3000/design/'
@@ -22,6 +22,10 @@ with sync_playwright() as pw:
     p.keyboard.press('h')
     p.wait_for_function('immersion===1')
     assert p.evaluate('r')==scale
+    assert p.evaluate('sceneScale(5)>1.25 && sceneScale(16)>1.15 && sceneScale(13)===1')
+    p.keyboard.press('h')
+    p.wait_for_function('immersion===0 && expansion===0')
+    assert p.evaluate('sceneScale(5)===1 && sceneScale(16)===1')
     assert not errors,errors
     p.add_init_script("window.requestAnimationFrame=()=>0")
     p.goto(url+'?mode=12')

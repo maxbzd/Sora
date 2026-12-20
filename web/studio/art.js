@@ -20,7 +20,20 @@ light.putImageData(pixels,0,0)
 // Keep the drawing scale independent from the full-window gesture surface.
 const bounds=$('#stageBounds')||space
 let lastNoise=null
-let immersion=0,frostLimit=0
+let immersion=0,frostLimit=0,expansion=0
+// Extra room around each drawing when the transport disappears. The meadow,
+// rain, frost and game already expand in their own drawing coordinates.
+const growth=[.12,.15,.16,0,.29,.29,0,.1,0,0,0,.12,0,0,.1,.15]
+function sceneScale(i){
+ if(!expansion)return 1
+ const gain=growth[i]??(i===32?0:.22)
+ // Panoramas have a separate horizontal fit. Preserve their outer edges
+ // on narrow screens and leave room for the full height of compact scores.
+ const room=width/Math.max(1,r)
+ const span=i===2?3.85:i===4?1.12:i===5?1.08:i===7?1.55:i===15?1.75:2.6
+ const cap=i===1||i===11?gain:Math.max(0,.466*room/span-1)
+ return 1+Math.min(gain,cap)*expansion
+}
 function size(){
  width=innerWidth;height=innerHeight
  const b=bounds.getBoundingClientRect()
@@ -132,6 +145,7 @@ function render(now,mirror=false){
  if(resizePending){resizePending=false;size()}
  const id=mainIndex(), active=playing&&unit
  const cinema=+(document.body.classList.contains("cinema")||document.body.classList.contains("listening")&&!document.body.classList.contains("keepTime"))
+ const target=window.sonaStage ? (cinema ? 1 : document.fullscreenElement ? .28 : 0) : 0
  if(sessionArt[id]&&record!==sceneRecord){
   clocks[id]=record?.offset||0
   if(id===18)focusDuration=timed()?record.minutes*60:0
@@ -139,7 +153,7 @@ function render(now,mirror=false){
  }
  sceneRecord=record
  if(id===11&&record?.t!==lastNoise){lastNoise=record?.t;frame=-1}
- if(immersion===cinema&&frame===shape&&identity===id&&still===wasStill&&
+ if(expansion===target&&immersion===cinema&&frame===shape&&identity===id&&still===wasStill&&
     (still||(!active&&energy===0&&weights[id]===1&&entrance>=2))){
   last=now;debt=0;cadence=0
   return
@@ -160,6 +174,7 @@ function render(now,mirror=false){
  frame=shape;identity=id;wasStill=still
  const ease=(a,b,k)=>still||Math.abs(a-b)<.001?b:b+(a-b)*exp(-dt*k)
  immersion=still?cinema:Math.min(1,Math.max(0,immersion+(cinema?1:-1)*dt/.84))
+ expansion=ease(expansion,target,4.8)
  energy=ease(energy,active?1:0,active?3.6:5)
  for(let i=0;i<weights.length;i++)weights[i]=ease(weights[i],+(id===i),5)
  if(analysis&&active&&!still)analysis.getByteFrequencyData(freq)
@@ -194,7 +209,7 @@ function render(now,mirror=false){
   if(window.sonaStage&&sessionArt[i]&&i===id)opacity*=.18+.82*lastLight
   pen.save()
   const locked=sessionArt[i]||i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13||i===14||i===15
-  const zoom=locked?1:.83+.15*energy+(i===0?0:.025*f0)
+  const zoom=sceneScale(i)*(locked?1:.83+.15*energy+(i===0?0:.025*f0))
   if(travel[i])pen.translate(travel[i]*Math.min(1.65,width*.32/r),0)
   pen.scale(zoom,zoom)
   // Let ordinary scenes come to rest over the output ramp without altering
@@ -1582,7 +1597,7 @@ const pictures=(()=>{
   }
   const time=t+sync
   const px=Math.max(1,r/220)/r
-  const W=Math.min(width*.48/r,3.85)
+  const W=Math.min(width*.48/(r*sceneScale(2)),3.85)
   const H=1.22
   // The cross-section changes from a gallery to a faceted vault to an
   // arcade. Delay the change along the viewing axis, keeping both spans.
