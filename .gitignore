@@ -10,3 +10,6 @@ __pycache__/
 /playing.jpg
 /scratch/
 .DS_Store
+
+# Private blind work sessions, built locally.
+/web/trial/*.mp3

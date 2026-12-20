@@ -418,6 +418,39 @@ function deepMix(u){
 }
 // Rotate through actual takes across reloads. Keep the phrase selection separate
 // from the main PRNG so that older saved seeds still replay the same plan.
+// Count ordered transitions, not just individual takes. Persist only when
+// the incoming audio actually starts, never on download or while paused.
+class HeardPairs {
+ constructor(size,key,previous=[]){
+  this.size=size
+  this.limit=size>32?432:size*4
+  this.key=key
+  this.last=null
+  if(key){
+   try{previous=JSON.parse(localStorage.getItem(key))}catch{}
+  }
+  this.ids=Array.isArray(previous)?previous.slice(-this.limit).filter(id=>
+   Number.isInteger(id)&&id>=0&&id<size*size):[]
+  this.counts=new Map()
+  for(const id of this.ids)this.counts.set(id,(this.counts.get(id)||0)+1)
+ }
+ count(a,b){return a==null?0:this.counts.get(a*this.size+b)||0}
+ hear(i){
+  if(this.last===i)return
+  if(this.last!==null){
+   const id=this.last*this.size+i
+   this.ids.push(id)
+   this.counts.set(id,(this.counts.get(id)||0)+1)
+   if(this.ids.length>this.limit){
+    const old=this.ids.shift()
+    this.counts.set(old,this.counts.get(old)-1)
+   }
+   if(this.key)try{localStorage.setItem(this.key,JSON.stringify(this.ids))}catch{}
+  }
+  this.last=i
+ }
+ copy(){return new HeardPairs(this.size,null,this.ids)}
+}
 let recentStarts={}
 function freshFocus(skip){
  try{recentStarts=JSON.parse(localStorage.getItem('sona.starts.v2'))||{}}catch{}
@@ -432,14 +465,31 @@ function freshFocus(skip){
  const lead=skip?0:focusEntry(opening,5).span-6
  // Rotate the approved continuations independently for each opening.
  const history=Array.isArray(recentStarts['after'+opening])?recentStarts['after'+opening]:[]
- let best,score=Infinity
+ const heard=new HeardPairs(deepBank.length,'sona.focus.pairs.v1')
+ const lastHour=new Set(heard.ids.slice(-70))
+ let best,score=Infinity,trials=0
  for(let n=0;n<64;n++){
   const seed=1+random(2147483646)
-  const first=new FocusPlan(seed,deepBank,joinErrors,opening,5,lead).next().file
-  const cost=32*(first===unit?.current?.file)+16*(first===recentStarts.first)
+  const candidate=new FocusPlan(seed,deepBank,joinErrors,opening,5,lead)
+  const first=candidate.next().file
+  let cost=32*(first===unit?.current?.file)+16*(first===recentStarts.first)
    +(skip?0:history.reduce((sum,file,i)=>sum+(first===file?6-i:0),0))
+  // Choose between complete, unmodified v5 plans. A saved seed therefore
+  // sounds the same with any history. Intro rotation takes priority.
+  if(cost>=score)continue
+  if(heard.ids.length&&trials<8){
+   let last=deepBank.indexOf(candidate.history[0]),repeats=0
+   for(let k=1;k<72;k++){
+    const index=deepBank.indexOf(candidate.next())
+    const recent=lastHour.has(last*deepBank.length+index)
+    repeats+=(2*recent+Math.min(2,heard.count(last,index)))*(k<36?2:1)
+    last=index
+   }
+   cost+=repeats/512
+   trials++
+  }else if(heard.ids.length&&cost>=Math.floor(score))continue
   if(cost<score){score=cost;best={seed,opening,skip,first,version:5}}
-  if(!cost)break
+  if(!cost||trials>=8&&score<1)break
  }
  return best
 }
@@ -487,7 +537,7 @@ async function loadTable(name,signal,install){
  loadedTables.add(name)
 }
 async function compressedTable(name,signal){
- const url='long/data/'+name+'.bin?v=69'
+ const url='long/data/'+name+'.bin?v='+(name==='focus'?74:69)
  const response=await fetch(url,{signal})
  if(!response.ok)throw Error('Не удалось загрузить '+name)
  const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
@@ -524,6 +574,7 @@ async function deepStart(u,session,signal){
  u.deep=true;u.seed=seed;u.skipIntro=skip;u.opening=opening;u.route=route
  deepMix(u)
  const active=()=>!u.dead&&revision===u.serial
+ const played=new HeardPairs(deepBank.length,'sona.focus.pairs.v1')
  const first=plan.next()
  const start=skip?null:await readLead(entry,signal).catch(()=>{
   if(active())toast('Вступление недоступно. Начинаем с основной части')
@@ -585,6 +636,7 @@ async function deepStart(u,session,signal){
    cue.disconnect();u.sources=u.sources.filter(x=>x!==cue)
    if(!active())return
    u.current=item
+   played.hear(deepBank.indexOf(item))
    u.part=item.state===0||item.state===5?'Глубина':'Движение'
    show()
    // A failed download must not advance the plan past an unplayed clip.
@@ -631,7 +683,8 @@ async function deepStart(u,session,signal){
 // Plan a rotation using the measured joins. Relax has fewer compatible
 // neighbours, so leave a wider choice at the start of each new rotation.
 class FlowPlan {
- constructor(items,history=[],random=Math.random){
+ constructor(items,history=[],random=Math.random,heard=new HeardPairs(items.length)){
+  this.heard=heard.copy()
   this.items=items
   this.relax=items[0].channel===7
   this.window=this.relax?9:items[0].channel===9?12:items.length===12?8:2
@@ -653,7 +706,8 @@ class FlowPlan {
      // Relax also measures the level and note distribution at both ends.
      const [error,,cost=error]=from?.joins[i]||[0]
      if(this.relax?error>.9||cost>1.4:error>1.3)continue
-     options.push({i,score:cost+this.random()*.8})
+     const seen=this.relax||items[0].channel===9?this.heard.count(recent.at(-1),i):0
+     options.push({i,score:cost+this.random()*.8+.32*Math.min(seen,2)})
     }
     for(const {i} of options.sort((a,b)=>a.score-b.score)){
      route.push(i)
@@ -666,6 +720,7 @@ class FlowPlan {
    this.queue=route
   }
   const index=this.queue.shift()
+  this.heard.hear(index)
   history.push(index)
   if(history.length>this.window)history.shift()
   return items[index]
@@ -674,7 +729,8 @@ class FlowPlan {
 // Sleep progresses in one direction. Only the quiet final section rotates.
 // Keep the actual Endel onset on the first visit, then vary the opening.
 class SleepPlan {
- constructor(items,history=[],random=Math.random){
+ constructor(items,history=[],random=Math.random,heard=new HeardPairs(items.length)){
+  this.heard=heard.copy()
   this.items=items
   this.random=random
   this.window=6
@@ -698,9 +754,11 @@ class SleepPlan {
    const [error,,cost]=previous===null?[0,0,0]:items[previous].joins[i]
    // Start the night on a gentle transition. Prefer complementary colours
    // while allowing a different order on each pass.
-   return {i,score:cost+this.random()*.55+(error>.85?2:0)}
+   const seen=this.heard.count(previous,i)
+   return {i,score:cost+this.random()*.55+(error>.85?2:0)+.22*Math.min(seen,3)}
   })
   const index=choices.sort((a,b)=>a.score-b.score)[0].i
+  this.heard.hear(index)
   this.previous=index
   this.recent=[...this.recent,index].slice(-this.window)
   this.remaining.splice(this.remaining.indexOf(index),1)
@@ -732,7 +790,9 @@ async function landscape(u,items,signal){
  // Sleep only consults the transition matrix from the second clip on.
  if(!sleep)await loadMode(items,signal)
  if(!active())return
- const plan=sleep?new SleepPlan(items,history):new FlowPlan(items,history)
+ const played=new HeardPairs(items.length,(sleep||flow||relax)?historyKey+'.pairs':null)
+ const Planner=sleep?SleepPlan:FlowPlan
+ const plan=new Planner(items,history,Math.random,played)
  const first=plan.next()
  const [take]=await Promise.all([readLead(first,signal),sleep?loadMode(items,signal):null])
  if(!active())return
@@ -769,7 +829,8 @@ async function landscape(u,items,signal){
    if(!active())return
    u.current=item
    u.sectionStart=at
-   // Sleep persists just the opening. A new session always starts softly.
+   played.hear(items.indexOf(item))
+   // Sleep always starts softly, independent of the last night excerpt.
    if(item!==prior&&(!sleep||item.stage==='intro')){
     history=sleep?[items.indexOf(item)]:[...history,items.indexOf(item)].slice(-plan.window)
     try{localStorage.setItem(historyKey,JSON.stringify(history))}catch{}
