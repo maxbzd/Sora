@@ -2,7 +2,7 @@
 from pathlib import Path
 import subprocess
 
-from collector import ROOT, TASKS
+from collector import ROOT, TASKS, target
 from status import inspect
 from gaps import packets, timeline
 
@@ -25,6 +25,8 @@ def audit(root=ROOT):
             parts = sorted(session.glob('*.webm'))
             if not parts:
                 continue
+            minutes = target(session,task['minutes'])
+            prefix = f"{task['name']:20} {minutes:3} min"
             stats = [measure(part) for part in parts]
             duration = sum(d for d, _ in stats)
             longest = max(longest, duration)

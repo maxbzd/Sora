@@ -3,7 +3,7 @@ import json
 from urllib.request import urlopen
 from urllib.error import URLError
 
-from collector import PORT, TASKS, ROOT, serve
+from collector import PORT, TASKS, ROOT, serve, target
 
 
 def report(data):
@@ -19,12 +19,13 @@ def report(data):
     pending = []
     for t in TASKS:
         entry = latest.get(str(t['id'])) or latest.get(t['id'])
+        minutes=target(ROOT/entry['session'],t['minutes']) if entry else t['minutes']
         if entry and entry['age'] < 20:
-            print(f"Recent data: {t['name']} | {entry['audible']}s signal | {entry['age']}s ago")
-        elif entry and entry['seconds'] >= t['minutes']*60 and entry['audible'] == t['minutes']*60-1:
+            print(f"Recent data: {t['name']} | {entry['audible']}s signal / {minutes} min | {entry['age']}s ago")
+        elif entry and entry['seconds'] >= minutes*60 and entry['audible'] == minutes*60-1:
             # The level meter is sampled every half-second, then floored.
             print(f"Check final second: {t['name']} | {entry['audible']}s signal | {entry['seconds']}s elapsed")
-        elif not entry or entry['audible'] < t['minutes']*60:
+        elif not entry or entry['audible'] < minutes*60:
             pending.append(t['name'])
     print('Pending by live meter:', len(pending), '|', ', '.join(pending[:6]), flush=True)
 

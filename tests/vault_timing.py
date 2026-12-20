@@ -27,3 +27,10 @@ audio[:,0] = 0
 audio[15000,1] = 1
 assert {'low_channel','peak','quiet'} <= set(screen(audio)['review'].split(','))
 print('Stereo level, peak, transient and silence flags passed')
+
+from health import summarize
+assert summarize([]) is None
+recent = summarize([(0,60),(150,60),(200,60),(260,60)])
+assert recent == dict(audio_ms=240,gaps=1,missing_ms=90,overlap_ms=10,worst_ms=90)
+assert summarize([(0,60),(66000,60),(66060,60)])['gaps']==0
+print('Recent-window signed gap accounting passed')

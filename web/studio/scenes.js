@@ -153,11 +153,11 @@ function timerPanel(){
 // Measured inward cuts in seconds. Keep the old loop when a candidate
 // worsens either the amplitude envelope or the level at the joint.
 const sceneCuts=[[0.0,0.15],[0.1,0.25],[0.2,0.6],[0.85,0.05],[0.3,0.35],[0.45,0.1],[0.0,0.0],[0.4,0.0],[0.0,0.0],[0.0,0.0],[0.15,0.35],[0.15,0.3],[0.3,0.05],[0.0,0.0],[0.1,0.0],[0.15,0.05],[0.3,0.1]]
-function sustain(raw,i,adjust=false){
+function sustain(raw,i,adjust=false,continuation=false){
  const sr=raw.sampleRate, from=[.8,13,1,6,11,11.5,12,11,13,8,11,12,12,12,12,12,11][i-16]
  const [shift,trim]=adjust?sceneCuts[i-16]:[0,0]
- const start=Math.round(sr*(from+shift)),end=raw.length-Math.round((.4+trim)*sr)
- const k=Math.round(sr*(i===16?3.6:i===17?4:2.1))
+ const start=continuation?0:Math.round(sr*(from+shift)),end=raw.length-Math.round((.4+trim)*sr)
+ const k=Math.round(sr*(continuation?1.5:i===16?3.6:i===17?4:2.1))
  const data=ctx.createBuffer(2,end,sr)
  let peak=0
  for(let ch=0;ch<2;ch++){
@@ -197,10 +197,134 @@ function sustain(raw,i,adjust=false){
  }
  return {data,loopStart:(start+k)/sr}
 }
+// Private editions are requested only in an explicitly enabled listening session.
+// The public player and standalone export keep their existing native loops.
+const scenePreview=new URLSearchParams(location.search).get('scenarios')==='1'
+const sceneBanks={
+ 19:{seconds:[37,30.52,53.74,44.98,33.64],gain:.897,first:16},
+ 29:{seconds:[35.14,34.84,48,37.12,46,48,48,48,35.14],gain:.62,first:12},
+ 30:{seconds:[34.84,34.9,48,47.62,46,48,48,38.08],gain:.5,first:10}
+}
+if(scenePreview)window.addEventListener('load',()=>{
+ const id=Number(new URLSearchParams(location.search).get('scenario'))
+ if(sceneBanks[id]&&!playing)configure(id)
+},{once:true})
+
+// Keep the last take for the release. Visit each interior take once per pass,
+// varying the starting point on later passes without repeating a neighbour.
+function scenePlan(id,seconds,random=Math.random){
+ const {first,seconds:durations}=sceneBanks[id],last=durations.length-1
+ const route=[],middle=Array.from({length:last-1},(_,i)=>i+1)
+ let at=first
+ function add(index){
+  route.push({index,at})
+  at+=durations[index]-11
+ }
+ add(0)
+ let pass=0
+ while(at<seconds-durations[last]+1){
+  const shift=pass++===0?0:1+Math.floor(random()*(middle.length-1))
+  const cycle=middle.slice(shift).concat(middle.slice(0,shift))
+  if(cycle[0]===route.at(-1).index)cycle.push(cycle.shift())
+  for(const index of cycle){
+   if(at>=seconds-durations[last]+1)break
+   add(index)
+  }
+ }
+ // End on the natural closing texture. Avoid introducing a new note during fade-out.
+ const close=Math.min(seconds-18,at)
+ if(close-route.at(-1).at>=10)route.push({index:last,at:close})
+ return route
+}
+
+async function sceneBuffer(u,id,index){
+ if(u.buffers.has(index))return u.buffers.get(index)
+ const response=await fetch('scenario-bank/'+id+'/'+index+'.flac',{
+  signal:AbortSignal.any([u.startup.signal,AbortSignal.timeout(12000)])
+ })
+ if(!response.ok)throw Error('Missing local scenario excerpt')
+ const data=await ctx.decodeAudioData(await response.arrayBuffer())
+ const spec=sceneBanks[id]
+ if(data.numberOfChannels!==2||Math.abs(data.duration-spec.seconds[index])>.002)
+  throw Error('Incomplete scenario excerpt')
+ // Match the gain of the entire recording once. Keep stereo and local dynamics.
+ for(let ch=0;ch<2;ch++){
+  const x=data.getChannelData(ch)
+  for(let i=0;i<x.length;i++)x[i]*=spec.gain
+ }
+ const buffer=sustain(data,id,true,true)
+ u.buffers.set(index,buffer)
+ if(u.buffers.size>3)u.buffers.delete(u.buffers.keys().next().value)
+ return buffer
+}
+
+function sceneVoice(u,buffer){
+ const src=ctx.createBufferSource(),level=ctx.createGain()
+ src.buffer=buffer.data;src.loop=true;src.loopStart=buffer.loopStart;src.loopEnd=buffer.data.duration
+ src.connect(level).connect(u.bus)
+ u.sources.push(src)
+ src.onended=()=>{
+  src.disconnect();level.disconnect()
+  u.sources=u.sources.filter(s=>s!==src)
+ }
+ return {src,level}
+}
+
+function followScene(u,id,current,step,retry=true){
+ const part=u.route[step]
+ if(!part||u.dead)return
+ const live=()=>!u.dead&&u.serial===revision&&!u.startup.signal.aborted
+ u.pending=sceneBuffer(u,id,part.index).then(buffer=>{
+  if(!live())return
+  const start=Math.max(u.origin+part.at,ctx.currentTime+.08)
+  if(start+10>u.until)return
+  // A late response leaves the old native loop audible. Skip elapsed entries
+  // instead of scheduling a burst of overlapping catch-up fades.
+  u.sceneFallback=null
+  const next=sceneVoice(u,buffer)
+  const a=new Float32Array(257),b=new Float32Array(257)
+  for(let i=0;i<=256;i++){
+   a[i]=Math.cos(i*Math.PI/512)
+   b[i]=Math.sin(i*Math.PI/512)
+  }
+  current.level.gain.setValueCurveAtTime(a,start,8)
+  next.level.gain.setValueCurveAtTime(b,start,8)
+  next.src.start(start)
+  current.src.stop(start+8)
+  const cue=ctx.createConstantSource()
+  cue.offset.value=0;cue.connect(u.bus);u.sources.push(cue)
+  cue.onended=()=>{
+   cue.disconnect();u.sources=u.sources.filter(s=>s!==cue)
+   if(!live())return
+   let i=step+1
+   while(i<u.route.length&&u.origin+u.route[i].at<start+10)i++
+   followScene(u,id,next,i)
+  }
+  cue.start();cue.stop(start+8)
+ }).catch(error=>{
+  if(!live())return
+  u.sceneFallback=error.message
+  if(retry&&ctx.currentTime+12<u.until){
+   u.sceneRetry=setTimeout(()=>{
+    if(live())followScene(u,id,current,step,false)
+   },2500)
+  }
+ })
+}
+
 async function sessionSound(u,item){
  const raw=await sample(item.t,false)
  if(u.serial!==revision)return
  const {data,loopStart}=sustain(raw,item.i,true)
+ if(scenePreview&&sceneBanks[item.i]&&item.minutes){
+  u.startup.signal.addEventListener('abort',()=>clearTimeout(u.sceneRetry),{once:true})
+  u.origin=ctx.currentTime;u.until=u.origin+item.minutes*60
+  u.route=scenePlan(item.i,item.minutes*60);u.buffers=new Map()
+  const voice=sceneVoice(u,{data,loopStart})
+  voice.src.start(u.origin)
+  followScene(u,item.i,voice,0)
+  return
+ }
  const src=ctx.createBufferSource()
  src.buffer=data;src.loop=true;src.loopStart=loopStart;src.loopEnd=data.duration
  src.connect(u.bus);u.sources.push(src);src.start()

@@ -13,3 +13,6 @@ __pycache__/
 
 # Private blind work sessions, built locally.
 /web/trial/*.mp3
+
+# Local-only, independently verified scenario excerpts
+/web/studio/scenario-bank/

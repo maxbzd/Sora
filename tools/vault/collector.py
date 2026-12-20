@@ -16,6 +16,11 @@ LOCK = threading.Lock()
 PORT = 3754
 
 
+def target(folder,default):
+    path = folder/'minutes.txt'
+    return int(path.read_text()) if path.exists() else default
+
+
 def state(root):
     latest = {}
     for log in sorted(root.glob('*-*/chunks.tsv')):
@@ -24,7 +29,7 @@ def state(root):
             continue
         stamp, part, seq, offset, size, ms, audible = lines[-1].split()
         task = int(log.parent.name.split('-')[1])
-        latest[task] = dict(session=log.parent.name, seconds=int(ms)//1000,
+        latest[task] = dict(session=log.parent.name, minutes=target(log.parent, BY_ID[task]['minutes']), seconds=int(ms)//1000,
                             audible=int(audible)//1000, age=int(time.time()-float(stamp)))
     return dict(tasks=TASKS, latest=latest, free=shutil.disk_usage(root).free,
                 reserve=RESERVE)
@@ -64,11 +69,12 @@ class Collector(BaseHTTPRequestHandler):
             return self.send_error(400)
         session, task, part, seq = match.groups()
         try:
+            minutes = int(self.headers.get('X-Minutes',BY_ID[int(task)]['minutes']))
             length, offset, ms, audible = (int(self.headers[h]) for h in
                                           ('Content-Length', 'X-Offset', 'X-Ms', 'X-Audible'))
         except (TypeError, ValueError):
             return self.send_error(400)
-        if not (0 < length <= 2000000 and 0 <= offset and 0 <= audible <= ms):
+        if not (1 <= minutes <= 180 and 0 < length <= 2000000 and 0 <= offset and 0 <= audible <= ms):
             return self.send_error(400)
         body = self.rfile.read(length)
         if len(body) != length:
@@ -77,6 +83,8 @@ class Collector(BaseHTTPRequestHandler):
         with LOCK:
             folder = root/session
             folder.mkdir(exist_ok=True)
+            if target(folder,minutes)!=minutes:
+                return self.send_error(409)
             dest = folder/(part+'.webm')
             size = dest.stat().st_size if dest.exists() else 0
             if size == offset:
@@ -84,6 +92,8 @@ class Collector(BaseHTTPRequestHandler):
                     return self.send_error(507)
                 if not size and not body.startswith(bytes.fromhex('1a45dfa3')):
                     return self.send_error(400)
+                if not (folder/'minutes.txt').exists():
+                    (folder/'minutes.txt').write_text(str(minutes))
                 with dest.open('ab') as f:
                     f.write(body)
                 with (folder/'chunks.tsv').open('a') as log:

@@ -25,7 +25,7 @@ function update(){
  const select=$('#task')
  for(const option of select.options)option.disabled=running(+option.value)
  if(select.selectedIndex<0||select.selectedOptions[0].disabled){
-  const pending=tasks.find(t=>!running(t.id)&&(latest[t.id]?.audible||0)<t.minutes*60)
+  const pending=tasks.find(t=>!running(t.id)&&(latest[t.id]?.audible||0)<(latest[t.id]?.minutes??t.minutes)*60-1)
   select.selectedIndex=pending?tasks.indexOf(pending):[...select.options].findIndex(o=>!o.disabled)
  }
  const duration=$('#minutes')
@@ -106,7 +106,7 @@ async function capture(task,stream,context){
      try{
       const response=await fetch('/'+id+'/'+pad(index)+'/'+seq,{
        method:'POST',body:e.data,signal:AbortSignal.timeout(6000),
-       headers:{'X-ms':ms,'X-audible':sound,'X-offset':offset}
+       headers:{'X-Minutes':task.minutes,'X-ms':ms,'X-audible':sound,'X-offset':offset}
       })
       if(!response.ok)throw Error(String(response.status))
       break
@@ -157,10 +157,10 @@ $('#add').onclick=async()=>{
  busy=true;update();$('#error').textContent=''
  let stream,context
  try{
-  context=new AudioContext()
+  context=new AudioContext({sampleRate:48000,latencyHint:'playback'})
   const resumed=context.resume()
   stream=await navigator.mediaDevices.getDisplayMedia({
-   video:{displaySurface:'browser',frameRate:1},
+   video:{displaySurface:'browser',frameRate:{max:1}},
    audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2},
    selfBrowserSurface:'exclude',systemAudio:'exclude',monitorTypeSurfaces:'exclude',surfaceSwitching:'exclude'
   })

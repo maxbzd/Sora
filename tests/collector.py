@@ -78,6 +78,7 @@ with TemporaryDirectory() as folder, collector.serve(Path(folder), 0) as server:
         expect(page.locator('article span')).to_contain_text('Запись',timeout=18000)
         expect(page.locator('#queue li').nth(1)).to_contain_text('звука',timeout=18000)
         assert collector.state(Path(folder))['latest'][17]['audible']>0
+        assert collector.state(Path(folder))['latest'][17]['minutes']==20
         page.wait_for_function("document.querySelector('article span').textContent.includes('КБ')")
         log=next(Path(folder).glob('*-17/chunks.tsv'))
         import time
