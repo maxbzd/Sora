@@ -70,30 +70,66 @@
   wheelSum=0
  }
  for(const el of [rail,space])el.addEventListener('wheel',wheel,{passive:false})
+ const back=shelf.querySelector('.return')
  function sessions(){
+  back.hidden=true
+  back.onclick=null
   picks.innerHTML='<div class="sessions"></div>'
   const id=mainIndex()
-  for(let i=16;i<titles.length;i++){
-   const duration=i===id&&timed()&&!finished?record.minutes:lengths[i-16]
-   const el=button($('.sessions'),'<span>'+titles[i]+'</span><small>'+duration+' мин</small>',()=>plan(i))
-   el.dataset.index=i
-   if(i===id&&timed())el.setAttribute('aria-current','true')
+  for(const {name,art,ids} of scenarioSections){
+   const group=document.createElement('section')
+   group.innerHTML=art+'<h3>'+name+'</h3>'
+   for(const i of ids){
+    const current=i===id&&timed()&&!finished
+    const duration=current?record.minutes:lengths[i-16]
+    const el=button(group,'<span>'+titles[i]+'</span><small>'+duration+' мин</small>'+svg('chevron'),()=>plan(i))
+    el.dataset.index=i
+    if(current)el.setAttribute('aria-current','true')
+   }
+   picks.firstElementChild.append(group)
   }
   reveal()
  }
+ // Follow the visible columns on desktop and the single list on narrow screens.
+ picks.addEventListener('keydown',e=>{
+  if(!e.target.matches('.sessions button')||!e.key.startsWith('Arrow'))return
+  e.preventDefault()
+  const row=e.target
+  const direction=e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1
+  if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+   const rows=Array.from(picks.querySelectorAll('.sessions button'))
+   rows[rows.indexOf(row)+direction]?.focus()
+  }else{
+   const group=row.parentElement
+   const column=direction>0?group.nextElementSibling:group.previousElementSibling
+   if(!column)return
+   const index=Array.from(group.querySelectorAll('button')).indexOf(row)
+   const next=column.querySelectorAll('button')
+   next[Math.min(index,next.length-1)].focus()
+  }
+ })
  function plan(i){
   const editing=timed()&&record.i===i&&!finished
-  picks.innerHTML='<div class="plan"><button class="return">'+svg('chevron')+'К сценариям</button>'+
-   '<h3>'+titles[i]+'</h3><label for="duration">Длительность <output for="duration"></output></label>'+
-   '<input id="duration" type="range" min="1" max="120"><div class="presets"></div></div>'
-  const el=$('.plan'), input=$('#duration'), presets=$('.presets')
+  const section=scenarioSections.find(group=>group.ids.includes(i))
+  back.hidden=false
+  picks.innerHTML='<div class="plan"><div class="planIntro">'+section.art+
+   '<h3 id="planTitle">'+titles[i]+'</h3></div><div class="planControls">'+
+   '<label for="duration"><span id="durationLabel">Длительность</span> <output for="duration"></output></label>'+
+   '<input id="duration" type="range" min="1" max="120" aria-labelledby="planTitle durationLabel">'+
+   '<div class="presets"></div></div></div>'
+  const el=$('.planControls'),input=$('#duration'),presets=$('.presets')
   function minutes(n){
    input.value=n
    input.style.setProperty('--v',(n-1)*100/119+'%')
+   input.setAttribute('aria-valuetext',n+' мин')
    el.querySelector('output').textContent=n+' мин'
    for(const b of presets.children)b.setAttribute('aria-pressed',Number(b.value)===n)
   }
-  for(const n of [5,10,15,20,25,30,45,50,60,90])button(presets,n,()=>minutes(n)).value=n
+  for(const n of [5,10,15,20,25,30,45,50,60,90]){
+   const preset=button(presets,n,()=>minutes(n))
+   preset.value=n
+   preset.setAttribute('aria-label',n+' мин')
+  }
   input.oninput=()=>minutes(+input.value)
   minutes(editing?record.minutes:lengths[i-16])
   button(el,svg('play')+(editing?'Начать заново':'Начать'),()=>{
@@ -101,12 +137,12 @@
    begin(i,+input.value)
   }).className='primary'
   if(editing)button(el,playing?'Вернуться к сеансу':'Продолжить сеанс',()=>{shelf.close();if(!playing)start()})
-  $('.return').onclick=()=>{
+  back.onclick=()=>{
    sessions()
    picks.querySelector('[data-index="'+i+'"]').focus()
   }
   shelf.scrollTop=0
-  input.focus({preventScroll:true})
+  input.focus()
   reveal()
  }
  function reveal(){
@@ -124,7 +160,7 @@
  $('#dismiss').onclick=()=>shelf.close()
  shelf.onclose=resetIdle
  shelf.oncancel=e=>{
-  if($('.plan')){e.preventDefault();$('.return').click()}
+  if(!back.hidden){e.preventDefault();back.click()}
  }
  $('#allModes').onclick=browseSounds
  shelf.onclick=e=>{
@@ -152,6 +188,10 @@
    if(!e.repeat)shelf.open?shelf.close():browseSounds()
   }
   if(shelf.open){
+   if(e.key==='Escape'&&!back.hidden){
+    e.preventDefault()
+    if(!e.repeat)back.click()
+   }
    if(e.code==='Space')e.stopPropagation()
    return
   }
@@ -201,6 +241,7 @@
  const preset=Number(params.get('mode'))
  if(Number.isInteger(preset)&&preset>0&&preset<16)selectMode(preset,false)
  size()
+ if(params.get('menu')==='scenarios')browseSounds()
 })()
 
 // Keep this independent of the automatic listening fade and the regular

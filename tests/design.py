@@ -28,6 +28,18 @@ with sync_playwright() as pw:
     assert not page.locator('#purposes,.sounds').count()
     assert page.locator('#modes button').count()==16
     assert page.locator('.sessions button').count()==17
+    assert page.locator('.sessions .sceneArt').count()==3
+    assert page.evaluate('collection.scrollHeight===collection.clientHeight')
+    page.focus('.sessions [data-index="16"]')
+    page.keyboard.press('ArrowRight')
+    assert page.evaluate('document.activeElement.dataset.index==="19"')
+    page.keyboard.press('Enter')
+    assert page.input_value('#duration')=='10'
+    page.keyboard.press('ArrowRight')
+    assert page.input_value('#duration')=='11'
+    page.keyboard.press('Escape')
+    assert page.evaluate('document.activeElement.dataset.index==="19"')
+
     ids=page.locator('[data-index]').evaluate_all('els=>els.map(el=>+el.dataset.index)')
     assert sorted(ids)==list(range(33))
     assert page.evaluate('playing&&unit===prevUnit')
@@ -40,9 +52,13 @@ with sync_playwright() as pw:
     page.keyboard.press('Escape')
     assert page.is_visible('[data-index="16"]')
     page.click('[data-index="16"]')
+    assert page.input_value('#duration')=='50'
     page.click('.presets [value="25"]')
     page.click('.primary')
     page.wait_for_function('timed() && playing && !loading && unit?.serial===revision && limit===25')
+    page.click('#allModes')
+    assert page.inner_text('.sessions [aria-current=true] small')=='25 мин'
+    page.keyboard.press('Escape')
     page.click('#mixer')
     page.get_by_text('Настроить сценарий',exact=True).click()
     assert page.input_value('#duration')=='25'
