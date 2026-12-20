@@ -183,8 +183,8 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 @keyframes expandInk{50%{transform:scale(.68)}}
 @keyframes loopInk{to{stroke-dashoffset:-100}}
 @keyframes tiltInk{50%{transform:rotate(12deg)}}
-@keyframes floatInk{50%{transform:translateY(-5px)}}
-@keyframes breatheInk{50%{transform:scale(1,.58)}}
+@keyframes steamInk{50%{transform:translate(1px,-2.6px)}}
+@keyframes swingInk{25%{transform:rotate(7deg)}75%{transform:rotate(-7deg)}}
 @keyframes rainInk{50%{transform:translate(-1.2px,3px)}}
 @media(max-width:820px){
  #ribbon{width:100%;--slot:49px}

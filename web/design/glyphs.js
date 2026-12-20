@@ -8,6 +8,15 @@
   ).join('')
   return '<g class="ink" fill="currentColor" stroke="none" style="animation-delay:-'+(i*.26)+'s">'+dots+'</g>'
  }).join('')
+ const tea='<path d="M6 20H36C36 32 31 39 21 39S6 32 6 20ZM36 22C48 19 46 33 34 32M7 43H36"/>'+
+  '<path class="ink" d="M16 15C11 11 20 9 16 5"/><path class="ink" style="animation-delay:-1.3s" d="M25 15C20 11 29 9 25 5"/>'
+ const star=x=>'<path transform="translate('+x+' 29) scale(6.6)" fill="currentColor" stroke="none" d="M0-1C.08-.25.18-.09.84 0C.18.09.08.25 0 1C-.08.25-.18.09-.84 0C-.18-.09-.08-.25 0-1Z"/>'
+ const pendant=(x,y,length,ornament,delay)=>
+  '<g class="ink" style="--inkTiming:4.8s ease-in-out;transform-origin:'+x+'px '+y+'px;animation-delay:-'+delay+'s">'+
+  '<path d="M'+x+' '+y+'v'+length+'"/>'+ornament+'</g>'
+ const mobile='<path d="M24 3V8M4 16Q24 0 44 16"/>'+
+  pendant(7,14,10,star(7),0)+pendant(41,14,10,star(41),1.6)+
+  pendant(24,8,15,'<path d="M24 23A10.6 10.6 0 1 0 33 41A11.4 11.4 0 0 1 24 23Z"/>',.8)
  const symbols=[
   'M5 17V8Q5 5 8 5H17M31 5H40Q43 5 43 8V17M43 31V40Q43 43 40 43H31M17 43H8Q5 43 5 40V31',
   'M4 24C22 24 13 6 32 6M4 33C31 33 17 15 44 15M16 42C35 42 26 24 44 24',
@@ -23,12 +32,12 @@
   ripple,
   'M25 4.5A19.6 19.6 0 1 0 39 38.5A18.55 18.55 0 0 1 25 4.5Z',
   'M11 28A8 8 0 0 1 11 12A12 12 0 0 1 34 15A7 7 0 1 1 37 28',
-  'M8 24A16 16 0 0 1 40 24M11 15H37M9 20H39M3 25H45M11 31H27M31 31H38M15 36H34M21 41H28',
-  'M5 17Q24 0 43 17M24 3V8M8 15V23M24 9V29M40 15V23M8 23Q8 29 13 29Q8 29 8 35Q8 29 3 29Q8 29 8 23ZM24 29Q24 37 31 37Q24 37 24 45Q24 37 17 37Q24 37 24 29ZM40 23Q40 29 45 29Q40 29 40 35Q40 29 35 29Q40 29 40 23Z'
+  tea,
+  mobile
  ]
  function glyph(i){
   if(!symbols[i])return originalEmblem(i)
-  const gesture=['focusInk','currentInk','pinInk','readInk','loopInk','tiltInk','lotusInk','careInk','snoutInk','liftInk','stemInk','rippleInk','moonInk','rainInk','breatheInk','floatInk'][i]
+  const gesture=['focusInk','currentInk','pinInk','readInk','loopInk','tiltInk','lotusInk','careInk','snoutInk','liftInk','stemInk','rippleInk','moonInk','rainInk','steamInk','swingInk'][i]
   const paths=i===0
    ? '<path class="ink" d="'+symbols[0]+'"/><rect x="18.4" y="18.4" width="11.2" height="11.2" fill="currentColor" stroke="none"/>'
    : i===1||i===2
@@ -47,7 +56,7 @@
    ? '<path d="M5 25h16v16h-16Z"/><circle cx="34" cy="33" r="8"/><path class="ink" d="'+symbols[i]+'"/>'
    : i===10
    ? '<path class="ink" style="transform-origin:5px 43px" d="'+symbols[i]+'"/>'
-   : i===11
+   : i===11||i===14||i===15
    ? symbols[i]
    : i===13
    ? '<path d="'+symbols[i]+'"/>'+['M17 27 13 37','M25 29 20 41','M32 27 28 37'].map((d,j)=>
