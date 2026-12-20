@@ -35,7 +35,7 @@ def mix(opening,seed):
     for k in sequence:
         if len(y)>=frames:break
         h=clip(k)
-        curve=matches['row'][k]['curve'] if previous==len(b)+adjusted else j[f'{previous}-{k}']
+        curve=matches['row'][k]['curve'] if previous==len(b)+matches['opening'] else j[f'{previous}-{k}']
         gain=np.interp(np.arange(overlap)/overlap*48,np.arange(49),curve)[:,None]
         y[-overlap:]=(y[-overlap:]*fade[::-1]+h[:overlap]*fade)*gain
         y=np.concatenate((y,h[overlap:]))
