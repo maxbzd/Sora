@@ -102,12 +102,11 @@ function courseClock(t,dt){
  const u=Math.min(1,cueTarget.elapsed/cueTarget.seconds)
  return cueTarget.start+cueTarget.elapsed-cueTarget.offset*u*u*(3-2*u)
 }
-// The work scores follow the same clock as the session envelope. Fit an
-// integer number of beats into each native loop, without resetting the drawing.
-const workScenes=titles.map((_,i)=>stageOf(i)==='work')
+// Follow the session envelope. For tracks with a steady beat, fit a whole
+// number of beats into each loop without resetting the drawing.
 const workBeats={16:.5,17:.6,26:.995}
-let workRecord=null,focusDuration=0
-function workClock(i,t,dt){
+let sceneRecord=null,focusDuration=0
+function sessionClock(i,t,dt){
  if(!timed())return t+dt
  if(armed||loading)return t
  const duration=record.minutes*60
@@ -133,12 +132,12 @@ function render(now){
  if(resizePending){resizePending=false;size()}
  const id=mainIndex(), active=playing&&unit
  const cinema=+document.body.classList.contains("cinema")
- if(workScenes[id]&&record!==workRecord){
+ if(sessionArt[id]&&record!==sceneRecord){
   clocks[id]=0
   if(id===18)focusDuration=timed()?record.minutes*60:0
   if(id===identity){entrance=0;frame=-1}
  }
- workRecord=record
+ sceneRecord=record
  if(id===11&&record?.t!==lastNoise){lastNoise=record?.t;frame=-1}
  if(immersion===cinema&&frame===shape&&identity===id&&still===wasStill&&
     (still||(!active&&energy===0&&weights[id]===1&&entrance>=2))){
@@ -189,14 +188,14 @@ function render(now){
   entering=phases[i]
   opacity=weights[i]*(i===id?.28+.72*Math.min(1,entering*3):1)
   pen.save()
-  const locked=workScenes[i]||i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13||i===14||i===15
+  const locked=sessionArt[i]||i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13||i===14||i===15
   const zoom=locked?1:.83+.15*energy+(i===0?0:.025*f0)
   if(travel[i])pen.translate(travel[i]*Math.min(1.65,width*.32/r),0)
   pen.scale(zoom,zoom)
   const step=!still&&active&&i===id?dt:0
-  if(workScenes[i]){
+  if(sessionArt[i]){
    if(i===id&&timed()&&finished&&i===18)clocks[i]=record.minutes*60
-   else if(step)clocks[i]=workClock(i,clocks[i],step)
+   else if(step)clocks[i]=sessionClock(i,clocks[i],step)
   }
   else if(step&&i===9)clocks[i]=courseClock(clocks[i],step)
   else if(step&&i===8)clocks[i]+=step*(1+.045*f1)
@@ -473,10 +472,10 @@ function instrument(){
   pen.restore()
  }
 }
-function workIllustrations(pen,mini=false){
+function scenarioIllustrations(pen,mini=false){
  const ink=mini?drawingTools(pen,true):stageInk
- const {alphaScale,line,ring,point,loop,bell,tilt,path,ellipse,clamp,smooth,rise,polar,nib}=ink
- // Focus & tasks. Leave the same quiet margin around a score on narrow stages.
+ const {alphaScale,stroke,line,ring,point,loop,bell,tilt,path,ellipse,clamp,smooth,rise,polar,nib}=ink
+ // Leave the same quiet margin around a score on narrow stages.
  function fitScore(halfWidth){
   if(mini)return
   const scale=Math.min(1,width*.455/(r*halfWidth))
@@ -953,13 +952,504 @@ function workIllustrations(pen,mini=false){
    }
   }
  }
- return {16:deepWork,17:sprint,18:dial,28:reading,26:create,25:tasks}
+
+ // Rest & care. Soft light can follow the recording without changing the
+ // tempo of a breath or the weight of anything resting on the water.
+ const bass=()=>mini?.48:f0
+ const air=()=>mini?.35:shimmer
+ const noiseAt=n=>loop(sin(35.65*n+2.47)*618.273)
+ function mist(x,y,rx,ry,a){
+  if(a<=0||rx<=0||ry<=0)return
+  pen.save()
+  pen.translate(x,y);pen.scale(rx,ry)
+  gleam(0,0,1,a)
+  pen.restore()
+ }
+ function shade(g,a){
+  pen.globalAlpha=alphaScale()*clamp(a)
+  pen.fillStyle=g;pen.fill();pen.fillStyle='#fff'
+ }
+ function silver(x,y,X,Y,stops){
+  const g=pen.createLinearGradient(x,y,X,Y)
+  for(const [f,a] of stops)g.addColorStop(f,'rgba(255,255,255,'+clamp(a)+')')
+  return g
+ }
+
+ // Anxiety Relief. Four seconds gathering light, six letting it go.
+ // The central pocket opens first. The two folds carry the motion out
+ // beyond the crossing points, with a small delay through the fabric.
+ function exhale(t){
+  fitScore(2.46)
+  const breath=seconds=>{
+   const u=loop(seconds/10)*10
+   return smooth(u<4?u/4:(10-u)/6)
+  }
+  const b=breath(t),intro=rise(.04,1.24)
+  const spread=.14+.24*b
+  const axis=.056*sin(.57*t)
+  const turn=.3*sin(.32*t)+.14*cos(.93*t)
+  const reach=2.68
+  const ink=silver(-reach,0,reach,0,[[0,0],[.12,.44],[.34,.96],[.5,.75],[.66,.96],[.88,.44],[1,0]])
+  mist(0,axis,1.39,.36+.47*b,intro*(.12+.105*b))
+  for(const side of [-1,1]){
+   for(let k=8;k>=0;k--){
+    const f=k/8,h=rise(.046*k+(side+1)*.042,1.35)
+    if(!h)continue
+    const loft=breath(t-.85*f)
+    const radius=.235+.46*loft
+    const tilt=turn+.16*sin(.61*t+side*1.45+f)
+    const fold=u=>{
+     const q=2*u-1,z=q*q
+     const x=reach*q
+     const weight=1-z
+     const lift=radius*(1-.23*f)+f*.072*sin(.64*t)
+     const twist=(1.49+.32*loft)*PI*q+tilt-.8*f*q
+     const wing=.24*sin(2*PI*q+side*.57*t+f)*z
+     const y=axis+weight*(.125*sin(PI*q)*cos(.48*t)+side*(lift*cos(twist)+wing))
+     const slip=.53*f*weight*sin(1.37*PI*q+tilt)
+     return [x+slip,y*(.39+.61*h)+side*.68*(1-h)]
+    }
+    pen.strokeStyle=ink
+    const weight=k===0?1.35:k===8?1.02:.84
+    path(u=>fold(.5+(u-.5)*h),h*(k===0?.98:k===8?.59:.21+.16*f),weight,128)
+    pen.strokeStyle='#fff'
+    // Two highlights move along the actual selvedges, never across the aperture.
+    if(k===0||k===8){
+     const d=breath(t-f*1.62)
+     const q=.07+.36*d
+     const v=side===(k===0?1:-1)?q:1-q
+     const a=h*(.36+.52*bell(d))*(k===0?1:.63)
+     path(u=>fold(v+.056*(u-.5)),a*.75,1.32,18)
+     nib(...fold(v),k===0?.015:.011,a)
+    }
+   }
+  }
+  const h=rise(.39,1.14)
+  gleam(0,axis,spread,h*(.43+.38*bass()))
+  const d=.044+.042*b
+  ring(0,axis,d+.037,h*(.31+.37*b),.87)
+  const pearl=pen.createRadialGradient(0,axis,0,0,axis,d)
+  pearl.addColorStop(0,'#ffffff10');pearl.addColorStop(1,'#ffffff72')
+  pen.fillStyle=pearl;point(0,axis,d,h);pen.fillStyle='#fff'
+  ring(0,axis,d,h,.96)
+  nib(0,axis,.013+.005*b,h)
+ }
+
+ // Meditation. Three river stones hang independently inside an unfinished
+ // brush stroke. The lowest one touches the surface and releases a ripple.
+ function meditation(t){
+  fitScore(1.43)
+  const time=t/12
+  const h=rise(0,1.52)
+  const lift=u=>bell(loop(time-u))**1.35
+  const base=.533-.136*lift(0)
+  const middle=base-.328-.135*lift(.076)
+  const top=middle-.257-.135*lift(.16)
+  // A tapered, slightly irregular brush mark. Its open ends move in and out.
+  const start=.49*PI+.28*sin(t*.28)
+  const sweep=(1.76+.075*sin(t*.42))*PI*h
+  const brush=(u,k=0)=>{
+   const angle=start+u*sweep
+   const wave=.012*sin(angle*3+t*.23)+.009*cos(angle*2-.31*t)
+   const radius=.941+wave+k*(.009+.034*bell(u+.09))
+   return [radius*cos(angle),-.094+radius*sin(angle)]
+  }
+  pen.strokeStyle=silver(0,-1,0,.64,[[0,.92],[.23,.56],[.56,.25],[.83,.08],[1,0]])
+  for(let j=-3;j<=3;j++)path(u=>brush(u,j/3),h*(j===0?.94:.18-.028*Math.abs(j)),j===0?1.23:.86,132)
+  pen.strokeStyle='#fff'
+  for(const side of [-1,1]){
+   const u=loop(time*.5+(side+1)*.25)
+   const a=h*bell(u)
+   path(v=>brush(u+.032*(v-.5)),a*.78,1.36,20)
+   nib(...brush(u),.012,a)
+  }
+  const surface=.692
+  mist(0,surface,1.34,.074,.27*h)
+  for(let i=0;i<4;i++){
+   const v=loop(time+i/4)
+   const a=h*bell(v)**.67
+   const radius=.26+1.46*v
+   const y=surface+.029*v
+   ellipse(0,y,radius,.158*radius,a*(.24+.23*cos(i*PI)**2),0)
+   ringArc(radius,y,a)
+  }
+  function ringArc(radius,y,a){
+   path(u=>[radius*cos(PI*(u*.43+.3)),y+.158*radius*sin(PI*(u*.43+.3))],a*.46,.98,42)
+  }
+  function stone(j,x,y,w,d,angle){
+   const a=rise(.23*j,.99)
+   const lean=(j===1?-.14:.12)
+   pen.save()
+   pen.translate(x+(j%2?1:-1)*.86*(1-a),y-.34*(1-a))
+   pen.rotate(angle+(1-a)*.28)
+   const outline=(u,inset=0)=>{
+    const c=cos(u),s=sin(u)
+    const Y=s*(1+.17*c*c)*(1+.038*sin(3*u+j))
+    const X=c*(1+.085*s)+lean*Y
+    return [w*(1-inset)*X,d*((1-inset)*Y+inset*.52+.11*c*sin(j+1))]
+   }
+   mist(-.18*w,-d,w*1.18,.156,a*(.25+.18*lift(.076*j)))
+   pen.beginPath()
+   for(let k=0;k<=92;k++)pen.lineTo(...outline(tau*k/92))
+   pen.closePath()
+   shade('#000',a)
+   const light=silver(-w*.28,-d,w*.09,d,[[0,.34],[.19,.13],[.66,.017],[1,.055]])
+   shade(light,a)
+   pen.strokeStyle=silver(-w*.56,-d,w*.59,d,[[0,1],[.35,.78],[.8,.33],[1,.64]])
+   stroke(a,1.23)
+   pen.strokeStyle='#fff'
+   const phase=sin(t*.57-j)
+   for(let k=1;k<5;k++){
+    const from=PI*(.97+.056*k+.05*phase)
+    const len=PI*(.78-.107*k+.056*phase)
+    path(u=>outline(from+len*u,k*.118),(.34-.063*k)*a,.82,48)
+   }
+   path(u=>outline(PI*(1.27+.18*u+.092*phase)),a*(.6+.29*air()),1.48,27)
+   pen.restore()
+  }
+  stone(0,0,base,.623,.159,.017*sin(.47*t))
+  stone(1,-.037+.068*sin(.36*t),middle,.442,.147,-.054+.047*sin(.44*t))
+  stone(2,.018+.051*sin(.37*t+.71),top,.272,.105,.094*cos(t*.46))
+  const v=top-.252-.023*sin(t*.86)
+  const a=rise(.8,.98)
+  gleam(0,v,.146,a*(.38+.31*bass()))
+  nib(0,v,.021,a)
+ }
+
+ // Self Care. Both hands follow the release. The four wing panels hinge
+ // at the thorax, with the hindwings trailing the forewings.
+ function care(t){
+  const release=bell(loop(t/12.8))**1.12
+  const h=rise(.53,1.19)
+  const flap=2.1*t+.69*sin(t*1.45)+.19*sin(.77*t)
+  const x=.165*release*sin(.73*t),y=-.081-.393*release-.032*sin(flap)
+  const sway=.16*sin(t*.57)*release
+  const flicker=.43+.31*air()
+  function curve(points,a,w=1){
+   pen.beginPath()
+   pen.moveTo(points[0],points[1])
+   for(let i=2;i<points.length;i+=6)
+    pen.bezierCurveTo(points[i],points[i+1],points[i+2],points[i+3],points[i+4],points[i+5])
+   stroke(a,w)
+  }
+  for(let i=0;i<14;i++){
+   const v=loop(t/(7+noiseAt(i)*5)+noiseAt(i+11))
+   const side=i%2?1:-1
+   const X=side*(.32+.77*noiseAt(i*3.1))+.078*sin(t*.84+i)
+   const Y=.44-1.65*v
+   point(X,Y,.005+.005*noiseAt(i+2),h*bell(v)*(.4+.31*release))
+  }
+  for(const side of [-1,1]){
+   const a=rise(.058*(side+1),1.19)
+   pen.save()
+   pen.scale(side,1)
+   pen.translate(.054*release+.7*(1-a),.073*release+.34*(1-a))
+   pen.rotate(.094*release-.06*(1-a))
+   pen.strokeStyle=silver(0,-.4,0,.99,[[0,.67],[.26,1],[.74,.72],[1,0]])
+   curve([.255,.975,.238,.797,.355,.753,.566,.625,
+    .843,.466,.942,.34,.979,.087,
+    1.001,-.076,1.019,-.242,1.019,-.343,
+    .911,-.362,.826,-.181,.776,.071,
+    .749,.178,.633,.228,.53,.295],a,1.39)
+   curve([.77,.096,.672,.056,.61,.099,.49,.178,
+    .354,.267,.238,.245,.128,.353,
+    .036,.444,.029,.61,.09,.94],a*.95,1.25)
+   curve([.925,-.281,.906,-.441,.79,-.258,.767,-.1,
+    .754,-.029,.721,.024,.686,.078],a*.49)
+   curve([.833,-.281,.797,-.371,.732,-.281,.699,-.146,
+    .672,-.039,.637,-.026,.59,.115],a*.29)
+   curve([.315,.608,.46,.47,.697,.437,.815,.293],a*.36,.93)
+   pen.restore()
+  }
+  if(h<=0)return
+  mist(x,y,.67,.49,h*(.23+.12*bass()))
+  pen.save()
+  pen.translate(x,y+.34*(1-h));pen.rotate(sway)
+  for(const side of [-1,1]){
+   pen.save()
+   pen.scale(side,1)
+   curve([.009,-.086,.023,-.153,.11,-.203,.105,-.261],h*.74,.93)
+   point(.105,-.261,.009,h*.9)
+   for(let j=1;j>=0;j--){
+    const fold=.5+.5*cos(flap-.41*j+side*.074)
+    const angle=.15+(.82+.18*release)*fold+.082*side*sin(t*.57)
+    pen.save()
+    const span=cos(angle)*h
+    pen.transform(span,-.19*sin(angle)*h,0,h,0,0)
+    pen.beginPath()
+    pen.moveTo(.009,-.05)
+    if(j){
+     pen.bezierCurveTo(.196,-.083,.463,-.095,.377,.153)
+     pen.bezierCurveTo(.319,.325,.241,.226,.163,.36)
+     pen.bezierCurveTo(.152,.197,.033,.263,.009,.071)
+    }else{
+     pen.bezierCurveTo(.142,-.25,.306,-.418,.614,-.429)
+     pen.bezierCurveTo(.57,-.285,.617,-.132,.468,-.025)
+     pen.bezierCurveTo(.331,.065,.165,-.06,.009,.061)
+    }
+    pen.closePath()
+    const ink=silver(0,.03,.49,j?.25:-.34,[[0,.035],[.53,.11],[1,.36]])
+    shade(ink,h)
+    stroke((j?.74:.94)*h,1.32)
+    if(j){
+     curve([.021,.046,.163,.021,.31,.066,.346,.2],h*.54)
+     curve([.026,.053,.158,.09,.195,.219,.164,.31],h*.43)
+     point(.258,.141,.022,h*.81)
+    }else{
+     curve([.035,.012,.215,-.192,.355,-.297,.594,-.411],h*.7)
+     curve([.035,.025,.23,-.104,.381,-.159,.521,-.338],h*.46)
+     curve([.217,-.085,.23,-.011,.38,-.019,.5,-.109],h*.51)
+     for(let k=0;k<4;k++)point(.438+.069*sin(.4+k*.59),-.097-.047*k,.009+k*.001,h*.83)
+     curve([.269,-.281,.387,-.347,.475,-.372,.566,-.38],h*.53,.89)
+    }
+    pen.restore()
+   }
+   pen.restore()
+  }
+  line(0,-.066,0,.111,h*.89,1.55)
+  nib(0,-.067,.014,h)
+  gleam(0,0,.205,flicker*h)
+  pen.restore()
+ }
+
+ // Brain Massage. A field of bead rows in perspective. Two moving pressure
+ // points lift the surface, leaving a shallow, expanding trough behind them.
+ const rows=mini?15:22,cols=mini?34:52
+ const horizon=new Float32Array(321)
+ const nearRow=new Float32Array(2*(cols+1))
+ function massage(t){
+  fitScore(2.15)
+  const phase=t*tau/13
+  const yaw=.19*sin(phase*.5)
+  const ca=cos(yaw),sa=sin(yaw)
+  const height=.46+.037*cos(.52*t)
+  const light=.69+.25*bass()
+  const a=.95*sin(phase)+.24*sin(phase*2)
+  const b=.46*cos(1.5*phase)
+  const nearX=.74*cos(.68*phase)
+  const nearZ=.42*sin(phase*2+.31)
+  const wave=.58+.16*cos(phase*2)
+  const h=rise(0,1.29)
+  function bead(x,z){
+   const d1=(x-a)**2+1.26*(z-b)**2
+   const d2=(x+nearX)**2+1.35*(z+nearZ)**2
+   const lift=wave*exp(-3.11*d1)+(.98-wave)*exp(-3.64*d2)
+   const ring=(v,p)=>cos(10*Math.sqrt(v+.004)-p)*exp(-.94*v)
+   const y=lift+.089*(ring(d1,phase*4)+ring(d2,phase*3))+.057*cos(3*x+phase)*sin(3*z+phase)
+   const Z=z*ca+x*sa
+   const X=x*ca-z*sa
+   const k=1/(1-Z*.125)
+   return [X*k,(Z*height-y+.16)*k,clamp(.56+Z*.24+y*.24),clamp(y*1.58)]
+  }
+  for(const [x,z] of [[a,b],[-nearX,-nearZ]]){
+   const [X,Y,,v]=bead(x,z)
+   mist(X,Y,.62,.29,h*v*.33)
+  }
+  // Project the front row first. A soft depth mask hides the beads on
+  // the back of a ridge while keeping the silhouette continuous in motion.
+  horizon.fill(2)
+  const tint=silver(-2,0,2,0,[[0,0],[.45,1],[.55,1],[1,0]])
+  pen.strokeStyle=tint
+  for(let j=rows;j>=0;j--){
+   const v=j/rows
+   const z=(v-.5)*2.54
+   const appear=rise(.58*v,.94)
+   if(!appear)continue
+   let lastX,lastY
+   for(let i=0;i<=cols;i++){
+    const u=i/cols
+    const x=(u-.5)*4.22
+    const [X,Y,depth,lift]=bead(x,z)
+    const fade=bell(u)**.51*bell(v)**.42
+    const d=(mini?.013:.0064)+.0052*depth+.0058*lift
+    const y=Y+.39*(1-appear)
+    const px=160+X*55,index=Math.floor(px)
+    const visible=horizon[index]*(index+1-px)+horizon[index+1]*(px-index)
+    const mask=smooth((visible-y+.025)/.068)
+    const value=appear*fade*(.39+.58*depth+.17*lift)*mask
+    nearRow[i*2]=px;nearRow[i*2+1]=y
+    if(i){
+     line(lastX,lastY,X,y,appear*mask*(.045+.099*bell(v)),.82)
+    }
+    if(value>.008){
+     point(X,y,d,clamp(value*(light+.21*lift)))
+     if(lift>.78)gleam(X,y,.069,.47*value*smooth((lift-.78)/.22))
+    }
+    lastX=X;lastY=y
+   }
+   for(let i=2;i<nearRow.length;i+=2){
+    const left=nearRow[i-2],right=nearRow[i]
+    for(let k=Math.ceil(left);k<right;k++){
+     const y=nearRow[i-1]+(nearRow[i+1]-nearRow[i-1])*(k-left)/(right-left)
+     horizon[k]=Math.min(horizon[k],y)
+    }
+   }
+  }
+  pen.strokeStyle='#fff'
+ }
+
+ // ASMR. A glass bead combs a curtain of fibres. Sample the already mixed
+ // overlap in the recording, without adding a second audio path. Balance
+ // biases the slow sweep; the strand tips lag the stroke on reversal.
+ let balance=0
+ function stereoBalance(t){
+  if(!timed()||record.i!==21||armed||loading)return 0
+  const source=unit?.sources?.[0]
+  const clip=source?.buffer
+  if(!clip||clip.numberOfChannels<2)return 0
+  const start=source.loopStart,end=source.loopEnd
+  const playingAt=t>=end&&end>start?start+(t-end)%(end-start):t
+  const left=clip.getChannelData(0),right=clip.getChannelData(1)
+  const last=Math.min(clip.length,Math.floor(playingAt*clip.sampleRate))
+  let L=0,R=0
+  for(let n=Math.max(0,last-Math.floor(clip.sampleRate*.065));n<last;n+=11){
+   L+=left[n]*left[n];R+=right[n]*right[n]
+  }
+  return (R-L)/(R+L+.004)
+ }
+ function whisper(t,dt=0){
+  fitScore(2.03)
+  if(t===0)balance=0
+  if(!mini&&dt)balance+=(stereoBalance(t)-balance)*(1-exp(-dt*2.4))
+  const sweep=u=>1.34*sin(u*.605-.64+.26*sin(.79*u))+.12*sin(1.33*u)+balance*.24
+  const x=sweep(t)
+  const floor=(u,time)=>.38+.134*cos(2.34*u+.77*time)+.14*cos(u*1.55-time*.51)
+  const y=floor(x,t)-.052
+  const h=rise(.21,1.06)
+  const count=mini?42:72
+  const velocity=sweep(t+.12)-sweep(t-.12)
+  mist(x,y,.57,.42,h*(.46+.29*air()))
+  for(let j=0;j<=count;j++){
+   const u=j/count
+   const seed=noiseAt(j+8),offset=2*u-1
+   const a=rise(.47*Math.abs(offset),1.21)
+   const root=offset*2.13
+   const free=root+.145*sin(2*root+.78*t)+.072*sin(t*1.36+root*4)
+   const lag=.32+.11*seed
+   const last=free-sweep(t-lag)
+   const dx=free-x
+   const push=exp(-6.8*dx*dx)
+   const wake=exp(-5.4*last*last)
+   const drag=velocity*(1.37*wake+.22*push)
+   const height=floor(free,t)+.048*(seed-.5)-.152*offset*offset
+   const tx=free+drag+.51*dx*push
+   // The last part of a bent fibre grazes the convex surface, then
+   // eases back to its own height after the glass has moved on.
+   const gap=tx-x
+   const contact=smooth((.384-Math.abs(gap))/.302)
+   const rim=y-.143+.078*(1-exp(-41*gap*gap))
+   const loose=height-.121*push-.044*wake+.038*sin(t*2.36+root*6)*wake
+   const ty=loose+(rim-loose)*contact
+   const top=-1.08+.23*offset*offset+.046*seed
+   const strand=v=>{
+    const bend=v*v
+    const curve=.13*sin(.7*t+.84*root)*v*(1-v)
+    const X=root+(free-root)*bend+(tx-free)*bend*bend+curve
+    return [X,top+(ty-top)*v]
+   }
+   const bright=a*bell(u)**.42
+   const gradient=silver(0,top,0,ty,[[0,0],[.36,.21],[.81,.58],[1,1]])
+   pen.strokeStyle=gradient
+   path(v=>strand(v*a),bright*(.43+.19*seed+.34*wake),1,22)
+   pen.strokeStyle='#fff'
+   const end=strand(a)
+   point(...end,(mini?.014:.007)+.005*seed+.004*push,bright*(.58+.32*seed))
+   // Highlights travel back towards the roots after the bead passes.
+   const v=loop(t*.24+seed*4+u)
+   const opacity=bright*(.25+.71*wake)*bell(v)
+   path(q=>strand(a*(1-.78*v-.046*q)),opacity,1.42,4)
+   if(contact>0)gleam(...end,.058,bright*contact**3*.66)
+  }
+  const R=.128*h
+  if(R===0)return
+  const glass=pen.createRadialGradient(x-R*.36,y-R*.49,0,x,y,R)
+  glass.addColorStop(0,'#ffffff7a');glass.addColorStop(.49,'#ffffff16')
+  glass.addColorStop(.79,'#ffffff23');glass.addColorStop(1,'#ffffffa6')
+  pen.fillStyle=glass;point(x,y,R,h);pen.fillStyle='#fff'
+  ring(x,y,R,h,.99)
+  ring(x,y,R*.76,h*.98,1.45,3.61-.82*velocity,4.27-.82*velocity)
+  nib(x-R*.36,y-R*.52,.015,h)
+  const drop=loop(t*.45)
+  mist(x,y+.242,.254,.045,h*.54)
+  for(let k=0;k<3;k++){
+   const v=loop(drop+k/3)
+   ellipse(sweep(t-.67*v),y+.25+.318*v,.089+.325*v,.016+.046*v,h*.37*bell(v))
+  }
+ }
+
+ // Tinnitus Relief. A drifting corona surrounds a quiet disc. Incoming
+ // short waves progressively lose their overtones at the two limbs.
+ function hush(t){
+  const span=mini?2.72:Math.min(2.72,width*.486/r)
+  const h=rise(.03,1.55),R=.714
+  const theta=-PI*.5+.78*sin(.227*t)+.14*sin(.561*t)
+  const light=.5+.5*cos(.41*t)
+  const X=.078*cos(theta),Y=.078*sin(theta)
+  const eclipse=pen.createRadialGradient(X,Y,.6,0,0,1.32)
+  eclipse.addColorStop(0,'#ffffffce');eclipse.addColorStop(.18,'#ffffff3e')
+  eclipse.addColorStop(.45,'#ffffff0c');eclipse.addColorStop(1,'#ffffff00')
+  pen.fillStyle=eclipse;point(0,0,1.32,h*(.58+.25*light));pen.fillStyle='#fff'
+  const [sx,sy]=polar(theta,R)
+  gleam(sx,sy,.49,h*(.26+.18*bass()))
+  // A shadow travels across the edge but never interrupts the surface.
+  pen.fillStyle='#000';point(0,0,R,h);pen.fillStyle='#fff'
+  pen.strokeStyle=silver(-sx,-sy,sx,sy,[[0,.52],[.19,.12],[.58,.29],[.94,.82],[1,1]])
+  ring(0,0,R,h,1.21)
+  pen.strokeStyle='#fff'
+  for(let j=0;j<3;j++){
+   const angle=theta+.28*sin(t*.47+j*.24)
+   const span=.79-.19*j
+   ring(0,0,R+.014*j,h*(.67-.23*j),1.04,angle-span,angle+span)
+  }
+  const stars=mini?40:94
+  for(let j=0;j<stars;j++){
+   const a=j*2.4+.04*sin(t*.33+j)
+   const v=loop(t/(17+noiseAt(j)*8)+noiseAt(j+.45))
+   const radius=.756+.44*v
+   const intensity=h*bell(v)*(.33+.27*cos(a-theta))
+   point(...polar(a,radius),.003+.004*noiseAt(j+1),intensity)
+  }
+  const enter=rise(.23,1.49)
+  for(const side of [-1,1]){
+   const edge=silver(R*side,0,span*side,0,[[0,.49],[.26,.84],[.61,.7],[1,0]])
+   pen.strokeStyle=edge
+   for(let j=-2;j<=2;j++){
+    const shift=t*.59+side*.91+j*.46
+    const at=u=>{
+     const x=span-(span-R)*u
+     const d=(1-u)*2.006
+     const ripple=.59*sin(11*d+shift)+.25*cos(23*d+t*.82+side+j*.95)+.16*sin(37*d+shift)
+     const amplitude=.28+.121*sin(4*d+t*.57+side)+.061*cos(2*d-t*.74)
+     return [x*side,smooth(d/.77)*(amplitude*ripple+.048*j)*smooth(u/.29)]
+    }
+    path(u=>at(u*enter),enter*(j===0?1:.53-.14*Math.abs(j)),j===0?1.23:.91,168)
+   }
+   pen.strokeStyle='#fff'
+   const d=loop(t/7+.25*side)
+   const a=enter*.51*bell(d)
+   const X=side*(R+(span-R)*.76*(1-d))
+   line(X,0,X+side*.076*(span-R),0,a,.97)
+   point(X,0,.009,a)
+   gleam(side*R,0,.11,enter*.66)
+   nib(side*R,0,.013,enter)
+  }
+  const beam=silver(-R,0,R,0,[[0,.9],[.34,.22],[.5,.093],[.66,.22],[1,.9]])
+  pen.strokeStyle=beam
+  line(-R,0,R,0,enter,.98)
+  pen.strokeStyle='#fff'
+ }
+
+ return {
+  16:deepWork,17:sprint,18:dial,28:reading,26:create,25:tasks,
+  19:exhale,30:meditation,27:care,24:massage,21:whisper,32:hush
+ }
 }
+
+const sessionArt=scenarioIllustrations(pen)
 
 // The order below matches the catalogue in scenes.js. Distances are in stage radii.
 const pictures=(()=>{
  const {loop,bell,tilt,path,ellipse,clamp,smooth,rise,polar,nib}=stageInk
- const work=workIllustrations(pen)
  function polygon(n,R,angle,a){
   path(u=>[R*cos(angle+tau*u),R*sin(angle+tau*u)],a,1.25,n)
  }
@@ -2447,26 +2937,11 @@ const pictures=(()=>{
   }
   pen.restore()
  }
- function exhale(t){
-  for(let i=0;i<4;i++){
-   const u=.5-.5*cos((t-.28*i)*tau/9)
-   ring(0,0,(.21+.45*u+i*.09)*rise(.12*i,1.25),1-i*.21,1.36)
-  }
-  for(let i=0;i<6;i++)nib(...polar(i*PI/3,.8+.16*cos(t*tau/9)),.021,rise(.16*i))
- }
  function senses(t){
   for(let j=0;j<16;j++){
    const a=j*tau/16,h=rise(.045*j),d=.37+.41*bell(t*.36-j/8)+.1*f1
    line(...polar(a,.21),...polar(a,d*h),.7*h)
    nib(...polar(a,d+.08+.65*(1-h)),.019+.009*f2,h)
-  }
- }
- function whisper(t){
-  for(let i=0;i<37;i++){
-   const u=i/36,x=2.23*u-1.115,h=rise(.71*u)
-   const y=.51*sin(7*u+t)*sin(PI*u)
-   point(x,y+.06*sin(i*7+t*3),.009+.017*bell(u-t*.24),h)
-   point(x,-y,.011,h*.58)
   }
  }
  function mobile(t){
@@ -2490,32 +2965,11 @@ const pictures=(()=>{
    if(!j)nib(.44*s,0,.028,h)
   }
  }
- function massage(t){
-  for(let j=0;j<7;j++){
-   const k=t*.96+j*.44,h=rise(j*.1)
-   ellipse(.53*sin(k),.1*cos(k),(.34+.09*f0)*h,.72*h,.32+.46*bell(k*.17),.37*cos(k))
-  }
- }
- function care(t){
-  for(let j=0;j<6;j++)tilt(j*PI/3,()=>{
-   const h=rise(j*.115,1.1),d=(.38+.076*sin(t*.87-j*.42))*h
-   ellipse(0,d,.24*h,d,.86*h)
-   nib(0,d*2,.019,h)
-  })
- }
  function nap(t){
   const d=.39*(.08+.92*(1-bell(t*.16)**4))*rise(0,1)
   for(const s of [-1,1])path(u=>[2*u-1,s*d*sin(PI*u)],.94,1.44)
   ring(.16*sin(t),0,.49*d,.78)
   for(let i=-2;i<=2;i++)line(i*.32,.5,i*.32,.66+.06*cos(t+i),.62*rise(.1*(i+2)))
- }
- function meditation(t){
-  for(let i=0;i<3;i++)tilt(i*tau/3,()=>{
-   const h=rise(.21*i,1.3),d=.28+.14*cos(t*.54)
-   ring(0,d+.58*(1-h),.54,.84*h,1.32,-PI/2,tau*h-PI/2)
-   nib(.54*cos(t*.57),d+.58*(1-h)+.54*sin(t*.57),.018,h)
-  })
-  point(0,0,.03+.015*f0)
  }
  function morning(t){
   const d=.36+.11*sin(t*.66)
@@ -2526,15 +2980,8 @@ const pictures=(()=>{
    if(i%2===0)point((h+.08)*cos(a),.34-(h+.08)*sin(a),.016,k)
   }
  }
- function hush(t){
-  for(let i=-2;i<=2;i++){
-   const at=u=>[2.2*u-1.1,i*.105+(.29+.12*f1)*sin(19*u+t*.94+i*.52)*sin(PI*u)**2]
-   path(u=>at(u*rise((i+2)*.14,1.1)),1-.21*Math.abs(i),1.26)
-   const u=loop(t*.19+i*.21)
-   nib(...at(u),.018,bell(u)*rise(.3))
-  }
- }
  return [instrument,flow,tunnel,study,odyssey,orbit,calm,recovery,hibernate,shapes,nature,noise,night,rain,horizon,lullaby,
-  work[16],work[17],work[18],exhale,senses,whisper,mobile,stereo,massage,work[25],work[26],care,work[28],nap,meditation,morning,hush]
+  sessionArt[16],sessionArt[17],sessionArt[18],sessionArt[19],senses,sessionArt[21],mobile,stereo,
+  sessionArt[24],sessionArt[25],sessionArt[26],sessionArt[27],sessionArt[28],nap,sessionArt[30],morning,sessionArt[32]]
 })()
 requestAnimationFrame(render)

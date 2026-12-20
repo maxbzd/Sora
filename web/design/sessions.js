@@ -41,8 +41,8 @@ const scenarioSections=(()=>{
   layer('reflection',line('M107 78H175M119 83H161M112 88H142M148 88H155M127 93H158M134 99H144M138 104H145',.8))
  )
  return [
-  {name:'Фокус и дела',art:work,ids:[16,17,18,28,26,25]},
-  {name:'Отдых и забота',art:rest,ids:[19,30,27,24,21,32]},
+  {key:'work',name:'Фокус и дела',art:work,ids:[16,17,18,28,26,25]},
+  {key:'rest',name:'Отдых и забота',art:rest,ids:[19,30,27,24,21,32]},
   {name:'Сон и пробуждение',art:night,ids:[29,22,23,31,20]}
  ]
 })()

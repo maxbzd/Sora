@@ -111,15 +111,14 @@
  })
  const scoreCanvas='<canvas class="sceneArt" width="480" height="200" aria-hidden="true"></canvas>'
  // A direct link for comparing the six scores without starting six players.
- function workGallery(){
-  const section=scenarioSections.find(group=>workScenes[group.ids[0]])
+ function scoreGallery(section){
   $('#collectionTitle').textContent=section.name
   back.hidden=false
   back.onclick=sessions
-  picks.innerHTML='<div class="workGallery"></div>'
+  picks.innerHTML='<div class="scoreGallery '+section.key+'Gallery"></div>'
   const gallery=picks.firstElementChild
   for(const i of section.ids){
-   const item=button(gallery,scoreCanvas+'<span>'+titles[i]+'</span>',()=>plan(i,workGallery))
+   const item=button(gallery,scoreCanvas+'<span>'+titles[i]+'</span>',()=>plan(i,()=>scoreGallery(section)))
    item.dataset.index=i
    previewScore(i,item.querySelector('canvas'))
   }
@@ -130,7 +129,7 @@
  // context is needed to browse and closing the plan stops its frame loop.
  function previewScore(i,canvas){
   const pen=canvas.getContext('2d')
-  const draw=workIllustrations(pen,true)[i]
+  const draw=scenarioIllustrations(pen,true)[i]
   const start=performance.now()
   let units=0
   function paint(now){
@@ -145,8 +144,9 @@
     canvas.height=5*units
     // The feather and rising bubbles need more space above the horizon.
     const raised=i===28||i===25
+    const origin=raised?.59:i===27?.533:.5
     const scale=canvas.height*(raised?.368:.423)
-    pen.setTransform(scale,0,0,scale,canvas.width/2,canvas.height*(raised?.59:.5))
+    pen.setTransform(scale,0,0,scale,canvas.width/2,canvas.height*origin)
     pen.fillStyle=pen.strokeStyle='#fff'
     pen.lineCap='round'
    }
@@ -162,14 +162,14 @@
   $('#collectionTitle').textContent='Сценарии'
   const editing=timed()&&record.i===i&&!finished
   const section=scenarioSections.find(group=>group.ids.includes(i))
-  const art=workScenes[i]?scoreCanvas:section.art
+  const art=sessionArt[i]?scoreCanvas:section.art
   back.hidden=false
   picks.innerHTML='<div class="plan"><div class="planIntro">'+art+
    '<h3 id="planTitle">'+titles[i]+'</h3></div><div class="planControls">'+
    '<label for="duration"><span id="durationLabel">Длительность</span> <output for="duration"></output></label>'+
    '<input id="duration" type="range" min="1" max="120" aria-labelledby="planTitle durationLabel">'+
    '<div class="presets"></div></div></div>'
-  if(workScenes[i])previewScore(i,picks.querySelector('canvas.sceneArt'))
+  if(sessionArt[i])previewScore(i,picks.querySelector('canvas.sceneArt'))
   const el=$('.planControls'),input=$('#duration'),presets=$('.presets')
   function minutes(n){
    input.value=n
@@ -295,7 +295,8 @@
  if(Number.isInteger(preset)&&preset>0&&preset<16)selectMode(preset,false)
  size()
  if(params.get('menu')==='scenarios')browseSounds()
- if(params.get('menu')==='work'){browseSounds();workGallery()}
+ const gallery=scenarioSections.find(group=>group.key&&group.key===params.get('menu'))
+ if(gallery){browseSounds();scoreGallery(gallery)}
 })()
 
 // Keep this independent of the automatic listening fade and the regular
