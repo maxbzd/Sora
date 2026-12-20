@@ -150,9 +150,13 @@ function timerPanel(){
 }
 // One-shot opening and a native loop with its overlap already mixed in.
 // BufferSource looping and gain automation both follow the audio clock in background tabs.
-function sustain(raw,i){
+// Measured inward cuts in seconds. Keep the old loop when a candidate
+// worsens either the amplitude envelope or the level at the joint.
+const sceneCuts=[[0.0,0.15],[0.1,0.25],[0.2,0.6],[0.85,0.05],[0.3,0.35],[0.45,0.1],[0.0,0.0],[0.4,0.0],[0.0,0.0],[0.0,0.0],[0.15,0.35],[0.15,0.3],[0.3,0.05],[0.0,0.0],[0.1,0.0],[0.15,0.05],[0.3,0.1]]
+function sustain(raw,i,adjust=false){
  const sr=raw.sampleRate, from=[.8,13,1,6,11,11.5,12,11,13,8,11,12,12,12,12,12,11][i-16]
- const start=Math.round(sr*from),end=raw.length-Math.round(.4*sr)
+ const [shift,trim]=adjust?sceneCuts[i-16]:[0,0]
+ const start=Math.round(sr*(from+shift)),end=raw.length-Math.round((.4+trim)*sr)
  const k=Math.round(sr*(i===16?3.6:i===17?4:2.1))
  const data=ctx.createBuffer(2,end,sr)
  let peak=0
@@ -196,7 +200,7 @@ function sustain(raw,i){
 async function sessionSound(u,item){
  const raw=await sample(item.t,false)
  if(u.serial!==revision)return
- const {data,loopStart}=sustain(raw,item.i)
+ const {data,loopStart}=sustain(raw,item.i,experiment)
  const src=ctx.createBufferSource()
  src.buffer=data;src.loop=true;src.loopStart=loopStart;src.loopEnd=data.duration
  src.connect(u.bus);u.sources.push(src);src.start()

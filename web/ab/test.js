@@ -2,11 +2,14 @@
 const $=id=>document.getElementById(id)
 const cards=[...document.querySelectorAll('.card')]
 const seek=$('seek'),volume=$('volume'),dialog=document.querySelector('dialog')
+const review=document.currentScript?.dataset.review==='6'
 const duration=30, compareFrom=17
-const key='sona.blind.focus.continuation.1', letters=['A','B','Не различаю']
+const key=review?'sona.review.v6.1':'sona.blind.focus.continuation.1', letters=['A','B','Не различаю']
 function fresh(){
  const bits=crypto.getRandomValues(new Uint8Array(3))
- return {order:Array.from(bits,b=>b&1),answers:[],revealed:false}
+ const order=Array.from(bits,b=>b&1)
+ if(review&&order.every(x=>x===order[0]))order[bits[2]%3]^=1
+ return {order,answers:[],revealed:false}
 }
 function restore(){
  try{
@@ -168,12 +171,19 @@ function screen(){
   const score=run.answers.filter((v,i)=>v===run.order[i]).length
   $('summary').textContent=run.revealed?'Угадано '+score+' из 3':'Ответы сохранены'
   $('description').textContent=run.revealed?'Здесь ты сравнивал продолжения трёх фрагментов. По результату нельзя судить о влиянии на концентрацию.':'Посмотри свои ответы. Правильные варианты пока скрыты.'
+  if(review){
+   const tied=run.answers.filter(x=>x===2).length
+   $('summary').textContent=run.revealed?'Твой выбор':'Ответы сохранены'
+   $('description').textContent=run.revealed?
+    'Версия 5 — '+score+' · Версия 6 — '+(3-score-tied)+' · Без разницы — '+tied:
+    'Здесь нет правильных ответов. Можно открыть версии или оставить выбор скрытым.'
+  }
   $('reveal').hidden=run.revealed
   $('results').replaceChildren(...run.answers.map((choice,i)=>{
    const row=document.createElement('div')
    row.className='result'
    const a=letters[run.order[i]]
-   for(const text of ['Пара '+(i+1),letters[choice],run.revealed?'Endel — '+a:'Скрыто']){
+   for(const text of ['Пара '+(i+1),letters[choice],run.revealed?(review?'v6 — '+letters[1-run.order[i]]:'Endel — '+a):'Скрыто']){
     const item=document.createElement('span')
     item.textContent=text
     row.append(item)

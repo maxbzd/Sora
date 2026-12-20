@@ -1,11 +1,14 @@
 from playwright.sync_api import sync_playwright
+import sys
+experimental='--v6' in sys.argv
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--mute-audio','--disable-gpu'])
  p=b.new_page(reduced_motion='reduce')
  p.on('pageerror',lambda e:print('ERROR',e,flush=True))
- p.goto('http://localhost:3000/studio/')
- p.evaluate('localStorage.setItem("sona.starts.v2",JSON.stringify({used:[0,1,2,4,5,6]}))')
+ p.goto('http://localhost:3000/studio/'+('?engine=6&layers=1' if experimental else ''))
+ p.evaluate('localStorage.setItem(focusKey("sona.starts.v2",experiment?6:5),JSON.stringify({used:[0,1,2,4,5,6]}))')
  p.click('#play');p.wait_for_function('unit?.deep&&!loading')
+ if experimental:assert p.evaluate('unit.version===6&&unit.guide.profile.layers')
  print(p.evaluate('[unit.opening,unit.route,unit.bodyAt-unit.anchor]'),flush=True)
  p.evaluate('''()=>{
  window.rms=[];window.parts=[];let v=new Float32Array(2048)

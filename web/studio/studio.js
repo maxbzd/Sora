@@ -27,9 +27,12 @@ const profiles=['Focus','Dynamic Focus','Relax','Sleep','Nature Elements']
 const originals=profiles.map(name=>groups.find(g=>g.name===name))
 const positions=[0,0,0,3,4],bands=[1,1,1],field=[1]
 let originalBuffer,focusProfile='deep',loading=0,preparing,resumeSession
+const experiment=new URLSearchParams(location.search).get('engine')==='6'
+const saveKey=experiment?'sona.savedFocus.v6':'sona.savedFocus'
+const introKey=experiment?'sona.intro.v6':'sona.intro'
 let savedFocus,withIntro=true
-try{withIntro=localStorage.getItem('sona.intro')!=='off'}catch{}
-try{savedFocus=JSON.parse(localStorage.getItem('sona.savedFocus'))}catch{}
+try{withIntro=localStorage.getItem(introKey)!=='off'}catch{}
+try{savedFocus=JSON.parse(localStorage.getItem(saveKey))}catch{}
 let auto=true,level=1,previous=1,notice,still=matchMedia('(prefers-reduced-motion: reduce)').matches
 try{
  const stored=localStorage.getItem('sona.volume.v2')
@@ -151,7 +154,9 @@ function following(u,current){
  const matches=(t,x)=>refs(t).some(y=>y===String(x.n)||y===x.file.slice(0,-4))
  const fresh=u.pool.filter(t=>!matches(current.t,t)&&!matches(t,current.t))
  const choices=fresh.length?fresh:u.pool
- const t=choices[Math.floor(Math.random()*choices.length)]
+ const t=u.guide?choices.map(t=>({t,cost:Math.random()*.5+
+    u.guide.cost(list.indexOf(t),u.recent,ctx.currentTime-u.anchor)}))
+    .sort((a,b)=>a.cost-b.cost)[0].t:choices[Math.floor(Math.random()*choices.length)]
  u.pool.splice(u.pool.indexOf(t),1)
  return {...current,t}
 }
@@ -183,6 +188,11 @@ async function queueClip(u,item,when,overlap,decoded){
  src.start(t,opt.skip,end-t);u.sources.push(src)
  // Expose the active decoded clip to the shape animation without changing playback.
  const markClip=()=>{
+  if(u.guide){
+   u.current=item.t;u.sectionStart=t;u.anchor??=t
+   u.recent=[...(u.recent||[]),item.g.takes.indexOf(item.t)].slice(-3)
+   u.guide.remember(item.t)
+  }
   if(item.g===groups[9])u.shapeClip={buffer:b,origin:t-opt.skip}
  }
  if(!overlap)markClip()
@@ -328,6 +338,26 @@ function filter(u){
  ramp(u.low.gain,(.5-tone[0])*16)
  ramp(u.high.gain,(tone[0]-.5)*16)
 }
+// A missing optional asset may fall back for a fresh start, never for
+// a saved run. Its session-specific parameters must be replayed exactly.
+async function prepareGuide(u,index,items,session){
+ if(session?session.version!==6:!experiment)return
+ const {signal}=u.startup
+ let timer
+ try{
+  const load=async()=>{
+   const {prepare,shade}=await import('./adaptive.mjs?v=1')
+   return {guide:await prepare(index,items,limit,signal,session?.profile),shade}
+  }
+  const optional=new Promise((_,reject)=>{timer=setTimeout(reject,2500)})
+  Object.assign(u,await Promise.race([load(),optional]))
+  u.replay=!!session
+ }catch(e){
+  if(signal.aborted)throw signal.reason
+  if(session)throw Error('Не удалось загрузить параметры сеанса')
+  toast('Нет данных для адаптации. Играет обычная версия')
+ }finally{clearTimeout(timer)}
+}
 async function build(session){
  preparing?.abort()
  const request=new AbortController()
@@ -345,12 +375,16 @@ async function build(session){
   }else if(scene===0&&focusProfile==='deep'){
    await loadFocus(request.signal)
    if(serial!==revision)return
-   const next=session||freshFocus(!withIntro)
+   await prepareGuide(u,0,deepBank,session)
+   if(serial!==revision)return
+   const next=session||freshFocus(!withIntro,u.guide)
    await deepStart(u,next,request.signal)
    if(!session&&serial===revision)rememberFocus(next)
   }else if(scene===0){
    await playOriginal(u)
   }else if(longSet){
+   await prepareGuide(u,mainIndex(),longSet)
+   if(serial!==revision)return
    await landscape(u,longSet,request.signal)
   }else if(scene!==null){
    const g=originals[m],t=g.takes[positions[m]]
@@ -361,6 +395,10 @@ async function build(session){
    if(m===4)await beds(u)
   }else if(selection){
 
+   if(selection.direct&&auto&&[8,9,13,14,15].includes(selection.i)){
+    await prepareGuide(u,selection.i,selection.g.takes)
+    if(serial!==revision)return
+   }
    u.low=ctx.createBiquadFilter();u.low.type='lowshelf';u.low.frequency.value=250
    u.high=ctx.createBiquadFilter();u.high.type='highshelf';u.high.frequency.value=2200
    filter(u);u.low.connect(u.high).connect(u.bus)
@@ -414,6 +452,8 @@ $('#play').onclick=()=>finished?begin(record.i,record.minutes):playing?pause():s
 document.onkeydown=e=>{if(e.code==='Space'&&!dlg.open&&!e.repeat&&e.target.tagName!=='INPUT'&&!(e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))){e.preventDefault();$('#play').click()}}
 $('#next').onclick=()=>{
  if(timed())return browse(true)
+ if(playing&&!loading&&unit?.guide&&!unit.replay&&ctx.currentTime-unit.sectionStart>=10)
+  unit.guide.remember(unit.current,'avoid')
  if(!record&&mode===0){
   focusProfile='deep'
   start(undefined,true)
@@ -493,13 +533,14 @@ function mixer(){
    button(content,'Восстановить баланс Focus',()=>{bands.fill(1);unit?.setMix?.();mixer()})
    button(content,'Вступление при запуске <span>'+(withIntro?'Вкл':'Выкл')+'</span>',()=>{
     withIntro=!withIntro
-    try{localStorage.setItem('sona.intro',withIntro?'on':'off')}catch{}
+    try{localStorage.setItem(introKey,withIntro?'on':'off')}catch{}
     mixer()
    })
    if(withIntro)textLine('Вступление звучит целиком. Стрелки выбирают другой дубль.')
    if(unit?.deep&&!loading)button(content,savedFocus?'Заменить сохранённый сеанс':'Сохранить этот сеанс',()=>{
-    savedFocus={version:unit.version,seed:unit.seed,opening:unit.opening,route:unit.route,skip:unit.skipIntro,bands:[...bands]}
-    try{localStorage.setItem('sona.savedFocus',JSON.stringify(savedFocus))}
+    if(unit.guide&&!unit.replay)unit.guide.remember(unit.current,'prefer')
+    savedFocus={...(unit.guide?{profile:unit.guide.profile}:{}),version:unit.version,seed:unit.seed,opening:unit.opening,route:unit.route,skip:unit.skipIntro,bands:[...bands]}
+    try{localStorage.setItem(saveKey,JSON.stringify(savedFocus))}
     catch{toast('Сохранено до закрытия страницы')}
     mixer()
     const saved=document.createElement('p');saved.textContent='Сеанс сохранён. Новый заменит его.'

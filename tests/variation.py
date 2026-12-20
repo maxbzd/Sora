@@ -26,7 +26,7 @@ with sync_playwright() as pw:
    wait('ctx.currentTime>=unit.anchor')
    assert ev('previousTake.dead&&previousTake.bus.gain.value===0')
   if i>0:assert played[-1][0]!=data[0]
-  first=ev("JSON.parse(localStorage.getItem('sona.starts.v2')).first")
+  first=ev("JSON.parse(localStorage.getItem(focusKey('sona.starts.v2',unit.version))).first")
   assert first and first_by_opening.get(data[0])!=first
   first_by_opening[data[0]]=first
   played.append(data)

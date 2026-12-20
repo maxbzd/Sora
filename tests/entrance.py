@@ -6,13 +6,18 @@ with sync_playwright() as pw:
                                  args=['--no-sandbox', '--mute-audio', '--disable-gpu'])
     page = browser.new_page(reduced_motion='reduce')
     page.goto('http://localhost:3000/design/')
-    for version,i in [(5,i) for i in range(7)]+[(4,5),(3,5)]:
+    for version,i in [(v,i) for v in (5,6) for i in range(7)]+[(4,5),(3,5)]:
         result = page.evaluate('''async ([version,opening])=>{
           const sr=48000
           ctx=new OfflineAudioContext(2,10*sr,sr)
           const u={serial:revision,bus:ctx.createGain(),sources:[]}
           u.bus.connect(ctx.destination)
           // A legacy save with an early jump must also play a single take.
+          if(version===6){
+            await loadFocus()
+            const mod=await import('/studio/adaptive.mjs?v=1')
+            u.guide=await mod.prepare(0,deepBank,0)
+          }
           await deepStart(u,{opening,seed:12345,version,route:version===3?0:-1})
           const entry=opening?focusOpenings[opening-1]:referenceEntry
           const raw=await ctx.decodeAudioData(await soundBytes(opening?'long/'+entry.file:'reference.mp3'))

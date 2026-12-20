@@ -9,10 +9,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 import json
 url=sys.argv[1] if len(sys.argv)>1 else 'http://localhost:3000/ab/'
-out=Path('scratch/ab')
+review='/review/' in url
+out=Path('scratch/review' if review else 'scratch/ab')
 out.mkdir(exist_ok=True,parents=True)
 for index in range(6):
-    file=Path('web/ab')/f'{index}.flac'
+    file=Path('web/review' if review else 'web/ab')/f'{index}.flac'
     info=json.loads(check_output(['ffprobe','-v','quiet','-show_streams','-of','json',file]))['streams'][0]
     assert (info['channels'],int(info['sample_rate']),float(info['duration']))==(2,48000,30.0)
 with ExitStack() as resources, sync_playwright() as pw:
@@ -87,8 +88,12 @@ with ExitStack() as resources, sync_playwright() as pw:
             assert p.evaluate('round===1')
     assert p.inner_text('#results').count('Скрыто')==3
     p.click('#reveal')
-    assert p.inner_text('#results').count('Endel')==3
-    assert p.inner_text('#summary')==f'Угадано {sum(i==x for i,x in enumerate(order))} из 3'
+    if review:
+        assert p.inner_text('#results').count('v6')==3 and len(set(order))==2
+        assert 'Без разницы — 1' in p.inner_text('#description')
+    else:
+        assert p.inner_text('#results').count('Endel')==3
+        assert p.inner_text('#summary')==f'Угадано {sum(i==x for i,x in enumerate(order))} из 3'
     p.click('#again')
     assert p.evaluate('round===0 && !run.revealed && run.answers.length===0')
     assert not errors,errors
