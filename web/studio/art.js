@@ -127,13 +127,13 @@ function sessionClock(i,t,dt){
  if(Math.abs(delta)>.45)return target
  return t+dt+Math.max(-.14*dt,Math.min(.14*dt,delta*(1-exp(-5*dt))))
 }
-function render(now){
- requestAnimationFrame(render)
+function render(now,mirror=false){
+ if(!mirror)requestAnimationFrame(render)
  if(resizePending){resizePending=false;size()}
  const id=mainIndex(), active=playing&&unit
- const cinema=+document.body.classList.contains("cinema")
+ const cinema=+(document.body.classList.contains("cinema")||document.body.classList.contains("listening")&&!document.body.classList.contains("keepTime"))
  if(sessionArt[id]&&record!==sceneRecord){
-  clocks[id]=0
+  clocks[id]=record?.offset||0
   if(id===18)focusDuration=timed()?record.minutes*60:0
   if(id===identity){entrance=0;frame=-1}
  }
@@ -176,6 +176,10 @@ function render(now){
  pen.save()
  pen.translate(0,(height*.5-cy)*immersion*immersion*(3-2*immersion))
  const radius=r*(1.94+.06*f0)
+ // The visual outro follows the six-second audio fade, including after a resize.
+ const remaining=timed()&&limit&&!armed?Math.max(0,deadline-ctx.currentTime):Infinity
+ const tail=finished?0:Math.min(1,remaining/6)
+ const lastLight=tail*tail*(3-2*tail)
  if(!window.sonaStage)pen.drawImage(halo,-radius,-radius,2*radius,2*radius)
  pen.translate(px*r*.08,py*r*.08)
  pen.scale(r,r)
@@ -187,12 +191,16 @@ function render(now){
   if(i===id)phases[i]=entrance
   entering=phases[i]
   opacity=weights[i]*(i===id?.28+.72*Math.min(1,entering*3):1)
+  if(window.sonaStage&&sessionArt[i]&&i===id)opacity*=.18+.82*lastLight
   pen.save()
   const locked=sessionArt[i]||i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13||i===14||i===15
   const zoom=locked?1:.83+.15*energy+(i===0?0:.025*f0)
   if(travel[i])pen.translate(travel[i]*Math.min(1.65,width*.32/r),0)
   pen.scale(zoom,zoom)
-  const step=!still&&active&&i===id?dt:0
+  // Let ordinary scenes come to rest over the output ramp without altering
+  // the elapsed-time clock of a timed recording.
+  const coast=window.sonaStage&&!timed()&&unit&&!finished?Math.max(0,(energy-.43)/.57):0
+  const step=still||i!==id?0:active?dt:dt*coast
   if(sessionArt[i]){
    if(i===id&&timed()&&finished&&i===18)clocks[i]=record.minutes*60
    else if(step)clocks[i]=sessionClock(i,clocks[i],step)

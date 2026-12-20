@@ -11,15 +11,20 @@ with sync_playwright() as pw:
     p.goto(url+'?mode=9')
     p.wait_for_function('identity===9 && entrance===2')
     p.evaluate("""()=>{
-      const drawPoint=point
+      // The actual drawing helpers are now scoped to each canvas. Inspect
+      // filled circles on the stage without replacing the global point helper.
+      const arc=pen.arc.bind(pen),fill=pen.fill.bind(pen)
+      let circle
+      pen.arc=(...params)=>{circle=params;arc(...params)}
       let dots=[],holes=0,triples=0,last=[]
-      point=(x,y,radius,...rest)=>{
+      pen.fill=(...args)=>{
+        const [x,y,radius]=circle
         if(!(x===-.83 && y===.01) && pen.fillStyle==='#ffffff'){
           const v=pen.getTransform().transformPoint({x,y})
           dots.push({x:v.x,y:v.y,radius})
         }
         if(pen.fillStyle==='#000000' && radius===.076)holes++
-        drawPoint(x,y,radius,...rest)
+        fill(...args)
       }
       opacity=1;entering=2
       for(let i=0;i<=80*30;i++){
@@ -41,7 +46,7 @@ with sync_playwright() as pw:
         last=dots
         if(i%60===0)pen.clearRect(-cx,-cy,width,height)
       }
-      point=drawPoint
+      pen.arc=arc;pen.fill=fill
       if(!holes||!triples)throw Error('missing inversion or split')
     }""")
     p.click('#play')

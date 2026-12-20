@@ -239,7 +239,9 @@ async function landscape(u,items){
   previous=item
   return item
  }
- const first=next(),buf=await readDeep(first)
+ const savedFile=window.sonaStage?.firstTake?.()
+ const first=items.find(t=>t.file===savedFile)||next(),buf=await readDeep(first)
+ if(!pool.length){previous=first;pool=items.filter(t=>t!==first)}
  if(!active())return
  u.current=first
  u.low=ctx.createBiquadFilter();u.low.type='lowshelf';u.low.frequency.value=250

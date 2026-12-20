@@ -80,13 +80,14 @@ function configure(i,minutes=lengths[i-16]){
  if(editing)button(content,playing?'Вернуться к сеансу':'Продолжить сеанс',()=>{dlg.close();if(!playing)start()})
  button(content,'← Все сценарии',()=>browse(true))
 }
-function begin(i,min){
+function begin(i,min,offset=0){
+ window.sonaStage?.beforeSession?.(i)
  const g=groups[i]
- record={g,i,t:g.takes[0],session:true,minutes:min};finished=false
+ record={g,i,t:g.takes[0],session:true,minutes:min,offset};finished=false
  dlg.close();resetClock(min,true);change();if(!playing)start()
 }
 function leaveSession(){
- if(timed()){finished=false;resetClock(0)}
+ if(timed()){window.sonaStage?.remember?.();finished=false;resetClock(0)}
 }
 function stage(left){
  const p=1-left/(limit*60),type=stageOf(record.i)
@@ -95,6 +96,7 @@ function stage(left){
   type==='sleep'?['Замедление','Отдых','Затихание']:['Настройка','Отдых','Затихание'])[p<.12?0:p<.9?1:2]
 }
 function updateProgress(){
+ if(window.sonaStage?.progress)return window.sonaStage.progress()
  const progress=$('#progress')
  progress.hidden=!timed()
  if(!timed())return
@@ -106,12 +108,12 @@ function clearCue(restore=true){
  if(stopCue){stopCue.onended=null;stopCue.stop();stopCue.disconnect();stopCue=null}
  if(cutoff&&restore){cutoff.gain.cancelScheduledValues(ctx.currentTime);cutoff.gain.setTargetAtTime(1,ctx.currentTime,.04)}
 }
-function resetClock(min,defer=false){
+function resetClock(min,defer=false,elapsed=0){
  clearCue();limit=min;armed=!!min&&(defer||!ctx||!playing)
- deadline=(ctx?.currentTime||0)+min*60
+ deadline=(ctx?.currentTime||0)+min*60-elapsed
  if(min&&!armed){
   const now=ctx.currentTime
-  cutoff.gain.setValueAtTime(1,deadline-6)
+  cutoff.gain.setValueAtTime(1,Math.max(now,deadline-6))
   cutoff.gain.linearRampToValueAtTime(0,deadline)
   const cue=ctx.createConstantSource()
   cue.offset.value=0;cue.connect(cutoff);stopCue=cue
@@ -129,6 +131,7 @@ function finishClock(){
 }
 function tick(){
  updateElapsed()
+ if(!timed())window.sonaStage?.progress?.()
  if(!limit){timerControl.querySelector('#time').textContent=finished?'Заново':'Таймер';return}
  const left=armed?limit*60:deadline-(ctx?.currentTime||0)
  timerControl.querySelector('#time').textContent=timed()?'Сценарий':format(Math.max(0,Math.ceil(left)))
@@ -179,16 +182,28 @@ async function sessionSound(u,item){
  const {data,loopStart}=sustain(raw,item.i)
  const src=ctx.createBufferSource()
  src.buffer=data;src.loop=true;src.loopStart=loopStart;src.loopEnd=data.duration
- src.connect(u.bus);u.sources.push(src);src.start()
+ src.connect(u.bus);u.sources.push(src)
+ const t=item.offset||0
+ src.start(0,t<data.duration?t:loopStart+(t-loopStart)%(data.duration-loopStart))
 }
-function sessionEnvelope(u){
- const t=ctx.currentTime,end=t+limit*60,g=u.bus.gain,kind=stageOf(record.i)
+function sessionEnvelope(u,elapsed=record.offset||0,editing=false){
+ const t=ctx.currentTime,g=u.bus.gain,kind=stageOf(record.i)
  const [a,b,c]=({work:[.78,1,.82],sleep:[.74,.6,.38],rise:[.24,.58,1],rest:[.75,.85,.55]})[kind]
- g.cancelScheduledValues(t);g.setValueAtTime(0,t)
- g.linearRampToValueAtTime(a,t+.62)
- g.linearRampToValueAtTime(b,t+(end-t)*(kind==='rise'?.55:.12))
- g.linearRampToValueAtTime(kind==='rise'?1:b,t+(end-t)*.85)
- g.linearRampToValueAtTime(c,end-6)
+ // Keep the envelope on the original timeline when changing duration or returning.
+ const span=limit*60,points=[[0,0],[.62,a],[span*(kind==='rise'?.55:.12),b],[span*.85,kind==='rise'?1:b],[span-6,c]]
+ const current=g.value
+ g.cancelScheduledValues(t)
+ g.setValueAtTime(editing?current:0,t)
+ for(let j=1;j<points.length;j++){
+  const [at,value]=points[j]
+  if(at<=elapsed)continue
+  const [last,prior]=points[j-1]
+  if(last<=elapsed&&elapsed>0){
+   const gain=prior+(value-prior)*(elapsed-last)/(at-last)
+   g.linearRampToValueAtTime(gain,t+Math.min(.32,(at-elapsed)/2))
+  }
+  g.linearRampToValueAtTime(value,t+at-elapsed)
+ }
 }
 let colorIndex=1
 function noisePanel(){

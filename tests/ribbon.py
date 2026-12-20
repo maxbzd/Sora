@@ -23,6 +23,8 @@ with sync_playwright() as pw:
     p.keyboard.press('ArrowLeft')
     p.wait_for_function("mainIndex()===15 && document.querySelector('#modes [aria-pressed=true]').getBoundingClientRect().right<=innerWidth")
     p.click('#modes [data-index="12"]')
+    assert p.evaluate('mainIndex()===12 && !playing')
+    p.click('#play')
     p.wait_for_function('mainIndex()===12 && playing && !loading')
     p.click('#modes [data-index="13"]')
     p.wait_for_function('mainIndex()===13 && playing && !loading && unit.serial===revision')

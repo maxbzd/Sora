@@ -57,8 +57,8 @@ let idleTimer
 function resetIdle(){
  document.body.classList.remove('listening')
  clearTimeout(idleTimer)
- if(playing&&!dlg.open)idleTimer=setTimeout(()=>{
-  if(playing&&!document.querySelector('dialog[open]')&&!nav?.classList.contains('expanded')&&!document.querySelector(':focus-visible'))document.body.classList.add('listening')
+ if(playing&&!dlg.open&&window.sonaStage?.hideIdle?.()!==false)idleTimer=setTimeout(()=>{
+  if(playing&&!loading&&!document.querySelector('dialog[open]')&&!nav?.classList.contains('expanded')&&!document.querySelector(':focus-visible'))document.body.classList.add('listening')
  },5200)
 }
 for(const event of ['pointermove','pointerdown','keydown','focusin'])document.addEventListener(event,resetIdle,{passive:true})
@@ -66,7 +66,7 @@ dlg.addEventListener('close',resetIdle)
 function show(){
  shape=families[mainIndex()]
  document.documentElement.style.setProperty('--accent',hues[mainIndex()])
- $('#modeTitle').textContent=record&&!record.direct&&!timed()?record.g.name:titles[mainIndex()]
+ $('#modeTitle').textContent=!window.sonaStage&&record&&!record.direct&&!timed()?record.g.name:titles[mainIndex()]
 
  if(!playing||!document.body.classList.contains('listening'))resetIdle()
  const caption=timed()?'Endel · '+record.g.name+' · '+record.minutes+' мин':record?.direct?(record.i===11?'Endel · Colored Noises · '+record.t.label:'Записи Endel · '+record.g.name):record?'Endel · Запись '+pad(record.t.n)+' · '+format(record.t.seconds)
@@ -89,6 +89,7 @@ function show(){
  $('#mute').innerHTML=svg(level?'volume':'muted');$('#mute').title=level?'Выключить звук':'Включить звук'
  $('#volumePct').textContent=Math.round(level*100)+'%'
  $('#vol').value=Math.round(level*100);$('#vol').style.setProperty('--v',$('#vol').value+'%')
+ window.sonaStage?.sync?.()
 }
 $('#allModes').onclick=()=>browse(false)
 if($('#scenarios'))$('#scenarios').onclick=()=>browse(true)
@@ -291,7 +292,7 @@ async function build(skipIntro=!withIntro){
  const scene=selection?null:m
  const longSet=extended[scene!==null?groups.indexOf(originals[m]):selection?.direct?selection.i:-1]
  loading=serial;show()
- const u={serial,scene,pool:[],bus:ctx.createGain(),sources:[],layers:[],loading:new Set(),values:nature}
+ const u={serial,index:mainIndex(),scene,pool:[],bus:ctx.createGain(),sources:[],layers:[],loading:new Set(),values:nature}
  u.bus.gain.value=0
  try{
   if(selection?.session){
@@ -325,13 +326,13 @@ async function build(skipIntro=!withIntro){
   const switching=!!unit
   retire(unit);unit=u;u.bus.connect(analysis);ramp(u.bus.gain,1,switching?.26:.055)
   if(selection?.session)sessionEnvelope(u)
-  if(armed&&playing)resetClock(limit)
+  if(armed&&playing)resetClock(limit,false,selection?.offset||0)
   loading=0;show()
- }catch(e){retire(u);if(serial===revision){loading=0;console.error(e);pause();retire(unit);unit=null;toast('Не удалось загрузить звук. Нажми ▶ для повтора или открой плеер в Chrome.')}}
+ }catch(e){retire(u);if(serial===revision){loading=0;console.error(e);pause();retire(unit);unit=null;if(window.sonaStage?.failed)return window.sonaStage.failed();toast('Не удалось загрузить звук. Нажми ▶ для повтора или открой плеер в Chrome.')}}
 }
-function change(){
+function change(skipIntro){
  show()
- if(playing)return build()
+ if(playing)return build(skipIntro)
  loading=0;revision++
  if(ctx)retire(unit)
  unit=null
@@ -343,10 +344,10 @@ async function start(skipIntro=undefined,restart=false){
  if(!limit)clearCue()
  ramp(master.gain,level,.09)
  if(!unit||skipIntro||restart)await build(skipIntro)
- else if(armed)resetClock(limit)
+ else if(armed)resetClock(limit,false,record?.offset||0)
 }
 function pause(){
- if(loading||!unit){revision++;loading=0}
+ if(loading||!unit){revision++;loading=0;retire(unit);unit=null}
  playing=false;show();ramp(master.gain,0,.03)
  setTimeout(()=>{if(!playing)ctx.suspend()},180)
 }

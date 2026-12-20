@@ -31,7 +31,11 @@ with sync_playwright() as pw:
         group = ".sleepGallery" if i == ids[0] else ".sessions"
         page.click(f'{group} [data-index="{i}"]')
         assert page.is_visible('.planIntro canvas') and page.evaluate('unit?.serial') == current
-        page.click('.presets [value="5"]')
+        if i in (22, 29):
+            assert page.locator('.presets button').all_inner_texts() == ['10','15','20','25','30']
+            page.fill('#minuteEntry','5')
+        else:
+            page.click('.presets [value="5"]')
         page.click('.primary')
         page.wait_for_function(f'identity==={i} && !loading && !armed && playing && clocks[{i}]>.38 && f1>0')
         assert page.evaluate('timed() && record.minutes===5 && unit.serial===revision')

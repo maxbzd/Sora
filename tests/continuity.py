@@ -15,6 +15,8 @@ with sync_playwright() as pw:
     p.wait_for_function(f'unit.serial>{before[0]} && !loading')
     assert p.evaluate('playing && mainIndex()===12 && entrance===2 && clocks[12]>'+str(before[1]))
     p.goto(url)
+    p.wait_for_function('identity===12 && !playing')
+    p.goto(url+'?mode=0')
     p.wait_for_function('identity===0')
     scale=p.evaluate('r')
     p.keyboard.press('h')

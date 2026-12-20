@@ -5,13 +5,14 @@
 <link rel="icon" href="data:,">
 <title>Sona — звуковые пространства</title>
 <link rel="stylesheet" href="../studio/studio.css">
-<link rel="stylesheet" href="../design/player.css?v=61">
+<link rel="stylesheet" href="../design/player.css?v=62">
+<link rel="stylesheet" href="interface.css?v=1">
 <body>
 <header>
  <div class="logo">Sona</div>
  <div class="tools">
-  <button id="mixer" data-i="eq" title="Звук и оформление" aria-haspopup="dialog"></button>
-  <button id="cinema" title="Скрыть интерфейс на весь экран (H)" aria-label="Скрыть интерфейс" aria-keyshortcuts="H">
+  <button id="mixer" data-i="eq" title="Настройки" aria-label="Настройки" aria-haspopup="dialog"></button>
+  <button id="cinema" title="Скрыть интерфейс (H)" aria-label="Скрыть интерфейс" aria-keyshortcuts="H">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.25"/></svg>
   </button>
   <button id="full" data-i="full" title="На весь экран"></button>
@@ -20,6 +21,7 @@
 <button id="restore" hidden aria-label="Показать интерфейс" title="Показать интерфейс (Esc)" aria-keyshortcuts="Escape H">
  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg>
 </button>
+<div id="exitHint" hidden>Esc · показать интерфейс</div>
 <main>
  <div id="stageBounds" aria-hidden="true"></div>
  <div id="space"><canvas aria-hidden="true"></canvas></div>
@@ -29,7 +31,16 @@
   <span id="modeHint" aria-hidden="true"></span>
  </div>
  <div id="subtitle" aria-hidden="true"></div>
- <div id="progress" hidden><span id="remain"></span></div>
+ <button id="progress" hidden aria-haspopup="dialog">
+  <span class="clockFace"><span id="remain"></span><i data-i="chevron"></i></span>
+  <span class="track"><i></i></span><span class="stages"></span>
+ </button>
+ <button hidden id="fragment"></button>
+ <div id="afterSession" hidden>
+  <button id="backModes">К режимам</button>
+  <button id="again">Другой сценарий</button>
+ </div>
+ <div id="problem" role="alert" hidden>Звук не загрузился <button>Повторить</button></div>
 </main>
 <footer>
  <button id="allModes" aria-label="Сценарии" aria-haspopup="dialog" aria-controls="collection" aria-keyshortcuts="M" title="Сценарии (M)">
@@ -37,36 +48,38 @@
   <span>Сценарии</span>
  </button>
  <section class="transport" aria-label="Воспроизведение">
-  <button id="previousMode" title="Предыдущий звук (←)" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14m16-14L9 12l11 7Z"/></svg></button>
+  <button id="previousMode" title="Предыдущий режим (←)" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14m16-14L9 12l11 7Z"/></svg></button>
   <button id="play" title="Играть"></button>
-  <button id="followingMode" title="Следующий звук (→)" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v14M4 5l11 7-11 7Z"/></svg></button>
+  <button id="followingMode" title="Следующий режим (→)" aria-keyshortcuts="ArrowRight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v14M4 5l11 7-11 7Z"/></svg></button>
  </section>
  <div class="volume"><button id="next" aria-label="Новый вариант звука" title="Новый вариант звука"></button><button title="Выключить звук" id="mute"></button><input id="vol" aria-label="Громкость" type="range" min="0" max="100" value="100"><output id="volumePct" for="vol">100%</output></div>
 </footer>
 <div id="toast" role="status" hidden></div>
-<dialog aria-labelledby="panel"><!-- Sona --><div class="head"><h2 id="panel"></h2><button data-i="close" id="close" title="Закрыть"></button></div><div id="content"></div></dialog>
+<dialog aria-labelledby="panel"><!-- Sona --><div class="head"><button id="panelBack" data-i="chevron" aria-label="Назад" hidden></button><h2 id="panel"></h2><button data-i="close" id="close" title="Закрыть"></button></div><div id="content"></div></dialog>
 <dialog id="collection" aria-labelledby="collectionTitle">
  <div class="collectionHead">
   <button class="return" data-i="chevron" aria-label="К сценариям" hidden></button>
   <h2 id="collectionTitle">Сценарии</h2>
-  <button id="library" data-i="library">Все записи</button>
+  <button id="library" data-i="library">Фонотека</button>
   <button id="dismiss" data-i="close" title="Закрыть"></button>
  </div>
  <div id="picks"></div>
 </dialog>
 
 <script src="../studio/library.js"></script>
-<script src="../studio/scenes.js?v=36"></script>
+<script src="../studio/scenes.js?v=37"></script>
 <script src="../studio/long/bank.js"></script>
 <script src="../studio/long/errors.js"></script>
 <script src="../studio/long/joins.js"></script>
 <script src="../studio/long/extended.js"></script>
-<script src="../studio/deep.js?v=49"></script>
-<script src="../studio/studio.js?v=48"></script>
+<script src="../studio/deep.js?v=50"></script>
+<script src="../studio/studio.js?v=49"></script>
 <script src="../design/moon.js?v=46"></script>
 <script src="../studio/sleep.js?v=1"></script>
-<script src="../studio/art.js?v=76"></script>
+<script src="../studio/art.js?v=77"></script>
 <script src="../design/glyphs.js?v=58"></script>
 <script src="../design/sessions.js?v=4"></script>
-<script src="../design/player.js?v=54"></script>
+<script src="room.js?v=1"></script>
+<script src="mini.js?v=1"></script>
+<script src="../design/player.js?v=55"></script>
 </body></html>

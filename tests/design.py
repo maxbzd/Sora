@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     assert not page.locator('#purposes,.sounds').count()
     assert page.locator('#modes button').count()==16
     assert page.locator('.sessions button').count()==17
-    assert page.locator('.sessions .sceneArt').count()==3
+    assert page.locator('.sessions svg.sceneArt').count()==3
     assert page.evaluate('collection.scrollHeight===collection.clientHeight')
     page.focus('.sessions [data-index="16"]')
     page.keyboard.press('ArrowRight')
@@ -57,18 +57,24 @@ with sync_playwright() as pw:
     page.click('.primary')
     page.wait_for_function('timed() && playing && !loading && unit?.serial===revision && limit===25')
     page.click('#allModes')
-    assert page.inner_text('.sessions [aria-current=true] small')=='25 мин'
+    assert page.evaluate('document.querySelector(".sessions [aria-current=true] small").innerText === document.querySelector("#remain").innerText')
     page.keyboard.press('Escape')
     page.click('#mixer')
     page.get_by_text('Настроить сценарий',exact=True).click()
     assert page.input_value('#duration')=='25'
     page.click('#dismiss')
     page.click('#play')
-    page.click('#previousMode')
+    assert not page.is_visible('#previousMode')
+    page.keyboard.press('ArrowLeft')
+    assert page.evaluate('!playing && timed() && limit===25')
+    page.click('#allModes')
+    page.click('.resumeRow')
     assert page.evaluate('!playing&&!timed()&&!limit')
     page.click('#allModes')
     page.click('#library')
-    assert page.is_visible('#content .tabs')
+    assert page.is_visible('#content .choices')
+    page.keyboard.press('Escape')
+    assert page.is_visible('#collection')
     page.keyboard.press('Escape')
     page.reload()
     assert not page.locator('#land,#air').count()
