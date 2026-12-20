@@ -110,7 +110,7 @@
   }
  })
  const scoreCanvas='<canvas class="sceneArt" width="480" height="200" aria-hidden="true"></canvas>'
- // A direct link for comparing the six scores without starting six players.
+ // A direct link for comparing all the scores in one section without starting audio.
  function scoreGallery(section){
   $('#collectionTitle').textContent=section.name
   back.hidden=false
@@ -135,7 +135,7 @@
   function paint(now){
    if(!shelf.open||!canvas.isConnected)return
    // Match the fitted 12:5 image to device pixels so fine lines survive
-   // downsampling even when six canvases share a phone screen.
+   // downsampling even when several canvases share a phone screen.
    const fit=Math.min(canvas.clientWidth/12,canvas.clientHeight/5)
    const next=Math.max(1,Math.round(fit*Math.min(2,devicePixelRatio)))
    if(next!==units){
@@ -161,15 +161,13 @@
  function plan(i,returnTo=sessions){
   $('#collectionTitle').textContent='Сценарии'
   const editing=timed()&&record.i===i&&!finished
-  const section=scenarioSections.find(group=>group.ids.includes(i))
-  const art=sessionArt[i]?scoreCanvas:section.art
   back.hidden=false
-  picks.innerHTML='<div class="plan"><div class="planIntro">'+art+
+  picks.innerHTML='<div class="plan"><div class="planIntro">'+scoreCanvas+
    '<h3 id="planTitle">'+titles[i]+'</h3></div><div class="planControls">'+
    '<label for="duration"><span id="durationLabel">Длительность</span> <output for="duration"></output></label>'+
    '<input id="duration" type="range" min="1" max="120" aria-labelledby="planTitle durationLabel">'+
    '<div class="presets"></div></div></div>'
-  if(sessionArt[i])previewScore(i,picks.querySelector('canvas.sceneArt'))
+  previewScore(i,picks.querySelector('canvas.sceneArt'))
   const el=$('.planControls'),input=$('#duration'),presets=$('.presets')
   function minutes(n){
    input.value=n

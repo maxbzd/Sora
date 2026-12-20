@@ -43,6 +43,6 @@ const scenarioSections=(()=>{
  return [
   {key:'work',name:'Фокус и дела',art:work,ids:[16,17,18,28,26,25]},
   {key:'rest',name:'Отдых и забота',art:rest,ids:[19,30,27,24,21,32]},
-  {name:'Сон и пробуждение',art:night,ids:[29,22,23,31,20]}
+  {key:'sleep',name:'Сон и пробуждение',art:night,ids:[29,22,23,31,20]}
  ]
 })()

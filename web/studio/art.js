@@ -473,7 +473,7 @@ function instrument(){
  }
 }
 function scenarioIllustrations(pen,mini=false){
- const ink=mini?drawingTools(pen,true):stageInk
+ const ink=drawingTools(pen,mini)
  const {alphaScale,stroke,line,ring,point,loop,bell,tilt,path,ellipse,clamp,smooth,rise,polar,nib}=ink
  // Leave the same quiet margin around a score on narrow stages.
  function fitScore(halfWidth){
@@ -1292,8 +1292,8 @@ function scenarioIllustrations(pen,mini=false){
  // overlap in the recording, without adding a second audio path. Balance
  // biases the slow sweep; the strand tips lag the stroke on reversal.
  let balance=0
- function stereoBalance(t){
-  if(!timed()||record.i!==21||armed||loading)return 0
+ function stereoBalance(t,id){
+  if(!timed()||record.i!==id||armed||loading)return 0
   const source=unit?.sources?.[0]
   const clip=source?.buffer
   if(!clip||clip.numberOfChannels<2)return 0
@@ -1310,7 +1310,7 @@ function scenarioIllustrations(pen,mini=false){
  function whisper(t,dt=0){
   fitScore(2.03)
   if(t===0)balance=0
-  if(!mini&&dt)balance+=(stereoBalance(t)-balance)*(1-exp(-dt*2.4))
+  if(!mini&&dt)balance+=(stereoBalance(t,21)-balance)*(1-exp(-dt*2.4))
   const sweep=u=>1.34*sin(u*.605-.64+.26*sin(.79*u))+.12*sin(1.33*u)+balance*.24
   const x=sweep(t)
   const floor=(u,time)=>.38+.134*cos(2.34*u+.77*time)+.14*cos(u*1.55-time*.51)
@@ -1441,7 +1441,8 @@ function scenarioIllustrations(pen,mini=false){
 
  return {
   16:deepWork,17:sprint,18:dial,28:reading,26:create,25:tasks,
-  19:exhale,30:meditation,27:care,24:massage,21:whisper,32:hush
+  19:exhale,30:meditation,27:care,24:massage,21:whisper,32:hush,
+  ...sleepIllustrations(pen,mini,{...ink,fitScore,gleam,bass,air,noiseAt,mist,shade,silver,stereoBalance})
  }
 }
 
@@ -1450,9 +1451,6 @@ const sessionArt=scenarioIllustrations(pen)
 // The order below matches the catalogue in scenes.js. Distances are in stage radii.
 const pictures=(()=>{
  const {loop,bell,tilt,path,ellipse,clamp,smooth,rise,polar,nib}=stageInk
- function polygon(n,R,angle,a){
-  path(u=>[R*cos(angle+tau*u),R*sin(angle+tau*u)],a,1.25,n)
- }
  function trace(fn,from,to,a=1,w=1.35){
   path(u=>fn(from+(to-from)*u),a,w,64)
   nib(...fn(to),.023,a)
@@ -2937,51 +2935,7 @@ const pictures=(()=>{
   }
   pen.restore()
  }
- function senses(t){
-  for(let j=0;j<16;j++){
-   const a=j*tau/16,h=rise(.045*j),d=.37+.41*bell(t*.36-j/8)+.1*f1
-   line(...polar(a,.21),...polar(a,d*h),.7*h)
-   nib(...polar(a,d+.08+.65*(1-h)),.019+.009*f2,h)
-  }
- }
- function mobile(t){
-  const h=rise()
-  line(-.94*h,-.68,.94*h,-.68,.64)
-  for(let i=-1;i<=1;i++){
-   const k=rise((i+1)*.19,1),x=i*.65,len=(.96-.17*Math.abs(i))*k
-   const a=.24*sin(t*Math.sqrt(1.36/(1.1-.24*Math.abs(i)))+i*.81)
-   pen.save();pen.translate(x,-.68);pen.rotate(a)
-   line(0,0,0,len-.16*k,.62*k)
-   pen.translate(0,len)
-   if(!i)ring(0,0,.16,.98*k)
-   else polygon(i<0?3:5,.19,-PI/2,.96*k)
-   pen.restore()
-  }
- }
- function stereo(t){
-  for(const s of [-1,1])for(let j=0;j<3;j++){
-   const u=loop(t*(.32+s*.027)+j/3),h=rise(.16*j)
-   ring(s*(.44+.55*(1-h)),0,.07+.65*u,h*bell(u),1.55)
-   if(!j)nib(.44*s,0,.028,h)
-  }
- }
- function nap(t){
-  const d=.39*(.08+.92*(1-bell(t*.16)**4))*rise(0,1)
-  for(const s of [-1,1])path(u=>[2*u-1,s*d*sin(PI*u)],.94,1.44)
-  ring(.16*sin(t),0,.49*d,.78)
-  for(let i=-2;i<=2;i++)line(i*.32,.5,i*.32,.66+.06*cos(t+i),.62*rise(.1*(i+2)))
- }
- function morning(t){
-  const d=.36+.11*sin(t*.66)
-  ring(0,.34,d,1,1.5,PI,PI+PI*rise());line(-1,.34,1,.34,.82)
-  for(let i=1;i<=11;i++){
-   const a=PI*i/12,h=.79+.14*cos(i+t*1.5)+.06*accent,k=rise(.073*i)
-   line((d+.09)*cos(a),.34-(d+.09)*sin(a),h*cos(a),.34-h*sin(a),.91*k)
-   if(i%2===0)point((h+.08)*cos(a),.34-(h+.08)*sin(a),.016,k)
-  }
- }
  return [instrument,flow,tunnel,study,odyssey,orbit,calm,recovery,hibernate,shapes,nature,noise,night,rain,horizon,lullaby,
-  sessionArt[16],sessionArt[17],sessionArt[18],sessionArt[19],senses,sessionArt[21],mobile,stereo,
-  sessionArt[24],sessionArt[25],sessionArt[26],sessionArt[27],sessionArt[28],nap,sessionArt[30],morning,sessionArt[32]]
+  ...titles.slice(16).map((_,i)=>sessionArt[i+16])]
 })()
 requestAnimationFrame(render)

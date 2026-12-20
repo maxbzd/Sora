@@ -97,6 +97,18 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
 @media(max-width:389px){
  #collection:has(.scoreGallery) #library{display:none}
 }
+/* Five drawings share the same optical centres as the six-drawing sections. */
+@media(min-width:900px){
+ .sleepGallery{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .sleepGallery button{grid-column:span 2}
+ .sleepGallery button:nth-child(4){grid-column:2/span 2}
+}
+@media(max-width:899px){
+ .sleepGallery button:last-child{grid-column:1/-1;justify-self:center;width:calc(50% - 3px)}
+}
+@media(max-width:475px){
+ #collection:has(.sleepGallery) #library{display:none}
+}
 .planIntro .sceneArt{height:auto;max-height:174px}
 .planIntro h3{font-size:clamp(25px,2.45vw,36px);font-weight:400;letter-spacing:-.04em;color:white;margin:20px 0 0;text-wrap:balance}
 .planControls{max-width:400px;width:100%;justify-self:center}
