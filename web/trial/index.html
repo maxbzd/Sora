@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f8f7f2">
+<link rel="icon" href="data:,">
+<title>Четыре дня фокуса · Sona</title>
+<link rel="stylesheet" href="trial.css">
+<header>
+  <div class="brand"><svg width="32" height="30" viewBox="0 0 34 32" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" fill="none" stroke-width="3.3" d="M2 17v5m6-12v17M14 4v19m6-14v19m6-23v17m6-11v5"/></svg>Sona</div>
+  <button id="help" type="button">Как проходит тест</button>
+</header>
+<main>
+  <div id="steps" aria-hidden="true"></div>
+  <div id="label"></div>
+  <section id="play">
+    <h1>Четыре дня фокуса</h1>
+    <p>Выбери одну задачу на полчаса. Работай как обычно. <br>Когда музыка стихнет, оцени, как прошёл сеанс.</p>
+    <div class="dial">
+      <svg viewBox="-144 -144 288 288" aria-hidden="true">
+        <g id="rings"></g>
+        <circle id="elapsed" r="139" pathLength="1" transform="rotate(-90)" stroke-dasharray="1" stroke-dashoffset="1"/>
+      </svg>
+      <div id="time" role="timer">30:00</div>
+    </div>
+    <button id="toggle" class="primary">Начать сеанс</button>
+    <p id="status" role="status"></p>
+    <audio preload="none" playsinline></audio>
+  </section>
+  <section id="rest" hidden>
+    <h1>Ответы сохранены</h1>
+    <p>На сегодня всё. В следующий рабочий день открой эту же страницу в том же браузере. Выбери задачу похожей сложности.</p>
+  </section>
+  <section id="rate" hidden>
+    <h1>Как работалось?</h1>
+    <form>
+      <fieldset><legend>Легко ли было держать внимание?</legend>
+        <div id="scale"></div><div class="ends"><span>Очень трудно</span><span>Очень легко</span></div>
+      </fieldset>
+      <label>Сколько раз ты отвлёкся от задачи?
+        <input name="breaks" type="number" inputmode="numeric" required min="0" step="1" max="999" placeholder="Примерное число">
+      </label>
+      <label>Были ли заметны повторы в музыке?
+        <select required name="repeats">
+          <option value="">Выбери ответ</option><option>Нет</option><option>Да, но не мешали</option><option>Да, мешали</option><option>Не уверен</option>
+        </select>
+      </label>
+      <label>Что ещё могло повлиять? <small>Необязательно</small>
+        <textarea rows="2" name="note" maxlength="500" placeholder="Например, недосып, звонок или сложная задача"></textarea>
+      </label>
+      <button class="primary">Сохранить ответы</button>
+    </form>
+  </section>
+  <section id="closed" hidden>
+    <h1>Все четыре дня позади</h1>
+    <p>Ответы сохранены. Теперь можно узнать, что звучало в каждый из дней, и сравнить оценки.</p>
+    <button id="reveal" class="primary">Открыть результаты</button>
+  </section>
+  <section id="results" hidden>
+    <h1>Твои результаты</h1>
+    <p>Средние оценки за два дня с каждым источником. Чем выше оценка внимания, тем легче было работать.</p>
+    <div id="averages"></div>
+    <table><thead><tr><th>День</th><th>Музыка</th><th>Фокус</th><th>Отвлечения</th></tr></thead><tbody></tbody></table>
+    <p>Это личное наблюдение за четырьмя днями. На оценки могли повлиять задачи, усталость и условия работы.</p>
+    <button id="download" class="primary">Скачать отчёт</button>
+  </section>
+  <p id="warning" role="alert"></p>
+</main>
+<dialog aria-labelledby="about">
+  <h2 id="about">Как проходит тест</h2>
+  <p>Два дня ты работаешь под записи Endel, два дня под сеансы движка Sona. Все четыре записи подготовлены заранее. Порядок скрыт до конца.</p>
+  <p>Начинай примерно в одно время, в тех же наушниках и на той же комфортной громкости. Лучше выбрать похожие задачи. Пропущенный день можно наверстать позже.</p>
+  <p>После 30 минут музыки вернись на эту вкладку. Ответы и прогресс остаются в этом браузере. Пользуйся обычным окном и не очищай данные сайта.</p>
+  <form method="dialog"><button class="primary">Понятно</button></form>
+</dialog>
+<script src="trial.js"></script>
+</html>
