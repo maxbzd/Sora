@@ -370,7 +370,7 @@
 // full-screen button. Leave a pre-existing full-screen session intact.
 ;(()=>{
  const enter=$('#cinema'),back=$('#restore'),body=document.body
- const controls=document.querySelectorAll('header,footer,#current,#ribbon,#progress,#afterSession,#problem')
+ const controls=document.querySelectorAll('header,footer,#current,#ribbon,#quickTimer,#progress,#afterSession,#problem')
  let timer
  function reveal(){
   body.classList.add('hint')

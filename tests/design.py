@@ -19,7 +19,8 @@ with sync_playwright() as pw:
     page.click('#play')
     page.wait_for_function('playing && !loading && unit?.original')
     page.evaluate('window.prevUnit=unit')
-    page.click('#mixer')
+    assert not page.locator('#mixer').count()
+    page.click('#quickTimer')
     assert not page.locator('[data-sky],#compare').count()
     page.evaluate("localStorage.setItem('sona.landscape','original')")
     page.keyboard.press('Escape')
@@ -54,13 +55,13 @@ with sync_playwright() as pw:
     page.click('[data-index="16"]')
     assert page.input_value('#duration')=='50'
     page.click('.presets [value="25"]')
-    page.click('.primary')
+    page.click('#collection .primary')
     page.wait_for_function('timed() && playing && !loading && unit?.serial===revision && limit===25')
     page.click('#allModes')
     assert page.evaluate('document.querySelector(".sessions [aria-current=true] small").innerText === document.querySelector("#remain").innerText')
     page.keyboard.press('Escape')
-    page.click('#mixer')
-    page.get_by_text('Настроить сценарий',exact=True).click()
+    page.click('#progress')
+    page.get_by_text('Изменить длительность',exact=True).click()
     assert page.input_value('#duration')=='25'
     page.click('#dismiss')
     page.click('#play')
@@ -83,4 +84,4 @@ with sync_playwright() as pw:
         assert page.evaluate('document.querySelector("#modes").getBoundingClientRect().bottom<=document.querySelector("#play").getBoundingClientRect().top'), (x,y)
     assert not errors, errors
     browser.close()
-    print('Player, 33 choices, live switch, timed session, settings, keyboard and responsive widths passed')
+    print('Player, 33 choices, live switch, timed session, timer, keyboard and responsive widths passed')

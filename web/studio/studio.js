@@ -461,7 +461,7 @@ function mixer(){
  if(!timed()){content.append(timerControl);tick()}
  button(content,'Анимация <span>'+(still?'Выкл':'Вкл')+'</span>',()=>{still=!still;mixer()})
 }
-$('#mixer').onclick=mixer
+if($('#mixer'))$('#mixer').onclick=mixer
 function choose(i,j){
  leaveSession()
  const g=groups[i];record={g,i,t:g.takes[j]};dlg.close();change();if(!playing)start()

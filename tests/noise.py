@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     p.wait_for_function('identity===11 && entrance===2')
     p.click('#play')
     p.wait_for_function('playing && f1>0 && clocks[11]>.5')
-    p.click('#mixer')
+    p.click('#modeOptions')
     assert p.locator('.chips button').count()==9
     for i in range(9):
         p.locator('.chips button').nth(i).click()
@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     p.mouse.move(525,320)
     p.wait_for_timeout(180)
     assert p.evaluate('canvas.toDataURL()')==frozen
-    p.click('#mixer')
+    p.click('#modeOptions')
     p.locator('.chips button').nth(5).click()
     p.click('#close')
     assert p.evaluate('canvas.toDataURL()')!=frozen

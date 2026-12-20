@@ -41,11 +41,7 @@ const room=(()=>{
   body.classList.toggle('complete',active&&finished)
   $('#afterSession').hidden=!(active&&finished)
   timeline.hidden=!active&&!limit
-  const quick=$('#quickTimer')
-  if(quick.classList.contains('running')!==!!limit){
-   quick.classList.toggle('running',!!limit)
-   quick.title=limit?'Изменить таймер':'Таймер'
-  }
+  $('#quickTimer').hidden=active||!!limit
   const clock=format(Math.ceil(time))
   const timerLeft=$('#timerLeft')
   if(timerLeft)txt(timerLeft,limit?clock:'Выкл')
@@ -167,7 +163,9 @@ const room=(()=>{
   const i=mainIndex()
   if(!timed()&&i<16)saveChoice()
   if(i===11&&record?.direct)colorIndex=record.g.takes.indexOf(record.t)
-  $('#quickTimer').hidden=timed()
+  const options=$('#modeOptions')
+  options.hidden=i!==10&&i!==11
+  if(!options.hidden)options.setAttribute('aria-label',i===10?'Слои природы':'Выбрать шум')
 
   const isLoading=!!loading&&playing
   if(!isLoading){
@@ -186,7 +184,7 @@ const room=(()=>{
   if(playing||finished||+$('#problem').dataset.mode!==i)$('#problem').hidden=true
   if(!timed()&&record&&record.g.takes.length===1)$('#next').hidden=true
   progress()
-  if(finished&&dlg.open&&(view===sessionControls||view===mixer))repaint()
+  if(finished&&dlg.open&&view===sessionControls)repaint()
   miniPlayer.update()
  }
  function failed(){
@@ -234,6 +232,7 @@ const room=(()=>{
  }
  function paint(render,focus,scroll=0){
   stopTrial()
+  dlg.classList.toggle("timerMode",render===timer)
   view=render
   content.replaceChildren()
   back.hidden=!history.length
@@ -272,21 +271,6 @@ const room=(()=>{
   el.className='roomRow'
   return el
  }
- function toggle(label,value,fn){
-  const el=row(label,()=>{fn(!value);repaint()},'<i class="toggle"></i>')
-  el.setAttribute('role','switch');el.setAttribute('aria-checked',value)
-  return el
- }
- function choices(options,selected,fn,label){
-  const line=document.createElement('div')
-  line.className='choices'
-  line.setAttribute('role','group');line.setAttribute('aria-label',label)
-  content.append(line)
-  for(const [key,title] of options){
-   const b=button(line,title,()=>{if(key!==selected){fn(key);repaint()}})
-   b.setAttribute('aria-pressed',key===selected)
-  }
- }
  function range(label,arr,k,fn,zero=0,unitName='%'){
   slider(label,arr,k,()=>{
    fn();update()
@@ -304,33 +288,8 @@ const room=(()=>{
   update()
   return input
  }
- function mixer(){
-  const i=mainIndex()
-  heading(titles[i])
-  volumeControl()
-  if(timed()){
-   row('Настроить сценарий',()=>configure(i))
-   if(!finished)row('Управление сеансом',()=>push(sessionControls))
-  }else if(i===0)focusControls()
-  else if(i===10)natureControls()
-  else{
-   if(i===11)noiseControls()
-   if(record&&!extended[i]&&record.g.takes.length>1){
-    choices([[false,i===11?'Один шум':'Один вариант'],[true,'Автосмена']],auto,v=>{auto=v;change()},'Смена звучания')
-   }
-  }
-  if(!matchMedia('(max-width:560px)').matches)
-   row('Мини-плеер',()=>{close();miniPlayer.open()},'<kbd>P</kbd>','mini')
- }
- function focusControls(){
-  choices([['recording','Классика'],['deep','Длинный сеанс']],focusProfile,v=>{focusProfile=v;change()},'Источник звука')
-  if(focusProfile==='deep')toggle('Вступление при запуске',withIntro,v=>{
-   withIntro=v
-   try{localStorage.setItem('sona.intro',v?'on':'off')}catch{}
-   saveChoice()
-  })
- }
  function natureControls(){
+  heading('Природа')
   const adjust=()=>{if(unit?.scene===4)beds(unit).catch(()=>toast('Не удалось загрузить слой'));saveChoice()}
   range('Основа',field,0,()=>{if(unit?.scene===4)ramp(unit.low.gain,field[0]*(unit.factor??1));saveChoice()},100)
   section('Слои',()=>{nature.fill(0);field[0]=1;adjust();repaint()})
@@ -352,6 +311,7 @@ const room=(()=>{
   })
  }
  function noiseControls(){
+  heading('Цветные шумы')
   const box=document.createElement('div')
   box.className='chips'
   content.append(box)
@@ -368,32 +328,98 @@ const room=(()=>{
   const gain=[level]
   range('Громкость',gain,0,()=>setVolume(gain[0]),100)
  }
- function timeInput(value,max,fn){
-  const label=document.createElement('label')
-  label.className='timeInput'
-  label.innerHTML='Минуты<input type="number" min="1" max="'+max+'" inputmode="numeric" value="'+value+'">'
-  const input=label.querySelector('input')
-  content.append(label)
-  const grid=document.createElement('div')
-  grid.className='choices'
-  content.append(grid)
-  for(const n of [15,30,45,60]){
-   button(grid,n+' мин',()=>{input.value=n;input.oninput()})
-  }
-  input.oninput=()=>[...grid.children].forEach((b,j)=>b.setAttribute('aria-pressed',+input.value===[15,30,45,60][j]))
-  input.oninput()
-  const submit=()=>{if(input.value&&input.reportValidity())fn(+input.value)}
-  input.required=true
-  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit()}}
-  input.onfocus=()=>input.select()
-  return submit
- }
  function timer(){
-  heading('Таймер')
-  textLine('Остановит звук в любом режиме. При смене режима отсчёт продолжится.')
-  const submit=timeInput(limit||30,240,n=>{resetClock(n,!playing||!!loading);close();progress()})
-  row(limit?'Применить':'Установить таймер',submit,'').classList.add('primary')
-  if(limit)row('Выключить таймер',()=>{resetClock(0);close();progress()},'<small id="timerLeft">'+format(Math.ceil(left()))+'</small>')
+  heading('Таймер выключения')
+  const initial=limit?Math.max(1,Math.ceil(left()/60)):read('timerMinutes',30)
+  content.innerHTML=`
+   <div class="digits">
+    <button aria-label="Уменьшить на минуту">−</button>
+    <label class="timeInput"><input type="number" aria-label="Минуты" min="1" max="240" required inputmode="numeric">мин</label>
+    <button aria-label="Добавить минуту">+</button>
+   </div>
+   <div class="scale" tabindex="0" role="slider" aria-label="Длительность таймера в минутах" aria-valuemin="1" aria-valuemax="240">
+    <div class="ticks" aria-hidden="true"></div>
+   </div>
+   <div class="times"></div>
+   <button class="primary"></button>`
+  const input=$('.timeInput input'),scale=$('.scale'),ticks=$('.ticks'),presets=$('.times')
+  const minus=$('.digits button'),plus=$('.digits button:last-child'),apply=$('#content .primary')
+  const clamp=n=>Math.min(240,Math.max(1,n))
+  let value,gesture
+  // A fixed needle and a moving tape. The same spacing drives click and drag.
+  const step=()=>scale.clientWidth/(scale.clientWidth<400?32:50)
+  for(let m=1;m<=240;m++){
+   const tick=document.createElement('i')
+   tick.style.setProperty('--minute',m)
+   if(m%5===0)tick.className='major'
+   if(m%10===0)tick.dataset.minute=m
+   ticks.append(tick)
+  }
+  function set(n,typing=false){
+   value=clamp(Math.round(n))
+   if(!typing)input.value=value
+   input.style.width=Math.max(input.value.length,1)+'ch'
+   apply.disabled=!input.validity.valid
+   minus.disabled=value===1
+   plus.disabled=value===240
+   ticks.style.setProperty('--selected',value)
+   scale.setAttribute('aria-valuenow',value)
+   scale.setAttribute('aria-valuetext',value+' мин')
+   for(const b of presets.children)b.setAttribute('aria-pressed',+b.value===value)
+  }
+  for(const n of [15,25,30,45,60,90]){
+   const b=button(presets,n,()=>set(n))
+   b.value=n
+   b.setAttribute('aria-label',n+' мин')
+  }
+  minus.onclick=()=>set(value-1)
+  plus.onclick=()=>set(value+1)
+  input.onfocus=()=>input.select()
+  input.oninput=()=>set(+input.value,true)
+  input.onblur=()=>set(value)
+  scale.onpointerdown=e=>{
+   if(e.button!==0||!e.isPrimary)return
+   scale.setPointerCapture(e.pointerId)
+   gesture={x:e.clientX,start:value,id:e.pointerId,drag:false}
+  }
+  scale.onpointermove=e=>{
+   if(gesture?.id!==e.pointerId)return
+   const dx=e.clientX-gesture.x
+   if(Math.abs(dx)>3)gesture.drag=true
+   if(gesture.drag)set(gesture.start-dx/step())
+  }
+  scale.onpointerup=e=>{
+   if(gesture?.id!==e.pointerId)return
+   if(!gesture.drag)set(value+(e.clientX-scale.getBoundingClientRect().left-scale.clientWidth/2)/step())
+   gesture=null
+  }
+  scale.onlostpointercapture=()=>gesture=null
+  let wheel=0
+  scale.addEventListener('wheel',e=>{
+   if(e.ctrlKey)return
+   e.preventDefault()
+   wheel+=(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:-e.deltaY)*(e.deltaMode?16:1)
+   const change=Math.trunc(wheel/36)
+   wheel-=change*36
+   if(change)set(value+change)
+  },{passive:false})
+  scale.onkeydown=e=>{
+   if(e.key==='Enter'){e.preventDefault();apply.click();return}
+   const moves={ArrowLeft:-1,ArrowRight:1,ArrowUp:1,ArrowDown:-1,PageUp:10,PageDown:-10,Home:1-value,End:240-value}
+   if(e.key in moves){e.preventDefault();set(value+moves[e.key])}
+  }
+  input.onkeydown=e=>{
+   if(e.key==='Enter'){e.preventDefault();apply.click()}
+  }
+  apply.textContent=limit?'Обновить таймер':'Установить таймер'
+  apply.onclick=()=>{
+   if(!input.reportValidity())return
+   write('timerMinutes',value)
+   resetClock(value,!playing||!!loading)
+   close()
+  }
+  set(initial)
+  if(limit)row('Выключить таймер',()=>{resetClock(0);close()},'<small id="timerLeft">'+format(Math.ceil(left()))+'</small>').className='clearTimer'
  }
  function sessionControls(){
   heading('Сеанс')
@@ -460,7 +486,9 @@ const room=(()=>{
  function init(params){
   apply()
   media.addEventListener('change',apply)
-  $('#mixer').onclick=()=>open(mixer)
+  $('#miniWindow').innerHTML=icon('mini')
+  $('#miniWindow').onclick=()=>miniPlayer.open()
+  $('#modeOptions').onclick=()=>open(mainIndex()===10?natureControls:noiseControls)
   $('#close').onclick=close
   back.onclick=pop
   dlg.oncancel=e=>{e.preventDefault();pop()}
@@ -498,7 +526,7 @@ const room=(()=>{
    firstFile=null
    vary()
    if(!still)canvas.animate([{filter:'brightness(1)'},{filter:'brightness(1.65)',offset:.32},{filter:'brightness(1)'}],{duration:830})
-   action(id===10?'Новый микс':id===0&&old.focusProfile==='recording'?'Фокус · длинный сеанс':'Новый вариант','Вернуть',()=>restore(old))
+   action(id===10?'Новый микс':'Новый вариант','Вернуть',()=>restore(old))
   }
   const id=Number(params.get('mode'))
   if(params.has('mode')&&Number.isInteger(id)&&id>=0&&id<16)selectMode(id,false)

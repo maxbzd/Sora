@@ -6,13 +6,12 @@
 <title>Sona — звуковые пространства</title>
 <link rel="stylesheet" href="../studio/studio.css">
 <link rel="stylesheet" href="../design/player.css?v=63">
-<link rel="stylesheet" href="interface.css?v=2">
+<link rel="stylesheet" href="interface.css?v=3">
 <body>
 <header>
  <div class="logo">Sona</div>
  <div class="tools">
-  <button id="quickTimer" data-i="clock" title="Таймер" aria-haspopup="dialog"></button>
-  <button id="mixer" data-i="eq" title="Настройки" aria-label="Настройки" aria-haspopup="dialog"></button>
+  <button id="miniWindow" title="Мини-плеер (P)" aria-label="Мини-плеер" aria-keyshortcuts="P"></button>
   <button id="cinema" title="Скрыть интерфейс (H)" aria-label="Скрыть интерфейс" aria-keyshortcuts="H">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.25"/></svg>
   </button>
@@ -26,7 +25,8 @@
 <main>
  <div id="stageBounds" aria-hidden="true"></div>
  <div id="space"><canvas aria-hidden="true"></canvas></div>
- <div id="current" aria-live="polite"><span id="modeTitle"></span></div>
+ <div id="current" aria-live="polite"><span id="modeTitle"></span><button id="modeOptions" hidden aria-haspopup="dialog" data-i="chevron"></button></div>
+ <button id="quickTimer" data-i="clock" aria-haspopup="dialog">Таймер</button>
  <div id="ribbon">
   <div id="modes" role="toolbar" aria-label="Звуковые режимы"></div>
   <span id="modeHint" aria-hidden="true"></span>
@@ -72,13 +72,13 @@
 <script src="../studio/long/joins.js"></script>
 <script src="../studio/long/extended.js"></script>
 <script src="../studio/deep.js?v=50"></script>
-<script src="../studio/studio.js?v=50"></script>
+<script src="../studio/studio.js?v=51"></script>
 <script src="../design/moon.js?v=47"></script>
 <script src="../studio/sleep.js?v=1"></script>
 <script src="../studio/art.js?v=78"></script>
 <script src="../design/glyphs.js?v=58"></script>
 <script src="../design/sessions.js?v=4"></script>
-<script src="room.js?v=3"></script>
+<script src="room.js?v=4"></script>
 <script src="mini.js?v=1"></script>
-<script src="../design/player.js?v=56"></script>
+<script src="../design/player.js?v=57"></script>
 </body></html>
