@@ -19,6 +19,6 @@ js=js[:start]+"""  const encoded=tracks[index]
   const raw=atob(encoded),bytes=new Uint8Array(raw.length)
   for(let j=0;j<raw.length;j++)bytes[j]=raw.charCodeAt(j)
   return bytes.buffer"""+js[end:]
-html=html.replace('<script src="test.js"></script>','<script>const tracks='+audio+';</script><script>'+js+'</script>')
+html=html.replace('<script src="test.js?v=continuation1"></script>','<script>const tracks='+audio+';</script><script>'+js+'</script>')
 Path('scratch/ab').mkdir(exist_ok=True,parents=True)
 Path('scratch/ab/Sona-AB.html').write_text(html)

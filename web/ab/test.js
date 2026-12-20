@@ -2,7 +2,8 @@
 const $=id=>document.getElementById(id)
 const cards=[...document.querySelectorAll('.card')]
 const seek=$('seek'),volume=$('volume'),dialog=document.querySelector('dialog')
-const key='sona.blind.focus.v5.1', letters=['A','B','Не различаю']
+const duration=30, compareFrom=17
+const key='sona.blind.focus.continuation.1', letters=['A','B','Не различаю']
 function fresh(){
  const bits=crypto.getRandomValues(new Uint8Array(3))
  return {order:Array.from(bits,b=>b&1),answers:[],revealed:false}
@@ -58,7 +59,7 @@ function ramp(gain,value){
  }
  gain.linearRampToValueAtTime(value,now+.035)
 }
-function clock(){return sources?Math.max(position,Math.min(90,ctx.currentTime-anchor)):position}
+function clock(){return sources?Math.max(position,Math.min(duration,ctx.currentTime-anchor)):position}
 function stop(){
  ++token
  waiting=false
@@ -75,7 +76,7 @@ function download(){
  const controller=new AbortController()
  const files=[0,1].map(async i=>{
   const index=2*round+(i^run.order[round])
-  const res=await fetch(index+'.flac',{signal:controller.signal})
+  const res=await fetch(index+'.flac?v=continuation1',{signal:controller.signal})
   if(!res.ok)throw Error('audio')
   return res.arrayBuffer()
  })
@@ -96,7 +97,7 @@ function start(buffers){
   node.start(at,position)
   return {node,gain}
  })
- sources[0].node.onended=()=>{sources=null;position=90;updateTime(90);refresh()}
+ sources[0].node.onended=()=>{sources=null;position=duration;updateTime(duration);refresh()}
  waiting=false
  refresh()
 }
@@ -111,7 +112,7 @@ async function toggle(i){
   return
  }
  if(waiting){refresh();return}
- if(position>=89.999)position=0
+ if(position>=duration-.001)position=0
  waiting=true
  const ticket=++token
  refresh()
@@ -128,7 +129,7 @@ async function toggle(i){
   const current=request
   current.decoded??=current.pair.then(data=>Promise.all(data.map(bytes=>ctx.decodeAudioData(bytes))))
   const buffers=await current.decoded
-  if(buffers.some(b=>b.numberOfChannels!==2||Math.abs(b.duration-90)>1/b.sampleRate))
+  if(buffers.some(b=>b.numberOfChannels!==2||Math.abs(b.duration-duration)>1/b.sampleRate))
    throw Error('Incomplete audio pair')
   if(ticket===token)start(buffers)
  }catch(e){
@@ -166,7 +167,7 @@ function screen(){
  if(round===3){
   const score=run.answers.filter((v,i)=>v===run.order[i]).length
   $('summary').textContent=run.revealed?'Угадано '+score+' из 3':'Ответы сохранены'
-  $('description').textContent=run.revealed?'Три пары оценивают сходство звучания. По ним нельзя судить о влиянии музыки на концентрацию.':'Посмотри свои ответы. Правильные варианты пока скрыты.'
+  $('description').textContent=run.revealed?'Здесь ты сравнивал продолжения трёх фрагментов. По результату нельзя судить о влиянии на концентрацию.':'Посмотри свои ответы. Правильные варианты пока скрыты.'
   $('reveal').hidden=run.revealed
   $('results').replaceChildren(...run.answers.map((choice,i)=>{
    const row=document.createElement('div')
@@ -190,7 +191,7 @@ function screen(){
 }
 for(const answer of document.querySelectorAll('[data-guess]'))answer.onclick=()=>{
  if(!heard.every(Boolean)){
-  $('notice').textContent='Сначала послушай оба варианта со звуком.'
+  $('notice').textContent='Сначала послушай оба продолжения со звуком после 0:17.'
   return
  }
  stop()
@@ -237,7 +238,7 @@ function tick(now){
  if(sources&&now-last>48){
   const t=clock()
   updateTime(t)
-  if(ctx.currentTime>audibleSince+.1&&+volume.value&&ctx.state==='running')heard[selected]=true
+  if(t>compareFrom+.5&&ctx.currentTime>audibleSince+.5&&+volume.value&&ctx.state==='running')heard[selected]=true
   if(!reduced.matches)canvases.forEach((c,i)=>draw(c,i,i===selected?t*.42:0))
   last=now
  }

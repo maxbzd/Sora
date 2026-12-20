@@ -1,91 +1,113 @@
-"""Build paired 90s Focus stimuli. Run from the repo root with Git LFS audio."""
+"""Blind continuation test using matched, mid-session Focus excerpts."""
+import json
 from pathlib import Path
 import subprocess as sp
-import json
+import tempfile
+
 import numpy as np
-from scan import sr, b, j, path, decode
-from matches import clip, openings
-from measure import measure
+from scipy.signal import correlate
+
+from align import align
 from detect import detect
+from matches import clip
+from measure import measure
+from scan import b, decode, j, path, sr
 
-out = Path('web/ab')
-out.mkdir(exist_ok=True)
-temp = Path('scratch/ab')
-temp.mkdir(parents=True,exist_ok=True)
-duration = 90
-frames = duration*sr
-overlap = 6*sr
-matches=json.loads((path/'long/matches.js').read_text().split('=',1)[1])
-theta=np.linspace(0,np.pi/2,97)
-fade=np.interp(np.arange(overlap)/overlap*96,np.arange(97),np.sin(theta))[:,None]
+OUT = Path('web/ab')
+DURATION = 30
+OVERLAP = 6*sr
+# Planner seed, zero-based step of the incoming clip, seconds before transition.
+CASES = [(6988694, 34, 8), (41932164, 79, 6), (38437817, 86, 11)]
 
-def mix(opening,seed):
-    script="""
+
+def transition(seed, step):
+    script = """
     const P=require('./web/studio/deep.js'),fs=require('fs')
     const [b,e,m]=['bank','errors','matches'].map(k=>JSON.parse(fs.readFileSync('web/studio/long/'+k+'.js','utf8').split('=')[1]))
-    const [seed,o,lead]=process.argv.slice(1).map(Number)
-    const p=new P(seed,b,e,o,5,lead,m)
-    console.log(JSON.stringify(Array.from({length:3},()=>b.indexOf(p.next()))))
+    const [seed,step]=process.argv.slice(1).map(Number)
+    const p=new P(seed,b,e,0,5,179.57,m)
+    const route=Array.from({length:step+1},()=>b.indexOf(p.next()))
+    console.log(JSON.stringify(route.slice(-2)))
     """
-    previous=len(b)+opening
-    y=clip(previous)
-    lead=len(y)/sr-6
-    sequence=json.loads(sp.check_output(['node','-e',script,str(seed),str(opening),str(lead)]))
-    print('plan',opening,lead,sequence,flush=True)
-    for k in sequence:
-        if len(y)>=frames:break
-        h=clip(k)
-        curve=matches['row'][k]['curve'] if previous==len(b)+matches['opening'] else j[f'{previous}-{k}']
-        gain=np.interp(np.arange(overlap)/overlap*48,np.arange(49),curve)[:,None]
-        y[-overlap:]=(y[-overlap:]*fade[::-1]+h[:overlap]*fade)*gain
-        y=np.concatenate((y,h[overlap:]))
-        previous=k
-    return y[:frames].copy()
+    return json.loads(sp.check_output(['node','-e',script,str(seed),str(step)]))
 
-def control(file,start):
-    # Trim after decoding, since the WebM clock can contain gaps before the cut.
-    pts=np.fromstring(sp.check_output(['ffprobe','-v','quiet','-show_entries','packet=pts_time',
-        '-of','csv=p=0',file]),sep='\n')
-    a=round(start/.06)
-    segment=pts[a-1:a+duration*100//6+2]
-    assert len(segment)>1500 and np.diff(segment).max()<.081
-    return np.frombuffer(sp.check_output(['ffmpeg','-v','error','-i',file,'-af',
-        f'atrim=start_sample={start*sr}:end_sample={(start+duration)*sr}',
-        '-ar',str(sr),'-ac','2','-f','f32le','-']),np.float32).reshape(-1,2).copy()
 
-def save(y,index,opening):
-    assert y.shape==(frames,2)
-    # Apply the very same attack to both members of the pair.
-    attack=sr if openings[opening-1]['file'].startswith('focus-first') else overlap
-    y[:attack]*=fade[::overlap//attack]
-    y[-2*sr:]*=fade[::-3]
-    hits=detect(y)
-    print('scan',index,hits,flush=True)
-    assert not hits
-    raw=temp/f'source{index}.f32'
-    y.astype('f').tofile(raw)
-    def export(dest,gain,codec):
-        sp.run(['ffmpeg','-y','-v','error','-f','f32le','-ar',str(sr),'-ac','2',
-                '-i',raw,'-af',f'volume={gain}dB','-map_metadata','-1',*codec,dest],check=True)
-    master=temp/f'master{index}.wav'
-    export(master,0,['-c:a','pcm_f32le'])
-    gain=-24.5-measure(master)[0]
-    ext,opts="flac",["-sample_fmt","s16"]
-    dest=out/f'{index}.{ext}'
-    export(dest,gain,opts)
-    loud,span,peak=measure(dest)
-    print(index,ext,loud,span,peak,flush=True)
-    assert abs(loud+24.5)<=.16 and peak<-3
-    assert len(decode(dest,91))==frames
+def continuous(index, lead):
+    """Locate the outgoing take in its full recording, before the player cut."""
+    t = b[index]
+    assert t['part'] == (3 if t['channel']==101 else 2)
+    source = {1:'Focus-long/raw/01-2-1797588306575.webm',
+              2:'Focus-long/raw/02-2-1797588357174.webm',
+              101:'Focus-vault/audio/1797625026997-01/03.webm'}[t['channel']]
+    start = t['start'] + 25
+    x = decode(source, 83, start)
+    raw = decode(path/'long'/t['file'])
+    ref = raw[46*sr:48*sr,0]
+    k = int(correlate(x[:25*sr,0], ref, mode='valid', method='fft').argmax())
+    assert np.corrcoef(x[k:k+len(ref),0],ref)[0,1] > .99999
+    # Use the same (constant) phase/speed correction for both versions.
+    origin = k/sr + t['phase'] + 35*t['speed'] - 46
+    left = start + origin + (15-lead)*t['speed']
+    right = left + DURATION*t['speed']
+    pts = np.fromstring(sp.check_output(['ffprobe','-v','quiet','-select_streams','a:0',
+        '-show_entries','packet=pts_time','-of','csv=p=0',source]),sep='\n')
+    selected = pts[(pts>=left-.5)&(pts<=right+.5)]
+    assert len(selected)>500 and np.max(abs(np.diff(selected)-.06))<.0011
+    y = align(x, dict(t,phase=origin))*t['gain']
+    audio = y[(15-lead)*sr:(15-lead+DURATION)*sr].copy()
+    # Confirm that the shared passage is the actual outgoing player take.
+    outgoing = clip(index)[(50-lead)*sr:-sr]
+    assert np.corrcoef(outgoing.ravel(),audio[:len(outgoing)].ravel())[0,1]>.99
+    return audio
 
-    raw.unlink()
-    master.unlink()
+
+def pair(seed, step, lead):
+    a, c = transition(seed, step)
+    assert b[a]['state']==b[c]['state']
+    original = continuous(a,lead)
+    cut = lead*sr
+    following = clip(c)[:len(original)-cut]
+    mix = original.copy()
+    theta = np.linspace(0,np.pi/2,97)
+    t = np.arange(OVERLAP)/OVERLAP
+    fade_in = np.interp(t*96,np.arange(97),np.sin(theta))[:,None]
+    fade_out = np.interp(t*96,np.arange(97),np.cos(theta))[:,None]
+    gain = np.interp(t*48,np.arange(49),j[f'{a}-{c}'])[:,None]
+    mix[cut:cut+OVERLAP] = (original[cut:cut+OVERLAP]*fade_out+following[:OVERLAP]*fade_in)*gain
+    mix[cut+OVERLAP:] = following[OVERLAP:]
+    ramp = np.sin(np.linspace(0,np.pi/2,sr))[:,None]
+    for y in (original,mix):
+        y[:sr] *= ramp
+        y[-sr:] *= ramp[::-1]
+        assert y.shape==(DURATION*sr,2) and not detect(y)
+    return original,mix
+
+
+def build(folder):
+    for i, case in enumerate(CASES):
+        tracks = pair(*case)
+        masters = [folder/f'{2*i+k}.wav' for k in range(2)]
+        for y, f in zip(tracks, masters):
+            sp.run(['ffmpeg','-v','error','-f','f32le','-ar',str(sr),'-ac','2','-i','-',
+                    '-c:a','pcm_f32le',f],input=y.astype('<f4').tobytes(),check=True)
+        # A single gain per pair preserves a sample-identical opening.
+        gain = -24.5 - np.mean([measure(f)[0] for f in masters])
+        for f in masters:
+            dest = f.with_suffix('.flac')
+            sp.run(['ffmpeg','-v','error','-i',f,'-af',f'volume={gain}dB',
+                    '-map_metadata','-1','-sample_fmt','s16',dest],check=True)
+            loud, span, peak = measure(dest)
+            print(dest.name,loud,span,peak,flush=True)
+            assert abs(loud+24.5)<=.21 and peak < -3
+        x,y = [decode(f.with_suffix('.flac')) for f in masters]
+        assert x.shape==y.shape==(DURATION*sr,2)
+        assert np.array_equal(x[:case[2]*sr],y[:case[2]*sr])
+        assert np.mean((x[-10*sr:]-y[-10*sr:])**2)>.00001
+
 
 if __name__=='__main__':
-    for i,(opening,seed,file,start) in enumerate([
-        (5,9632581,'Focus-long/raw/01-2-1797588306575.webm',2852),
-        (3,28897743,'Focus-long/raw/02-2-1797588357174.webm',1723),
-        (1,38530324,'Focus-long/raw/02-2-1797588357174.webm',2662)
-    ]):
-        save(control(file,start),2*i,opening)
-        save(mix(opening,seed),2*i+1,opening)
+    OUT.mkdir(exist_ok=True,parents=True)
+    with tempfile.TemporaryDirectory(dir=OUT.parent) as tmp:
+        build(Path(tmp))
+        for f in Path(tmp).glob('*.flac'):
+            f.replace(OUT/f.name)

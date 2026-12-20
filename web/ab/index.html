@@ -20,8 +20,8 @@
 <main>
  <section id="stage">
   <div class="eyebrow">Слепой тест <i></i> Focus</div>
-  <h1>Где звучит Endel?</h1>
-  <p>Послушай оба варианта. Переключайся между ними с того же места.</p>
+  <h1>Где продолжает Endel?</h1>
+  <p>Начало у пары одинаковое. Послушай оба продолжения после 0:17.</p>
   <div class="meta"><span id="round"></span><div id="progress" aria-hidden="true"><b></b><b></b><b></b></div></div>
   <div class="cards">
    <button class="card" data-id="0" aria-label="Слушать A"><strong>A</strong><canvas aria-hidden="true"></canvas><span class="action"><svg><use href="#play"/></svg></span><span class="status"></span></button>
@@ -29,7 +29,7 @@
   </div>
   <div class="transport">
    <button id="restart" aria-label="С начала" title="С начала"><svg viewBox="0 0 24 24"><path d="M3.5 5v6h6m-6 0a8.5 8.5 0 1 1 1.6 6.2"/></svg></button>
-   <time id="elapsed">0:00</time><input id="seek" type="range" min="0" max="90" step=".1" value="0" aria-label="Позиция"><time>1:30</time>
+   <time id="elapsed">0:00</time><input id="seek" type="range" min="0" max="30" step=".1" value="0" aria-label="Позиция"><time>0:30</time>
    <button id="soundBtn" aria-label="Выключить звук"><svg><use href="#sound"/></svg></button><input id="volume" aria-label="Громкость" type="range" min="0" max="100" value="75">
   </div>
   <div id="notice" role="status"></div>
@@ -46,9 +46,9 @@
 </main>
 <dialog aria-labelledby="info"><form method="dialog"><button aria-label="Закрыть">×</button></form>
 <h2 id="info">Как устроен тест</h2>
-<p>В каждой паре один вариант — непрерывный отрывок записи Endel Focus. Второй собран движком Sona из фрагментов записей Endel. Новых звуков нет.</p>
-<p>Три пары по 90 секунд. Порядок A и B случаен в каждой паре. Общая громкость выровнена, у записей сохранена своя динамика.</p>
+<p>У обоих вариантов одно начало из середины сеанса Focus. В одном звучит продолжение из той же записи Endel. В другом Sona плавно переходит к следующему фрагменту Endel. Выбери, где сохранилось исходное продолжение.</p>
+<p>Три пары по 30 секунд. Порядок A и B случаен в каждой паре. Общая громкость выровнена, у записей сохранена своя динамика.</p>
 <p>Нажми на карточку, чтобы слушать. Повторное нажатие ставит звук на паузу. Можно пользоваться клавишами A, B и пробелом.</p>
 <p>Выбор переводит к следующей паре. Результат откроется только по твоему запросу. Ответы хранятся в браузере.</p>
 </dialog>
-<script src="test.js"></script></html>
+<script src="test.js?v=continuation1"></script></html>

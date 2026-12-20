@@ -14,15 +14,17 @@ out.mkdir(exist_ok=True,parents=True)
 for index in range(6):
     file=Path('web/ab')/f'{index}.flac'
     info=json.loads(check_output(['ffprobe','-v','quiet','-show_streams','-of','json',file]))['streams'][0]
-    assert (info['channels'],int(info['sample_rate']),float(info['duration']))==(2,48000,90.0)
+    assert (info['channels'],int(info['sample_rate']),float(info['duration']))==(2,48000,30.0)
 with ExitStack() as resources, sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--mute-audio','--disable-gpu'])
     p=browser.new_page(viewport={'width':1320,'height':860})
     p.set_default_timeout(30000)
+    p.add_init_script('''localStorage.setItem('sona.blind.focus.v5.1',JSON.stringify({
+        order:[1,1,1],answers:[0,0,0],revealed:true}))''')
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     if url=='embedded':
-        # Serve the actual 36 MiB HTML over loopback. Sending its entire
+        # Serve the actual embedded HTML over loopback. Sending its entire
         # body through the browser automation protocol can time out.
         handler=partial(SimpleHTTPRequestHandler,directory=str(out))
         server=resources.enter_context(ThreadingHTTPServer(('127.0.0.1',0),handler))
@@ -44,16 +46,32 @@ with ExitStack() as resources, sync_playwright() as pw:
     assert 'Сначала' in p.inner_text('#notice')
     for i in range(3):
         p.click('[data-id="0"]')
-        p.wait_for_function('heard[0] && clock()>.4')
+        p.wait_for_function('sources && clock()>.65')
+        assert p.evaluate('!heard[0] && !heard[1] && round===run.answers.length')
+        assert p.evaluate('''()=>{
+          const [a,b]=sources.map(s=>s.node.buffer)
+          for(let c=0;c<2;c++){
+            const x=a.getChannelData(c),y=b.getChannelData(c)
+            for(let j=0;j<5*a.sampleRate;j++)if(x[j]!==y[j])return false
+            if(!x.subarray(20*a.sampleRate).some((v,j)=>v!==y[j+20*a.sampleRate]))return false
+          }
+          return true
+        }''')
+        p.evaluate('''()=>{
+          seek.value=18
+          seek.dispatchEvent(new Event('input'))
+          seek.dispatchEvent(new Event('change'))
+        }''')
+        p.wait_for_function('heard[0] && clock()>18.5')
         t=p.evaluate('clock()')
         p.click('[data-id="1"]')
-        p.wait_for_function('heard[1] && clock()>.7')
+        p.wait_for_function('heard[1] && clock()>19')
         assert p.evaluate('clock()')>t
         p.click('[data-id="1"]')
         assert p.evaluate('!sources && position>.7')
         p.locator('#seek').focus()
         p.keyboard.press('End')
-        assert p.evaluate('position===90')
+        assert p.evaluate('position===30')
         p.click('#restart')
         assert p.evaluate('position===0')
         p.click('#soundBtn')
