@@ -518,7 +518,7 @@ const loadedTables=new Set()
 // Older WebViews can still read the canonical JSON literals without eval.
 async function plainTable(name,signal){
  const read=async key=>{
-  const response=await fetch('long/'+key+'.js?v=69',{signal})
+  const response=await fetch('long/'+key+'.js?v='+(key==='bank'?74:69),{signal})
   if(!response.ok)throw Error('Не удалось загрузить '+key)
   const text=await response.text()
   return JSON.parse(text.slice(text.indexOf('=')+1))
