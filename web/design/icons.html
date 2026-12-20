@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#080808">
 <link rel="icon" href="data:,">
 <title>Sona · Выбор иконок</title>
-<link rel="stylesheet" href="icons.css?v=3">
+<link rel="stylesheet" href="icons.css?v=4">
 <style id="motion">
 .sample g[class]{transform-origin:24px 24px}
 .sample .layer{--pose:translateY(-4px)}
@@ -74,6 +74,17 @@
 .sample .drizzle{--pose:translate(-1.2px,3px)}
 .sample g.glint{--pose:rotate(-26deg);transform-origin:24px 29px}
 .sample .shower{--pose:translate(-1.7px,4px)}
+.sample g.dusk{--pose:scaleY(.78);transform-origin:24px 24px}
+.sample .gleam{--pose:translateX(3px)}
+.sample .steam{--pose:translate(1px,-2.6px)}
+.sample g.duskStar{--pose:scale(.62);transform-origin:32px 10px}
+.sample g.flame{--pose:skewX(-11deg) scaleY(.88);transform-origin:24px 18px}
+.sample g.tail{--pose:rotate(4deg);transform-origin:5px 30px}
+.sample g.rocker{--pose:rotate(7deg);transform-origin:24px 40px}
+.sample g.lullStar{--pose:translateY(-2px)}
+.sample .melody{--pose:rotate(-7deg)}
+.sample .nose{--pose:translateY(-1.6px)}
+.sample g.cloudStar{--pose:scale(.65);transform-origin:39px 10px}
 @media(prefers-reduced-motion:no-preference){
  button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g[class]{animation:traceIcon 3.6s ease-in-out infinite}
  button:is(:hover,:focus-visible,[aria-pressed=true]) .sample path.traveller{animation:followTrack 5s linear infinite}
@@ -91,6 +102,8 @@
   50%{opacity:1}
   97%,100%{opacity:0;transform:scale(1.08)}
  }
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g.pendant{animation:swingIcon 4.8s ease-in-out infinite}
+ @keyframes swingIcon{25%{transform:rotate(7deg)}75%{transform:rotate(-7deg)}}
  @keyframes followTrack{to{stroke-dashoffset:-100}}
  @keyframes circleTrack{to{transform:rotate(360deg)}}
  @keyframes traceIcon{50%{transform:var(--pose,none)}}
@@ -126,5 +139,5 @@
 </dialog>
 <script>let emblem</script>
 <script src="glyphs.js?v=57"></script>
-<script src="icons.js?v=9"></script>
+<script src="icons.js?v=11"></script>
 </body></html>

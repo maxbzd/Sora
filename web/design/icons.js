@@ -145,8 +145,28 @@
    ['Зонт',p('M24 10V7M4 28C4 4 44 4 44 28Q39 22 34 28Q29 22 24 28Q19 22 14 28Q9 22 4 28ZM24 28V39A5 5 0 0 0 34 39')+motion('shower',p('M9 4 7 9M44 4 42 9'))]
   ]}
  ]
+ const pendant=(x,y,length,ornament,delay)=>'<g class="pendant" style="transform-origin:'+x+'px '+y+'px;animation-delay:-'+delay+'s">'+p('M'+x+' '+y+'v'+length)+ornament+'</g>'
+ const mobile=p('M24 3V8M4 16Q24 0 44 16')+
+  pendant(7,14,10,star(7,29,6.6),0)+pendant(41,14,10,star(41,29,6.6),1.6)+
+  pendant(24,8,15,p('M24 23A10.6 10.6 0 1 0 33 41A11.4 11.4 0 0 1 24 23Z'),.8)
+ const evening=[
+  {name:'Вечерний покой',id:14,items:[
+   ['Закат',motion('dusk',p('M8 24A16 16 0 0 1 40 24M11.5 14H36.5M8.8 19H39.2'))+p('M3 24H45M10 30H25M30 30H38M20 41H28')+motion('gleam',p('M14 35.5H32'))],
+   ['Чай',p('M6 20H36C36 32 31 39 21 39S6 32 6 20ZM36 22C48 19 46 33 34 32M7 43H36')+stagger('steam',0,p('M16 15C11 11 20 9 16 5'))+stagger('steam',5,p('M25 15C20 11 29 9 25 5'))],
+   ['Сумерки',p('M3 32 15 16 29 34M24 27 31 21 45 35M5 39H43')+motion('duskStar',star(32,10,8.2))],
+   ['Свеча',p('M15 42V22H33V42M9 42H39M24 22V18')+motion('flame',p('M25 3C25 9 18 9 19 14C20 21 36 19 25 3Z'))],
+   ['Кот',p('M5 30C4 20 13 11 22.6 13.3M20 22 24 9 31 16 39 13 42 24Q42 34 30 34Q20 34 20 22ZM25 24Q27 27 29 24M34 24Q36 27 38 24')+motion('tail',p('M15 24C4 21 0 39 14 39H29Q36 39 38 35'))]
+  ]},
+  {name:'Колыбельная',id:15,items:[
+   ['Мобиль',mobile],
+   ['Люлька',motion('rocker',p('M4 21H44Q41 35 24 35T4 21ZM17 34 14 40M31 34 34 40M6 37Q24 48 42 37M5 21Q5 7 18 5L24 21'))+motion('lullStar',star(35,11,7.6))],
+   ['Мелодия',motion('melody',p('M17 34V12L40 6V29M17 19 40 13')+'<ellipse cx="11" cy="34" rx="6" ry="5"/><ellipse cx="34" cy="29" rx="6" ry="5"/>')+star(26,40,5.8)],
+   ['Зайка',p('M15 21C2-1 18-3 21 19H27C30-3 46-1 33 21C48 31 39 43 24 43S0 31 15 21Z')+mirror(p('M13 29Q16 33 19 29'))+motion('nose',solid('M20.5 34Q24 32 27.5 34Q24 40 20.5 34Z'))],
+   ['Облако',p('M13 41A10 10 0 0 1 12 21A12 12 0 0 1 35 23A9 9 0 1 1 36 41Z')+mirror(p('M13 29Q16 33 19 29'))+motion('cloudStar',star(39,10,7.4))]
+  ]}
+ ]
  const set=new URLSearchParams(location.search).get('set')
- const collections=new Map([['study',current],['first',original],['rest',rest],['nature',nature],['space',spatial]])
+ const collections=new Map([['study',current],['first',original],['rest',rest],['nature',nature],['space',spatial],['evening',evening]])
  const collection=collections.has(set)?set:'study'
  const groups=collections.get(collection)
  function icon(art){

@@ -43,6 +43,11 @@ iframe{border:0;width:100%;height:100%;min-height:0}
 #mini button{display:flex;align-items:center;gap:8px;color:#999;padding:10px;border-radius:9px}
 #mini span{font:12px Manrope;opacity:.8}
 #mini button:hover,#mini [aria-pressed=true]{color:white;background:#303030}
+@media(min-width:921px) and (min-height:680px){
+ #sheet:has(.row:nth-child(2):last-child) .row{padding-block:3vh}
+ #sheet:has(.row:nth-child(2):last-child) .option{height:clamp(154px,23vh,248px)}
+ body:not(.small) #sheet:has(.row:nth-child(2):last-child) .sample{width:clamp(64px,9vh,96px)}
+}
 @media(max-width:920px){
  .row{display:block}
  .heading{display:flex;align-items:center;justify-content:space-between}
