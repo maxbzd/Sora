@@ -1,0 +1,246 @@
+'use strict'
+const $=id=>document.getElementById(id)
+const cards=[...document.querySelectorAll('.card')]
+const seek=$('seek'),volume=$('volume'),dialog=document.querySelector('dialog')
+const key='sona.blind.focus.v5.1', letters=['A','B','Не различаю']
+function fresh(){
+ const bits=crypto.getRandomValues(new Uint8Array(3))
+ return {order:Array.from(bits,b=>b&1),answers:[],revealed:false}
+}
+function restore(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(key))
+  if(saved.order.length===3&&saved.order.every(x=>[0,1].includes(x))&&
+     saved.answers.length<=3&&saved.answers.every(x=>[0,1,2].includes(x)))return saved
+ }catch{}
+ return fresh()
+}
+let run=restore(),round,selected,heard,position,anchor,sources,ctx,master,request
+let token=0,waiting=false,lastVolume=75,audibleSince=0
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(run))}catch{}
+}
+const label=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
+function paint(input){input.style.setProperty('--pct',input.value/input.max*100+'%')}
+function updateTime(t){
+ seek.value=t
+ $('elapsed').textContent=label(t)
+ seek.setAttribute('aria-valuetext',label(t))
+ paint(seek)
+}
+function refresh(){
+ cards.forEach((card,i)=>{
+  const active=i===selected&&!!sources
+  card.setAttribute('aria-pressed',active)
+  card.setAttribute('aria-label',(active?'Пауза ':'Слушать ')+letters[i])
+  card.querySelector('use').setAttribute('href',active?'#pause':'#play')
+  card.querySelector('.status').textContent=waiting&&selected===i?'Загрузка…':active?'Играет':heard[i]?'Слушал':''
+ })
+}
+function level(){
+ paint(volume)
+ const value=Number(volume.value)
+ if(value)lastVolume=value
+ if(master)master.gain.setTargetAtTime(value/100,ctx.currentTime,.012)
+ $('soundBtn').setAttribute('aria-label',value?'Выключить звук':'Включить звук')
+ $('soundBtn').querySelector('use').setAttribute('href',value?'#sound':'#mute')
+}
+volume.oninput=level
+$('soundBtn').onclick=()=>{volume.value=+volume.value?0:lastVolume;level()}
+level()
+function ramp(gain,value){
+ const now=ctx.currentTime
+ if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(now)
+ else{
+  const old=gain.value
+  gain.cancelScheduledValues(now)
+  gain.setValueAtTime(old,now)
+ }
+ gain.linearRampToValueAtTime(value,now+.035)
+}
+function clock(){return sources?Math.max(position,Math.min(90,ctx.currentTime-anchor)):position}
+function stop(){
+ ++token
+ waiting=false
+ position=clock()
+ if(sources)for(const {node,gain} of sources){
+  node.onended=null
+  ramp(gain.gain,0)
+  node.stop(ctx.currentTime+.04)
+ }
+ sources=null
+ refresh()
+}
+function download(){
+ const controller=new AbortController()
+ const files=[0,1].map(async i=>{
+  const index=2*round+(i^run.order[round])
+  const res=await fetch(index+'.flac',{signal:controller.signal})
+  if(!res.ok)throw Error('audio')
+  return res.arrayBuffer()
+ })
+ const pair=Promise.all(files)
+ pair.catch(()=>{})
+ return {controller,pair}
+}
+function start(buffers){
+ const at=ctx.currentTime+.045
+ audibleSince=at
+ anchor=at-position
+ sources=buffers.map((buffer,i)=>{
+  const node=ctx.createBufferSource(),gain=ctx.createGain()
+  node.buffer=buffer
+  node.connect(gain).connect(master)
+  gain.gain.setValueAtTime(0,at)
+  gain.gain.linearRampToValueAtTime(+(i===selected),at+.025)
+  node.start(at,position)
+  return {node,gain}
+ })
+ sources[0].node.onended=()=>{sources=null;position=90;updateTime(90);refresh()}
+ waiting=false
+ refresh()
+}
+async function toggle(i){
+ $('notice').textContent=''
+ if((sources||waiting)&&i===selected){stop();return}
+ selected=i
+ if(sources){
+  audibleSince=ctx.currentTime
+  sources.forEach(({gain},n)=>ramp(gain.gain,+(n===i)))
+  refresh()
+  return
+ }
+ if(waiting){refresh();return}
+ if(position>=89.999)position=0
+ waiting=true
+ const ticket=++token
+ refresh()
+ try{
+  if(!ctx){
+   ctx=new AudioContext({latencyHint:'interactive'})
+   master=ctx.createGain()
+   master.gain.value=volume.value/100
+   master.connect(ctx.destination)
+  }
+  await ctx.resume()
+  if(ticket!==token)return
+  if(!request)request=download()
+  const current=request
+  current.decoded??=current.pair.then(data=>Promise.all(data.map(bytes=>ctx.decodeAudioData(bytes))))
+  const buffers=await current.decoded
+  if(buffers.some(b=>b.numberOfChannels!==2||Math.abs(b.duration-90)>1/b.sampleRate))
+   throw Error('Incomplete audio pair')
+  if(ticket===token)start(buffers)
+ }catch(e){
+  if(ticket!==token)return
+  request?.controller.abort()
+  request=null
+  stop()
+  $('notice').textContent='Не удалось загрузить пару. Нажми на вариант ещё раз.'
+ }
+}
+cards.forEach((card,i)=>card.onclick=()=>toggle(i))
+let resumeSeek=false
+seek.oninput=()=>{
+ if(sources||waiting){resumeSeek=true;stop()}
+ position=+seek.value
+ updateTime(position)
+}
+seek.onchange=()=>{if(resumeSeek)toggle(selected);resumeSeek=false}
+$('restart').onclick=()=>{
+ const play=!!sources||waiting
+ stop();position=0;updateTime(0)
+ if(play)toggle(selected)
+}
+document.addEventListener('keydown',e=>{
+ if(dialog.open||round>=3||e.altKey||e.metaKey||e.ctrlKey||e.repeat)return
+ if(e.code==='KeyA'||e.code==='KeyB')toggle(+(e.code==='KeyB'))
+ if(e.code==='Space'&&(!e.target.closest('button,input')||e.target.closest('.card'))){
+  e.preventDefault();toggle(selected)
+ }
+})
+function screen(){
+ round=run.answers.length
+ $('stage').hidden=round===3
+ $('finish').hidden=round!==3
+ if(round===3){
+  const score=run.answers.filter((v,i)=>v===run.order[i]).length
+  $('summary').textContent=run.revealed?'Угадано '+score+' из 3':'Ответы сохранены'
+  $('description').textContent=run.revealed?'Три пары оценивают сходство звучания. По ним нельзя судить о влиянии музыки на концентрацию.':'Посмотри свои ответы. Правильные варианты пока скрыты.'
+  $('reveal').hidden=run.revealed
+  $('results').replaceChildren(...run.answers.map((choice,i)=>{
+   const row=document.createElement('div')
+   row.className='result'
+   const a=letters[run.order[i]]
+   for(const text of ['Пара '+(i+1),letters[choice],run.revealed?'Endel — '+a:'Скрыто']){
+    const item=document.createElement('span')
+    item.textContent=text
+    row.append(item)
+   }
+   return row
+  }))
+  return
+ }
+ $('notice').textContent=''
+ $('round').textContent='Пара '+(round+1)+' из 3'
+ Array.from($('progress').children).forEach((b,i)=>b.classList.toggle('on',i<=round))
+ heard=[false,false];position=0;selected=0;resumeSeek=false
+ updateTime(0);refresh()
+ request=download()
+}
+for(const answer of document.querySelectorAll('[data-guess]'))answer.onclick=()=>{
+ if(!heard.every(Boolean)){
+  $('notice').textContent='Сначала послушай оба варианта со звуком.'
+  return
+ }
+ stop()
+ request?.controller.abort();request=null
+ run.answers.push(Number(answer.dataset.guess));save();screen()
+}
+$('again').onclick=()=>{run=fresh();save();screen()}
+$('reveal').onclick=()=>{run.revealed=true;save();screen()}
+save();screen()
+
+// Both illustrations use the same geometry, unrelated to the source audio.
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+function draw(canvas,index,phase){
+ const w=canvas.clientWidth,h=canvas.clientHeight
+ if(!w||!h)return
+ const dpr=Math.min(2,devicePixelRatio)
+ if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
+ }
+ const c=canvas.getContext('2d')
+ c.setTransform(dpr,0,0,dpr,0,0)
+ c.clearRect(0,0,w,h)
+ const small=w<310, scale=Math.min(w*.395,h*.45)
+ c.save()
+ c.translate(w*(small?.50:.54),h*(small?.47:.48))
+ c.scale(index?-scale:scale,scale)
+ c.rotate(-.42)
+ c.lineWidth=.94/scale
+ for(let r=0;r<76;r++){
+  const t=r/75,a=t*Math.PI*2
+  c.strokeStyle=index?'rgba(54,63,183,.76)':'rgba(190,69,15,.78)'
+  c.beginPath()
+  const bend=Math.cos(a+phase)*.23
+  c.ellipse(.018+.32*Math.cos(a),.18*Math.sin(a+phase),.77+.09*Math.sin(a+phase),.45+bend,-.27+.78*Math.sin(a),0,2*Math.PI)
+  c.stroke()
+ }
+ c.restore()
+}
+const canvases=cards.map(c=>c.querySelector('canvas'))
+const redraw=()=>canvases.forEach((c,i)=>draw(c,i,0))
+new ResizeObserver(redraw).observe(cards[0])
+let last=0
+function tick(now){
+ if(sources&&now-last>48){
+  const t=clock()
+  updateTime(t)
+  if(ctx.currentTime>audibleSince+.1&&+volume.value&&ctx.state==='running')heard[selected]=true
+  if(!reduced.matches)canvases.forEach((c,i)=>draw(c,i,i===selected?t*.42:0))
+  last=now
+ }
+ requestAnimationFrame(tick)
+}
+tick(0)

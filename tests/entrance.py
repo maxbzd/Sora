@@ -6,7 +6,7 @@ with sync_playwright() as pw:
                                  args=['--no-sandbox', '--mute-audio', '--disable-gpu'])
     page = browser.new_page(reduced_motion='reduce')
     page.goto('http://localhost:3000/design/')
-    for version,i in [(4,i) for i in range(7)]+[(3,5)]:
+    for version,i in [(5,i) for i in range(7)]+[(4,5),(3,5)]:
         result = page.evaluate('''async ([version,opening])=>{
           const sr=48000
           ctx=new OfflineAudioContext(2,10*sr,sr)
@@ -39,7 +39,7 @@ with sync_playwright() as pw:
         assert result['error'] < 1e-5 and 0.05 < result['peak'] < 0.65
         assert result['delta'] < -7 and result['lead'] >= 18
         if i==5:
-            assert abs(result['lead']-(21.385 if version==4 else 21.5))<1e-6
+            assert abs(result['lead']-(21.385 if version>=4 else 21.5))<1e-6
     page.reload()
     page.route('**/intro.mp3', lambda route: route.abort())
     page.click('#play')

@@ -7,12 +7,19 @@ const focusContinuations=[
  [34,7,9], [48,40,34], [50,27,48], [48,50,42],
  [48,7,40], [72,7,48], [50,27,9]
 ]
+// Additional joins checked on decoded stereo, including all gain curves.
+// Keep v4 rows intact so saved seeds retain their original order.
+const focusRoutes=focusContinuations.map((row,i)=>row.concat([
+ [30,27,68],[24,7,9],[9,6,10],[9,7,44],[44,68,34],[51,68,69],[34,6,48]
+][i]))
 class FocusPlan {
  constructor(seed,bank,errors=joinErrors,opening=0,version=3,lead=0,matches=null) {
   this.seed=seed|0||123
   // Preserve historical seeds and the fixed 25-minute export. The entry
   // rows in the transition matrix always follow the complete current bank.
   this.matches=version>=4?(matches||focusMatches):null
+  this.routes=version>=5?focusRoutes:focusContinuations
+  this.pairs=version>=5?new Map():null
   this.opening=opening
   this.legacy=version===1
   this.adaptive=version>=3
@@ -67,7 +74,7 @@ class FocusPlan {
   let pool=this.bank.filter(t=>!this.history.includes(t)&&(this.family?(t.state===3||t.state===4):(t.state===0||t.state===5)))
   const from=last?this.bank.indexOf(last):this.entry
   const intro=this.matches&&!last&&this.lead>0
-  if(intro)pool=focusContinuations[this.opening].map(i=>this.bank[i])
+  if(intro)pool=this.routes[this.opening].map(i=>this.bank[i])
   const error=t=>this.transitionError(from,this.bank.indexOf(t))
   pool=pool.filter(t=>error(t)<=2.5)
   if(!this.legacy){
@@ -110,6 +117,15 @@ class FocusPlan {
    if(this.matches&&last){
     const cost=this.matches.cost[from][this.bank.indexOf(t)]/1000
     const distance=t.head.reduce((sum,v,i)=>sum+(v-last.tail[i])**2,0)
+    // V5 discourages a repeated pair even after the clips leave the
+    // short-term history. Only score already eligible, playable joins.
+    if(this.pairs){
+     const delta=Math.abs(t.head[12]-last.tail[12])*8
+     const used=this.pairs.get(from*this.bank.length+this.bank.indexOf(t))||0
+     return this.random()*.22-1.04*cost-1.26*distance-.72*error(t)
+      -.22*Math.max(0,delta-.65)-.30*Math.min(used,2)
+      -.08*(t.state!==this.state)-.04*(t.channel===last.channel)
+    }
     return this.random()*.26-.83*cost-1.12*distance-.50*error(t)
       -.08*(t.state!==this.state)-.04*(t.channel===last.channel)
    }
@@ -124,6 +140,10 @@ class FocusPlan {
   let best=-Infinity,chosen
   for(const t of pool){const v=score(t);if(v>best){best=v;chosen=t}}
   if(!chosen)throw Error('Нет перехода Focus')
+  if(this.pairs&&last){
+   const pair=from*this.bank.length+this.bank.indexOf(chosen)
+   this.pairs.set(pair,1+(this.pairs.get(pair)||0))
+  }
   this.state=chosen.state;this.history.push(chosen)
   this.uses.set(chosen,1+(this.uses.get(chosen)||0))
   if(this.history.length>this.recent)this.history.shift()
@@ -195,11 +215,23 @@ async function soundBytes(url,signal){
  if(!res.ok)throw Error('Не удалось получить '+url)
  return res.arrayBuffer()
 }
+// A successful decode can still be a truncated HTTP response. Require the
+// complete scheduled interval, including the outgoing overlap, on both channels.
+function landscapeOverlap(item){
+ return ({7:10,8:14,9:5.304})[item.channel]??8
+}
+function completeTake(item,buffer){
+ const end=item.phase!=null?item.phase+56*item.speed:
+  (item.offset??.15)+(item.span??((item.step??72)+landscapeOverlap(item)))
+ if(buffer.numberOfChannels!==2||!(buffer.duration>=end))
+  throw Error('Неполная стереозапись')
+ return buffer
+}
 let needsMP3=false
 async function backupAudio(item,signal,error){
  if(signal?.aborted||error?.name==='AbortError')throw error||signal.reason
  const bytes=await soundBytes('compat/'+item.file.replace('.opus','.mp3'),signal)
- const buffer=await ctx.decodeAudioData(bytes)
+ const buffer=completeTake(item,await ctx.decodeAudioData(bytes))
  // A missing file must not downgrade every subsequent take.
  if(error?.name==='EncodingError'||error?.name==='NotSupportedError')needsMP3=true
  return buffer
@@ -207,10 +239,10 @@ async function backupAudio(item,signal,error){
 async function readDeep(item,signal){
  const local=document.getElementById('long-'+item.file)
  const decode=async()=>{
-  if(local)return ctx.decodeAudioData(fromBase64(local.textContent))
+  if(local)return completeTake(item,await ctx.decodeAudioData(fromBase64(local.textContent)))
   if(needsMP3)return backupAudio(item,signal)
   try{
-   return await ctx.decodeAudioData(await soundBytes('long/'+item.file,signal))
+   return completeTake(item,await ctx.decodeAudioData(await soundBytes('long/'+item.file,signal)))
   }catch(e){return backupAudio(item,signal,e)}
  }
  return mendFocus(await decode(),deepBank.indexOf(item),0,item.patches)
@@ -223,13 +255,14 @@ async function readLead(item,signal){
  const whole=async()=>{
   if(!reference)return readDeep(item,signal)
   const bytes=window.focusAudio?fromBase64(window.focusAudio):await soundBytes('intro.mp3',signal)
-  return mendFocus(await ctx.decodeAudioData(bytes),40,Math.round(offset*ctx.sampleRate))
+  return mendFocus(completeTake(item,await ctx.decodeAudioData(bytes)),40,Math.round(offset*ctx.sampleRate))
  }
  if(!signal||window.focusAudio||needsMP3||ctx.sampleRate!==48000||!window.ReadableStream)
   return {buffer:await whole()}
  const url=reference?'intro.mp3':'long/'+item.file
  const repair=buffer=>reference?mendFocus(buffer,40,Math.round(offset*48000)):
   mendFocus(buffer,deepBank.indexOf(item),0,item.patches)
+ const complete=buffer=>repair(completeTake(item,buffer))
  try{
   const response=await fetch(url,{signal})
   if(!response.ok)throw Error('Не удалось получить '+url)
@@ -238,7 +271,7 @@ async function readLead(item,signal){
   // timing only, and decode exactly the bytes that actually arrive.
   const size=length||(reference?5000000:3300000)
   if(!response.body?.getReader||!(size>262144&&size<8000000))
-   return {buffer:repair(await ctx.decodeAudioData(await response.arrayBuffer()))}
+   return {buffer:complete(await ctx.decodeAudioData(await response.arrayBuffer()))}
   const reader=response.body.getReader()
   const chunks=[]
   const start=performance.now()
@@ -255,11 +288,11 @@ async function readLead(item,signal){
   }
   async function decode(){
    const bytes=await new Blob(chunks).arrayBuffer()
-   return repair(await ctx.decodeAudioData(bytes))
+   return ctx.decodeAudioData(bytes)
   }
   async function finish(){
    while(await read()){}
-   return decode()
+   return complete(await decode())
   }
   // A fast local/cache hit needs only one decode. On slower links estimate
   // seconds of audio using the upper bitrate of the source files.
@@ -282,7 +315,7 @@ async function readLead(item,signal){
    const nextBytes=item.span?1900000:2700000
    if(3+1.2*elapsed*(size-n+nextBytes)/n>step)continue
    let buffer
-   try{buffer=await decode()}
+   try{buffer=repair(await decode())}
    catch{break} // Some decoders require a complete container.
    // Never start on a repair whose donor samples are still missing.
    let end=buffer.duration-.25
@@ -293,7 +326,7 @@ async function readLead(item,signal){
    const full=finish().catch(async e=>{
     if(signal.aborted)throw e
     // A dropped connection may be retried, but never splice a different codec.
-    return repair(await ctx.decodeAudioData(await soundBytes(url,signal)))
+    return complete(await ctx.decodeAudioData(await soundBytes(url,signal)))
    })
    full.catch(()=>{}) // The parallel metadata request may still be pending.
    return {buffer,full,lead:Math.min(end-offset,step-1)}
@@ -342,6 +375,7 @@ function startTake(u,take,input,at,offset,duration){
   clear()
   if(u.dead||revision!==u.serial)return
   // Keep the two offsets an exact integer number of sample frames apart.
+  if(buf.numberOfChannels!==2||buf.duration<offset+duration)throw Error('Неполная стереозапись')
   const elapsed=Math.ceil((Math.max(0,ctx.currentTime-at)+.1)*ctx.sampleRate)/ctx.sampleRate
   const when=at+elapsed
   if(when>=end-.45||elapsed>=duration-.1)throw Error('Истекло время загрузки записи')
@@ -395,16 +429,16 @@ function freshFocus(skip){
  if(!available.length)available=options.filter(i=>i!==used.at(-1))
  // Start with the untouched reference on the first visit, then rotate.
  const opening=skip||!used.length?0:pick(available)
- const lead=skip?0:focusEntry(opening,4).span-6
+ const lead=skip?0:focusEntry(opening,5).span-6
  // Rotate the approved continuations independently for each opening.
- const history=recentStarts['after'+opening]||[]
+ const history=Array.isArray(recentStarts['after'+opening])?recentStarts['after'+opening]:[]
  let best,score=Infinity
  for(let n=0;n<64;n++){
   const seed=1+random(2147483646)
-  const first=new FocusPlan(seed,deepBank,joinErrors,opening,4,lead).next().file
-  const cost=8*(first===unit?.current?.file)+4*(first===recentStarts.first)
-   +(skip?0:2*(first===history[0])+(first===history[1]))
-  if(cost<score){score=cost;best={seed,opening,skip,first,version:4}}
+  const first=new FocusPlan(seed,deepBank,joinErrors,opening,5,lead).next().file
+  const cost=32*(first===unit?.current?.file)+16*(first===recentStarts.first)
+   +(skip?0:history.reduce((sum,file,i)=>sum+(first===file?6-i:0),0))
+  if(cost<score){score=cost;best={seed,opening,skip,first,version:5}}
   if(!cost)break
  }
  return best
@@ -413,7 +447,10 @@ function rememberFocus(session){
  const {opening,skip,first}=session
  const used=Array.isArray(recentStarts.used)?recentStarts.used:[]
  recentStarts.first=first
- if(!skip)recentStarts['after'+opening]=[first,recentStarts['after'+opening]?.[0]]
+ if(!skip){
+  const prior=recentStarts['after'+opening]
+  recentStarts['after'+opening]=[first,...(Array.isArray(prior)?prior:[])].slice(0,5)
+ }
  if(!skip)recentStarts.used=used.length>focusOpenings.length?[opening]:[...used,opening]
  try{localStorage.setItem('sona.starts.v2',JSON.stringify(recentStarts))}catch{}
 }
@@ -526,7 +563,6 @@ async function deepStart(u,session,signal){
   s.buffer=buf
   s.playbackRate.value=item.speed
   amp.gain.value=item.gain
-  if(item.phase+56*item.speed>buf.duration)throw Error('Короткий фрагмент Focus')
   s.connect(amp).connect(fade).connect(u.deepInput)
   if(overlap){
    const to=deepBank.indexOf(item)
@@ -706,7 +742,7 @@ async function landscape(u,items,signal){
  filter(u);u.low.connect(u.high).connect(u.bus)
  const input=ctx.createGain()
  input.connect(u.low)
- const overlap=sleep?14:relax?10:flow?5.304:8
+ const overlap=landscapeOverlap(first)
  function schedule(item,take,when,prior){
   if(!active())return
   const at=Math.max(ctx.currentTime+.02,when)

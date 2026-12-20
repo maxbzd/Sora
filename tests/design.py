@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     page.keyboard.press('ArrowLeft')
     assert page.evaluate('mainIndex()===0 && !playing')
     page.click('#play')
-    page.wait_for_function('playing && !loading && unit?.deep && unit.version===4')
+    page.wait_for_function('playing && !loading && unit?.deep && unit.version===5')
     page.evaluate('window.prevUnit=unit')
     page.click('#mixer')
     assert not page.locator('[data-sky],#compare').count()

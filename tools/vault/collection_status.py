@@ -4,24 +4,15 @@ import subprocess
 
 from collector import ROOT, TASKS
 from status import inspect
+from gaps import packets, timeline
 
 
 def measure(path: Path):
-    result = subprocess.run([
-        'ffprobe', '-v', 'quiet', '-select_streams', 'a:0',
-        '-show_entries', 'packet=pts_time,duration_time', '-of', 'csv=p=0', path
-    ], stdout=subprocess.PIPE, text=True)
-    duration, gaps, end = 0., 0, None
-    for line in result.stdout.splitlines():
-        try:
-            start, length = map(float, line.split(',')[:2])
-        except ValueError:
-            continue
-        if end is not None and start-end > .0401:
-            gaps += 1
-        duration += length
-        end = start + length
-    return duration, gaps
+    try:
+        duration, jumps = timeline(packets(path))
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return 0., 0
+    return duration/1000, sum(jump > 40 for _, _, jump in jumps)
 
 
 def audit(root=ROOT):
