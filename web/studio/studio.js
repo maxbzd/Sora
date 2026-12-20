@@ -113,6 +113,34 @@ $('#full').onclick=async()=>{
 document.onfullscreenchange=()=>$('#full').title=document.fullscreenElement?'Свернуть':'На весь экран'
 function ramp(p,v,t=.23){p.cancelScheduledValues(ctx.currentTime);p.setTargetAtTime(v,ctx.currentTime,t)}
 const cache=new Map()
+// Confirmed discontinuities in the original 48 kHz Anxiety Relief take.
+// Only smooth ±3 ms around each impulse. Skip a replacement file or a
+// differently aligned MP3 decode when the impulse is absent.
+const reliefClicks=[4.810771,6.911021,8.999,10.779417,11.071021,16.270958,17.231167,23.930917]
+function repairRelief(b){
+ const sr=b.sampleRate,r=Math.round(.003*sr),k=Math.round(.001*sr)
+ const channels=Array.from({length:b.numberOfChannels},(_,c)=>b.getChannelData(c))
+ const kernel=Float64Array.from({length:2*k+1},(_,i)=>Math.exp(-.5*((i-k)/(.00028*sr))**2))
+ const sum=kernel.reduce((a,v)=>a+v,0)
+ for(const t of reliefClicks){
+  const n=Math.round(t*sr)
+  if(n-r-k<0||n+r+k>=b.length)continue
+  let peak=0
+  for(const x of channels){
+   for(let i=n-k;i<=n+k;i++)peak=Math.max(peak,Math.abs(2*x[i]-x[i-1]-x[i+1]))
+  }
+  if(peak<.002*(48000/sr)**2)continue
+  for(const x of channels){
+   const original=x.slice(n-r-k,n+r+k+1)
+   for(let i=0;i<=2*r;i++){
+    let smooth=0
+    for(let j=0;j<kernel.length;j++)smooth+=original[i+j]*kernel[j]
+    const w=.5+.5*Math.cos(Math.PI*Math.max(0,Math.abs(i-r)-k)/(r-k))
+    x[n-r+i]+=w*(smooth/sum-original[i+k])
+   }
+  }
+ }
+}
 async function sample(t,loop=true){
  const key=t.file+(loop?'loop':'raw')
  if(cache.has(key))return cache.get(key)
@@ -126,6 +154,7 @@ async function sample(t,loop=true){
    const pcm=b.getChannelData(ch)
    for(let i=0;i<pcm.length;i++)pcm[i]*=trim
   }
+  if(t.file==='Anxiety-Relief-01.mp3')repairRelief(b)
   if(!loop)return b
   // Equal-power overlap, baked into both channels. Native loops survive throttled tabs.
   const sr=b.sampleRate,k=Math.floor(Math.min(2.8,b.duration*.19)*sr)

@@ -4,15 +4,20 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--mute-audio','--disable-gpu'])
     p=b.new_page()
-    p.goto('http://localhost:3000/studio/?engine=6')
+    p.goto('http://localhost:3000/studio/')
     p.evaluate('ctx=new OfflineAudioContext(2,48000,48000)')
     improved=0
     for index in range(16,33):
         before,after=p.evaluate('''async i=>{
           const raw=await sample(groups[i].takes[0],false)
           const sr=raw.sampleRate, k=Math.round(sr*(i===16?3.6:i===17?4:2.1))
+          const unit={serial:revision,sources:[],bus:ctx.createGain()}
+          await sessionSound(unit,{i,t:groups[i].takes[0]})
+          const active=unit.sources[0]
           return [false,true].map(adjust=>{
             const {data,loopStart}=sustain(raw,i,adjust)
+            if(adjust&&(!active.loop||active.loopStart!==loopStart||active.buffer.length!==data.length))
+              throw Error('Player is using different boundaries')
             const start=Math.round(loopStart*sr)-k
             const end=data.length
             if(start+k>=end-k)throw Error('short')

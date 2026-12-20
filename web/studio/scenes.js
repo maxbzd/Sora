@@ -200,7 +200,7 @@ function sustain(raw,i,adjust=false){
 async function sessionSound(u,item){
  const raw=await sample(item.t,false)
  if(u.serial!==revision)return
- const {data,loopStart}=sustain(raw,item.i,experiment)
+ const {data,loopStart}=sustain(raw,item.i,true)
  const src=ctx.createBufferSource()
  src.buffer=data;src.loop=true;src.loopStart=loopStart;src.loopEnd=data.duration
  src.connect(u.bus);u.sources.push(src);src.start()
