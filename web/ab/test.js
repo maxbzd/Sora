@@ -3,9 +3,24 @@ const $=id=>document.getElementById(id)
 const cards=[...document.querySelectorAll('.card')]
 const seek=$('seek'),volume=$('volume'),dialog=document.querySelector('dialog')
 const review=document.currentScript?.dataset.review==='6'
-const duration=30, compareFrom=17
-const key=review?'sona.review.v6.1':'sona.blind.focus.continuation.1', letters=['A','B','Не различаю']
+const total=Number(document.currentScript?.dataset.rounds)||3
+const extended=total===12
+const duration=30, compareFrom=extended?14:17
+const key=extended?'sona.review.extended.1':review?'sona.review.v6.1':'sona.blind.focus.continuation.1', letters=['A','B','Не различаю']
+function shuffled(values){
+ const bits=crypto.getRandomValues(new Uint32Array(values.length))
+ for(let i=values.length-1;i>0;i--){
+  const j=Math.floor(bits[i]/4294967296*(i+1))
+  ;[values[i],values[j]]=[values[j],values[i]]
+ }
+ return values
+}
 function fresh(){
+ if(extended)return {
+  order:shuffled(Array.from({length:total},(_,i)=>i%2)),
+  pairs:shuffled(Array.from({length:total},(_,i)=>i)),
+  answers:[],revealed:false
+ }
  const bits=crypto.getRandomValues(new Uint8Array(3))
  const order=Array.from(bits,b=>b&1)
  if(review&&order.every(x=>x===order[0]))order[bits[2]%3]^=1
@@ -14,15 +29,24 @@ function fresh(){
 function restore(){
  try{
   const saved=JSON.parse(localStorage.getItem(key))
-  if(saved.order.length===3&&saved.order.every(x=>[0,1].includes(x))&&
-     saved.answers.length<=3&&saved.answers.every(x=>[0,1,2].includes(x)))return saved
+  if(!Array.isArray(saved?.order)||!Array.isArray(saved.answers)||
+     saved.order.length!==total||!saved.order.every(x=>[0,1].includes(x))||
+     saved.answers.length>total||!saved.answers.every(x=>[0,1,2].includes(x)))return fresh()
+  if(extended&&(!Array.isArray(saved.pairs)||saved.pairs.length!==total||
+     new Set(saved.pairs).size!==total||saved.pairs.some(i=>!Number.isInteger(i)||i<0||i>=total)||
+     saved.order.filter(Boolean).length!==total/2))return fresh()
+  saved.revealed=saved.revealed===true&&saved.answers.length===total
+  return saved
  }catch{}
  return fresh()
 }
 let run=restore(),round,selected,heard,position,anchor,sources,ctx,master,request
 let token=0,waiting=false,lastVolume=75,audibleSince=0
+let comparing=false
 function save(){
- try{localStorage.setItem(key,JSON.stringify(run))}catch{}
+ try{localStorage.setItem(key,JSON.stringify(run))}catch{
+  if(extended)$('saving').textContent='Сохранение недоступно. Не закрывай вкладку до конца теста.'
+ }
 }
 const label=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 function paint(input){input.style.setProperty('--pct',input.value/input.max*100+'%')}
@@ -33,6 +57,10 @@ function updateTime(t){
  paint(seek)
 }
 function refresh(){
+ if(extended){
+  $('both').textContent=comparing?'Остановить сравнение':'Слушать A и B подряд'
+  $('both').setAttribute('aria-pressed',comparing)
+ }
  cards.forEach((card,i)=>{
   const active=i===selected&&!!sources
   card.setAttribute('aria-pressed',active)
@@ -45,6 +73,7 @@ function level(){
  paint(volume)
  const value=Number(volume.value)
  if(value)lastVolume=value
+ if(extended&&ctx)audibleSince=ctx.currentTime
  if(master)master.gain.setTargetAtTime(value/100,ctx.currentTime,.012)
  $('soundBtn').setAttribute('aria-label',value?'Выключить звук':'Включить звук')
  $('soundBtn').querySelector('use').setAttribute('href',value?'#sound':'#mute')
@@ -64,6 +93,7 @@ function ramp(gain,value){
 }
 function clock(){return sources?Math.max(position,Math.min(duration,ctx.currentTime-anchor)):position}
 function stop(){
+ comparing=false
  ++token
  waiting=false
  position=clock()
@@ -78,7 +108,7 @@ function stop(){
 function download(){
  const controller=new AbortController()
  const files=[0,1].map(async i=>{
-  const index=2*round+(i^run.order[round])
+  const index=2*(extended?run.pairs[round]:round)+(i^run.order[round])
   const res=await fetch(index+'.flac?v=continuation1',{signal:controller.signal})
   if(!res.ok)throw Error('audio')
   return res.arrayBuffer()
@@ -100,11 +130,12 @@ function start(buffers){
   node.start(at,position)
   return {node,gain}
  })
- sources[0].node.onended=()=>{sources=null;position=duration;updateTime(duration);refresh()}
+ sources[0].node.onended=()=>{comparing=false;sources=null;position=duration;updateTime(duration);refresh()}
  waiting=false
  refresh()
 }
-async function toggle(i){
+async function toggle(i,auto=false){
+ if(!auto)comparing=false
  $('notice').textContent=''
  if((sources||waiting)&&i===selected){stop();return}
  selected=i
@@ -121,7 +152,10 @@ async function toggle(i){
  refresh()
  try{
   if(!ctx){
-   ctx=new AudioContext({latencyHint:'interactive'})
+   // Keep the common lead-in bit-identical at the source rate. Some
+   // devices only support their native context sample rate.
+   if(extended)try{ctx=new AudioContext({latencyHint:'interactive',sampleRate:48000})}catch{}
+   ctx??=new AudioContext({latencyHint:'interactive'})
    master=ctx.createGain()
    master.gain.value=volume.value/100
    master.connect(ctx.destination)
@@ -144,6 +178,35 @@ async function toggle(i){
  }
 }
 cards.forEach((card,i)=>card.onclick=()=>toggle(i))
+function playTransition(i,auto=false){
+ stop()
+ position=5
+ updateTime(position)
+ comparing=auto
+ toggle(i,auto)
+}
+if(extended){
+ $('both').onclick=()=>comparing?stop():playTransition(0,true)
+ $('jump').onclick=()=>playTransition(selected)
+ $('undo').onclick=()=>{
+  if(!run.answers.length||run.revealed)return
+  stop()
+  request?.controller.abort()
+  run.answers.pop()
+  save();screen()
+ }
+ $('export').onclick=()=>{
+  if(!run.revealed||run.answers.length!==total)return
+  const answers=run.answers.map((v,k)=>[k+1,run.pairs[k]+1,letters[v],letters[run.order[k]],
+      v===2?'tie':v===run.order[k]?'v5':'v6'])
+  const csv=[['round','pair_id','answer','v5_side','preference'],...answers].map(r=>r.join(';')).join('\r\n')
+  const link=document.createElement('a')
+  link.download='Sona-Focus-12.csv'
+  link.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}))
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+ }
+}
 let resumeSeek=false
 seek.oninput=()=>{
  if(sources||waiting){resumeSeek=true;stop()}
@@ -157,7 +220,7 @@ $('restart').onclick=()=>{
  if(play)toggle(selected)
 }
 document.addEventListener('keydown',e=>{
- if(dialog.open||round>=3||e.altKey||e.metaKey||e.ctrlKey||e.repeat)return
+ if(dialog.open||round>=total||e.altKey||e.metaKey||e.ctrlKey||e.repeat)return
  if(e.code==='KeyA'||e.code==='KeyB')toggle(+(e.code==='KeyB'))
  if(e.code==='Space'&&(!e.target.closest('button,input')||e.target.closest('.card'))){
   e.preventDefault();toggle(selected)
@@ -165,9 +228,9 @@ document.addEventListener('keydown',e=>{
 })
 function screen(){
  round=run.answers.length
- $('stage').hidden=round===3
- $('finish').hidden=round!==3
- if(round===3){
+ $('stage').hidden=round===total
+ $('finish').hidden=round!==total
+ if(round===total){
   const score=run.answers.filter((v,i)=>v===run.order[i]).length
   $('summary').textContent=run.revealed?'Угадано '+score+' из 3':'Ответы сохранены'
   $('description').textContent=run.revealed?'Здесь ты сравнивал продолжения трёх фрагментов. По результату нельзя судить о влиянии на концентрацию.':'Посмотри свои ответы. Правильные варианты пока скрыты.'
@@ -175,9 +238,10 @@ function screen(){
    const tied=run.answers.filter(x=>x===2).length
    $('summary').textContent=run.revealed?'Твой выбор':'Ответы сохранены'
    $('description').textContent=run.revealed?
-    'Версия 5 — '+score+' · Версия 6 — '+(3-score-tied)+' · Без разницы — '+tied:
+    'Версия 5 — '+score+' · Версия 6 — '+(total-score-tied)+' · Без разницы — '+tied:
     'Здесь нет правильных ответов. Можно открыть версии или оставить выбор скрытым.'
   }
+  if(extended)$('export').hidden=!run.revealed
   $('reveal').hidden=run.revealed
   $('results').replaceChildren(...run.answers.map((choice,i)=>{
    const row=document.createElement('div')
@@ -193,7 +257,8 @@ function screen(){
   return
  }
  $('notice').textContent=''
- $('round').textContent='Пара '+(round+1)+' из 3'
+ $('round').textContent='Пара '+(round+1)+' из '+total
+ if(extended)$('undo').hidden=round===0
  Array.from($('progress').children).forEach((b,i)=>b.classList.toggle('on',i<=round))
  heard=[false,false];position=0;selected=0;resumeSeek=false
  updateTime(0);refresh()
@@ -201,7 +266,7 @@ function screen(){
 }
 for(const answer of document.querySelectorAll('[data-guess]'))answer.onclick=()=>{
  if(!heard.every(Boolean)){
-  $('notice').textContent='Сначала послушай оба продолжения со звуком после 0:17.'
+  $('notice').textContent='Сначала послушай оба продолжения со звуком после '+label(compareFrom)+'.'
   return
  }
  stop()
@@ -248,7 +313,14 @@ function tick(now){
  if(sources&&now-last>48){
   const t=clock()
   updateTime(t)
-  if(t>compareFrom+.5&&ctx.currentTime>audibleSince+.5&&+volume.value&&ctx.state==='running')heard[selected]=true
+  if(!heard[selected]&&t>compareFrom+.5&&ctx.currentTime>audibleSince+.5&&+volume.value&&ctx.state==='running'){
+   heard[selected]=true
+   if(heard.every(Boolean))$('notice').textContent=''
+  }
+  if(comparing&&t>=22){
+   if(selected===0)playTransition(1,true)
+   else stop()
+  }
   if(!reduced.matches)canvases.forEach((c,i)=>draw(c,i,i===selected?t*.42:0))
   last=now
  }

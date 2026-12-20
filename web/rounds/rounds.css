@@ -1,0 +1,28 @@
+main{margin-top:clamp(8px,2.6vh,36px)}
+.meta{margin-top:clamp(18px,3vh,36px)}
+#progress b{width:clamp(9px,1.6vw,21px)}
+#progress b:nth-child(4n+5){margin-left:4px}
+.card{height:clamp(205px,31vh,315px)}
+.compare,#hint{display:flex;align-items:center;justify-content:center;gap:16px}
+.compare{margin:0 auto 20px}
+.compare button{font-size:14px;font-weight:700;border:1px solid #c9c9c1;border-radius:28px;min-height:42px;padding:0 20px}
+.compare button[aria-pressed=true]{color:white;background:#41433e}
+#undo{font-weight:800;white-space:nowrap;color:#33352f;min-height:32px}
+#finish{margin-top:5vh}
+.endbuttons{margin:26px auto 8px}
+#results{margin-top:20px}
+.result{padding-block:11px;display:grid;grid-template-columns:repeat(3,1fr)}
+.result span:first-child{text-align:left}
+.result span:last-child{text-align:right}
+@media(max-width:640px){
+ .compare{gap:8px;margin-bottom:15px}
+ .compare button{font-size:13px;padding:0 12px;line-height:1.25}
+ .card{height:clamp(178px,27svh,248px)}
+ #progress{gap:3px}
+ #hint{gap:10px}
+ #hint span{max-width:265px}
+ #finish .endbuttons{gap:8px}
+ .endbuttons button{padding:0 16px;min-height:45px;font-size:14px}
+}
+@media(max-width:355px){.compare button{padding:0 8px}#progress b{width:7px}}
+@media(max-height:790px) and (min-width:641px){header{padding-block:14px}main{margin-top:5px}h1{font-size:46px}.compare{margin-bottom:12px}.transport{height:51px}}
