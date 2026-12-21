@@ -31,9 +31,12 @@ print('Stereo level, peak, transient and silence flags passed')
 from health import summarize
 assert summarize([]) is None
 recent = summarize([(0,60),(150,60),(200,60),(260,60)])
-assert recent == dict(audio_ms=240,gaps=1,missing_ms=90,overlap_ms=10,worst_ms=90)
+assert recent == dict(audio_ms=240,longest_guarded_ms=0,gaps=1,missing_ms=90,overlap_ms=10,worst_ms=90)
 assert summarize([(0,60),(66000,60),(66060,60)])['gaps']==0
-print('Recent-window signed gap accounting passed')
+assert summarize([(0,20000),(20010,18000),(38000,23000)])['longest_guarded_ms']==21000
+assert summarize([(0,7000),(7001,13000)])['longest_guarded_ms']==18000
+assert summarize([(0,60000),(61000,10000)],window=10000)['longest_guarded_ms']==8000
+print('Recent-window signed gaps and longest guarded interval passed')
 
 from coverage_report import check_log, timing
 log = ['100 01 0 0 15 4000 0', '104 02 0 0 4 8000 4000', '105 01 1 15 3 8100 4000']

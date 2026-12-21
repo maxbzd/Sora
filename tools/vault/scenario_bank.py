@@ -16,6 +16,7 @@ EDITS = {
     16: {1: [(182.08,210.68)],
          2: [(321.1,349.94),(351.94,381.8),(394.84,421.88),(463.84,497.84)],
          3: [(712.0,746.0)]},
+    17: {1: [(318.94,341.6),(345.7,380.54),(398.02,416.72),(485.26,510.98),(869.76,895.4)]},
     18: {2: [(45.1,79.1)],
          3: [(195.94,229.94),(332.8,366.8)],
          4: [(88.42,122.42),(842.62,876.62)],
@@ -41,8 +42,17 @@ EDITS = {
     30: {1: [(549.1,583.94),(796.6,831.5)],
          2: [(47.92,95.92),(732.34,779.96),(852.64,898.64)],
          3: [(507.4,555.4),(626.98,674.98),(738.76,776.84)]},
+    31: {1: [(163.9,184.88),(326.86,345.26),(357.58,378.98),(380.98,404.24),
+             (542.8,573.02),(643.66,662.48),(664.48,690.14),(846.82,886.1)]},
     32: {1: [(155.86,181.64),(268.12,311.12),(320.26,338.66),(340.66,360.08),
              (454.9,474.92),(593.44,611.78),(742.36,767.84),(803.8,846.8)]}
+}
+
+
+# Retakes share the scenario number, but the cuts belong to one capture only.
+RETAKES = {
+    17: '1797852752120-17',
+    31: '1797851022099-31',
 }
 
 
@@ -50,12 +60,14 @@ def build(folder, output):
     index = int(folder.name.split('-')[-1])
     if folder.resolve().parent != ROOT.resolve() or index not in EDITS:
         raise ValueError('Expected a reviewed scenario in the local collection')
+    if index in RETAKES and folder.resolve().name != RETAKES[index]:
+        raise ValueError('Edit points belong to another capture')
     target = output/str(index)
     target.mkdir(parents=True,exist_ok=True)
     entries = []
     for part,ranges in EDITS[index].items():
         file = folder/f'{part:02d}.webm'
-        minimum = 18000 if index in (27,28,32) else 26000
+        minimum = 18000 if index in (17,27,28,31,32) else 26000
         if any(round((b-a)*1000)<minimum for a,b in ranges):
             raise ValueError('Too short for the scheduled crossfade')
         for cut in excerpts(file,ranges,minimum=minimum):

@@ -4,7 +4,7 @@ import json
 import subprocess
 
 from collector import ROOT, BY_ID, state, target
-from gaps import timeline
+from gaps import spans, timeline
 from status import cluster
 
 
@@ -15,7 +15,8 @@ def summarize(rows, window=60000):
     edge = rows[-1][0]+rows[-1][1]-window
     recent = [(t,d) for t,d in rows if t>=edge]
     duration,jumps = timeline(recent)
-    return dict(audio_ms=duration, gaps=sum(j>40 for _,_,j in jumps),
+    longest = max((b-a for a,b in spans(duration,jumps,minimum=1)), default=0)
+    return dict(audio_ms=duration, longest_guarded_ms=longest, gaps=sum(j>40 for _,_,j in jumps),
                 missing_ms=sum(max(0,j) for _,_,j in jumps),
                 overlap_ms=sum(max(0,-j) for _,_,j in jumps),
                 worst_ms=max((abs(j) for _,_,j in jumps),default=0))
@@ -58,6 +59,7 @@ def report(root=ROOT):
                          age=entry['age'],recent=current))
     # Do not add load until the current pair is finished, even in a quiet minute.
     warning=any(not r['recent'] or r['recent']['audio_ms']<50000 or
+                r['recent']['longest_guarded_ms']<18000 or
                 r['recent']['worst_ms']>40 or r['recent']['missing_ms']>100 or
                 r['recent']['overlap_ms']>100 for r in live)
     budget=status['free']-status['reserve']-remaining*18400

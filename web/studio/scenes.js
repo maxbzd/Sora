@@ -202,6 +202,8 @@ function sustain(raw,i,adjust=false,continuation=false){
 const scenePreview=new URLSearchParams(location.search).get('scenarios')==='1'
 const sceneBanks={
  16:{seconds:[28.6,28.84,29.86,27.04,34,34],gain:.505,first:60},
+ 17:{seconds:[22.66,34.84,18.7,25.72,25.64],gain:.91,first:42,fade:5,middle:[1,2,3,0],
+     pulse:[.165,.39,.215,.335,.125]},
  18:{seconds:[34,34,34,34,34,34,34,34],gain:.8,first:14},
  19:{seconds:[37,30.52,53.74,44.98,33.64],gain:.897,first:16,middle:[2,3,1]},
  20:{seconds:[34,27.82,28.24,34,34,34],gain:.58,first:6},
@@ -215,6 +217,7 @@ const sceneBanks={
  28:{seconds:[19.96,19.48,18.34,21.52,19.78,26.14,43],gain:.69,first:6,fade:5},
  29:{seconds:[35.14,34.84,48,37.12,46,48,48,48,35.14],gain:.62,first:12,outro:[7,8]},
  30:{seconds:[34.84,34.9,48,47.62,46,48,48,38.08],gain:.5,first:10},
+ 31:{seconds:[20.98,18.4,21.4,23.26,30.22,18.82,25.66,39.28],gain:.53,first:5,fade:5},
  32:{seconds:[25.78,43,18.4,19.42,20.02,18.34,25.48,43],gain:.46,first:6,fade:5}
 }
 if(scenePreview)window.addEventListener('load',()=>{
@@ -226,9 +229,16 @@ if(scenePreview)window.addEventListener('load',()=>{
 // the fade plus three seconds for the native loop seam and trim.
 // Short takes need a shorter fade so the incoming and outgoing fades stay apart.
 function scenePlan(id,seconds,random=Math.random){
- const {first,fade=8,seconds:durations,outro=[durations.length-1],middle=
+ const {first,fade=8,pulse,seconds:durations,outro=[durations.length-1],middle=
   Array.from({length:outro[0]-1},(_,i)=>i+1)}=sceneBanks[id]
- const advance=index=>durations[index]-fade-3
+ // The percussion in Attention Boost repeats on a 150 ms grid. Align
+ // its measured accents without resampling or moving the audio inside a take.
+ const advance=index=>{
+  const maximum=durations[index]-fade-3
+  if(!pulse)return maximum
+  const delta=pulse[index]-pulse[(index+1)%(pulse.length-1)]
+  return Math.floor((maximum-delta)/.6)*.6+delta
+ }
  const route=[]
  let at=Math.min(first,seconds-36)
  function add(index){
@@ -243,7 +253,7 @@ function scenePlan(id,seconds,random=Math.random){
   ending.slice(0,-1).reduce((total,index)=>total+advance(index),0)
  let pass=0
  while(at<release){
-  const shift=pass++===0?0:Math.floor(random()*middle.length)
+  const shift=(pulse||pass++===0)?0:Math.floor(random()*middle.length)
   const cycle=middle.slice(shift).concat(middle.slice(0,shift))
   if(cycle[0]===route.at(-1).index)cycle.push(cycle.shift())
   for(const index of cycle){
@@ -254,9 +264,17 @@ function scenePlan(id,seconds,random=Math.random){
  for(const index of ending)add(index)
  // Work backwards to keep adjacent fades apart and avoid starting
  // another sound during the final volume ramp.
- route.at(-1).at=Math.min(seconds-fade-10,route.at(-1).at)
- for(let i=route.length-2;i>=0;i--){
-  route[i].at=Math.min(route[i].at,route[i+1].at-10)
+ let latest=seconds-fade-10
+ const origin=route[0].at+(pulse?.[0]??0)
+ for(let i=route.length-1;i>=0;i--){
+  const part=route[i]
+  part.at=Math.min(part.at,latest)
+  // A shortened ending can also move the preceding fade. Keep both on grid.
+  if(pulse){
+   const grid=origin-pulse[part.index]
+   part.at=grid+Math.floor((part.at-grid+1e-8)/.15)*.15
+  }
+  latest=part.at-10
  }
  return route
 }

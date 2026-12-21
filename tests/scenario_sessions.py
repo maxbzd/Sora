@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     p.on('pageerror',lambda err:errors.append(str(err)))
     p.goto(base)
     ids=p.evaluate("Object.keys(sceneBanks).map(Number)")
-    assert set(ids)==set(range(16,33))-{17,31}
+    assert set(ids)==set(range(16,33))
     print(p.evaluate("""()=>{
       let checked=0
       for(const id of Object.keys(sceneBanks))for(let min=1;min<=120;min++)for(const pick of [0,.37,.999]){
@@ -24,6 +24,8 @@ with sync_playwright() as pw:
         if(route[0].at<4||route[0].index!==0||route.at(-1).index!==spec.seconds.length-1||
            route.at(-1).at>seconds-(spec.fade??8)-10||route.at(-1).at+spec.seconds.at(-1)<seconds+2.5)
           throw Error('Bad ending '+id+' '+min)
+        if(Number(id)===17&&route.slice(0,-1).some((part,j)=>part.index!==j%4))
+          throw Error('Attention Boost order changed '+min)
         if(spec.outro&&min>=2){
           const expected=spec.outro.join()
           if(route.slice(-spec.outro.length).map(r=>r.index).join()!==expected||
@@ -32,6 +34,10 @@ with sync_playwright() as pw:
         }
         for(let j=1;j<route.length;j++){
           const a=route[j-1],z=route[j]
+          if(spec.pulse){
+            const ticks=(z.at+spec.pulse[z.index]-a.at-spec.pulse[a.index])/.15
+            if(Math.abs(ticks-Math.round(ticks))>1e-6)throw Error('Off beat '+id+' '+min)
+          }
           if(a.index===z.index||z.at-a.at<10||z.at-a.at>spec.seconds[a.index]-(spec.fade??8)-2.99)
             throw Error('Invalid transition '+id+' '+min)
         }
