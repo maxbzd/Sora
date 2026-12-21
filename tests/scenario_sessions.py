@@ -14,14 +14,22 @@ with sync_playwright() as pw:
     errors=[]
     p.on('pageerror',lambda err:errors.append(str(err)))
     p.goto(base)
+    ids=p.evaluate("Object.keys(sceneBanks).map(Number)")
+    assert len(ids)==12
     print(p.evaluate("""()=>{
       let checked=0
-      for(const id of [19,29,30])for(let min=1;min<=120;min++){
-        const seconds=60*min, route=scenePlan(id,seconds)
+      for(const id of Object.keys(sceneBanks))for(let min=1;min<=120;min++)for(const pick of [0,.37,.999]){
+        const seconds=60*min, route=scenePlan(id,seconds,()=>pick)
         const spec=sceneBanks[id]
-        if(route[0].index!==0||route.at(-1).index!==spec.seconds.length-1||
-           route.at(-1).at>seconds-18||route.at(-1).at+spec.seconds.at(-1)<seconds-3)
+        if(route[0].at<4||route[0].index!==0||route.at(-1).index!==spec.seconds.length-1||
+           route.at(-1).at>seconds-18||route.at(-1).at+spec.seconds.at(-1)<seconds+2.5)
           throw Error('Bad ending '+id+' '+min)
+        if(spec.outro&&min>=2){
+          const expected=spec.outro.join()
+          if(route.slice(-spec.outro.length).map(r=>r.index).join()!==expected||
+             route.slice(0,-spec.outro.length).some(r=>spec.outro.includes(r.index)))
+            throw Error('Misplaced release '+id+' '+min)
+        }
         for(let j=1;j<route.length;j++){
           const a=route[j-1],z=route[j]
           if(a.index===z.index||z.at-a.at<10||z.at-a.at>spec.seconds[a.index]-8.9)
@@ -31,7 +39,7 @@ with sync_playwright() as pw:
       }
       return checked
     }"""),'plans checked',flush=True)
-    for i in (19,29,30):
+    for i in ids:
         p.goto(base+'&scenario='+str(i))
         p.wait_for_selector('#duration')
         p.click('.primary')
@@ -53,7 +61,7 @@ with sync_playwright() as pw:
     p.unroute('**/scenario-bank/**')
     p.wait_for_function('!unit.sceneFallback&&unit.sources.length===3')
     print('recovered from interrupted fetch',flush=True)
-    for i in (19,29,30):
+    for i in ids:
         p.goto(base)
         p.evaluate("v=>window.checkClips=v",bool(os.getenv("SONA_CHECK_CLIPS")))
         result=p.evaluate("""async i=>{
@@ -93,6 +101,18 @@ with sync_playwright() as pw:
           let peak=0,quiet=1,worst=0
           for(let ch=0;ch<2;ch++){
             const x=out.getChannelData(ch)
+            // At 84.74000000000001 s the source and gain curve used to
+            // round to different frames. Check both ends of every overlap.
+            for(const {at} of u.route)for(const time of [at,at+8]){
+              const n=Math.round(time*sr)
+              let edge=0,nearby=0
+              for(let j=n-96;j<=n+96;j++){
+                const d=Math.abs(x[j-1]+x[j+1]-2*x[j])
+                if(Math.abs(j-n)<=2)edge=Math.max(edge,d)
+                else nearby=Math.max(nearby,d)
+              }
+              if(edge>Math.max(.003,nearby*5))throw Error('Click '+i+' at '+time)
+            }
             let sum=0
             for(let n=0;n<x.length;n++){
               peak=Math.max(peak,Math.abs(x[n]))

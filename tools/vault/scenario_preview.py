@@ -27,13 +27,13 @@ def decode(file, seconds):
     return np.frombuffer(raw,'<f4').reshape(-1,2)
 
 
-def excerpts(file, ranges):
+def excerpts(file, ranges, *, minimum=30000):
     receipt = json.loads(file.with_suffix('.drive.json').read_text())
     with file.open('rb') as source:
         digest = hashlib.file_digest(source,'sha256').hexdigest()
     if receipt['size'] != file.stat().st_size or receipt['sha256_checksum'] != digest:
         raise ValueError('Unverified capture')
-    safe = list(spans(*timeline(packets(file,strict=True))))
+    safe = list(spans(*timeline(packets(file,strict=True)),minimum=minimum))
     last = 0
     for start,end in ranges:
         if not last <= start < end or not any(a <= round(start*1000) and round(end*1000) <= b
@@ -98,7 +98,8 @@ def render(clips, seconds, overlap=8):
 def repair_intro(pcm):
     # Use the same positions and localized smoothing as the browser.
     js = Path('web/studio/studio.js').read_text()
-    times = json.loads(js.split('const reliefClicks=',1)[1].splitlines()[0])
+    edits, _ = json.JSONDecoder().raw_decode(js.split('const scenarioClicks=',1)[1])
+    times = edits['Anxiety-Relief-01.mp3']
     r,k = round(.003*SR),round(.001*SR)
     kernel = np.exp(-.5*(np.arange(-k,k+1)/(.00028*SR))**2)
     kernel /= kernel.sum()

@@ -201,8 +201,17 @@ function sustain(raw,i,adjust=false,continuation=false){
 // The public player and standalone export keep their existing native loops.
 const scenePreview=new URLSearchParams(location.search).get('scenarios')==='1'
 const sceneBanks={
- 19:{seconds:[37,30.52,53.74,44.98,33.64],gain:.897,first:16},
- 29:{seconds:[35.14,34.84,48,37.12,46,48,48,48,35.14],gain:.62,first:12},
+ 16:{seconds:[28.6,28.84,29.86,27.04,34,34],gain:.505,first:60},
+ 18:{seconds:[34,34,34,34,34,34,34,34],gain:.8,first:14},
+ 19:{seconds:[37,30.52,53.74,44.98,33.64],gain:.897,first:16,middle:[2,3,1]},
+ 20:{seconds:[34,27.82,28.24,34,34,34],gain:.58,first:6},
+ 21:{seconds:[34,34,34,34,34,34],gain:.92,first:6},
+ 22:{seconds:[34,29.98,26.86,34,34],gain:.84,first:6},
+ 23:{seconds:[34,34,33.76,34,32.38,34,34],gain:.55,first:6},
+ 24:{seconds:[28.84,34,34,34,32.5],gain:.64,first:4,middle:[1,3],outro:[2,4]},
+ 25:{seconds:[34,28.96,34,34,34,32.5,34,34],gain:.64,first:4},
+ 26:{seconds:[31.36,32.86,34,34,27.1],gain:.56,first:5},
+ 29:{seconds:[35.14,34.84,48,37.12,46,48,48,48,35.14],gain:.62,first:12,outro:[7,8]},
  30:{seconds:[34.84,34.9,48,47.62,46,48,48,38.08],gain:.5,first:10}
 }
 if(scenePreview)window.addEventListener('load',()=>{
@@ -210,30 +219,40 @@ if(scenePreview)window.addEventListener('load',()=>{
  if(sceneBanks[id]&&!playing)configure(id)
 },{once:true})
 
-// Keep the last take for the release. Visit each interior take once per pass,
-// varying the starting point on later passes without repeating a neighbour.
+// Keep the quietest takes together at the end of the session. Reserve
+// eight seconds for each fade and three for the native loop seam and trim.
 function scenePlan(id,seconds,random=Math.random){
- const {first,seconds:durations}=sceneBanks[id],last=durations.length-1
- const route=[],middle=Array.from({length:last-1},(_,i)=>i+1)
- let at=first
+ const {first,seconds:durations,outro=[durations.length-1],middle=
+  Array.from({length:outro[0]-1},(_,i)=>i+1)}=sceneBanks[id]
+ const route=[]
+ let at=Math.min(first,seconds-36)
  function add(index){
   route.push({index,at})
   at+=durations[index]-11
  }
  add(0)
+ // Short sessions can fit only the final take of a two-part ending.
+ const ending=outro.slice()
+ while(ending.length>1&&seconds-18-(durations[ending[0]]-11)<first+10)ending.shift()
+ const release=seconds-durations.at(-1)+3-
+  ending.slice(0,-1).reduce((total,index)=>total+durations[index]-11,0)
  let pass=0
- while(at<seconds-durations[last]+1){
-  const shift=pass++===0?0:1+Math.floor(random()*(middle.length-1))
+ while(at<release){
+  const shift=pass++===0?0:Math.floor(random()*middle.length)
   const cycle=middle.slice(shift).concat(middle.slice(0,shift))
   if(cycle[0]===route.at(-1).index)cycle.push(cycle.shift())
   for(const index of cycle){
-   if(at>=seconds-durations[last]+1)break
+   if(at>=release)break
    add(index)
   }
  }
- // End on the natural closing texture. Avoid introducing a new note during fade-out.
- const close=Math.min(seconds-18,at)
- if(close-route.at(-1).at>=10)route.push({index:last,at:close})
+ for(const index of ending)add(index)
+ // Work backwards to keep adjacent fades apart and avoid starting
+ // another sound during the final volume ramp.
+ route.at(-1).at=Math.min(seconds-18,route.at(-1).at)
+ for(let i=route.length-2;i>=0;i--){
+  route[i].at=Math.min(route[i].at,route[i+1].at-10)
+ }
  return route
 }
 
@@ -282,6 +301,9 @@ function followScene(u,id,current,step,retry=true){
   // instead of scheduling a burst of overlapping catch-up fades.
   u.sceneFallback=null
   const next=sceneVoice(u,buffer)
+  // A source can start one sample before its gain curve when the scheduled
+  // time falls between frames. Never leak the first sample at unity gain.
+  next.level.gain.value=0
   const a=new Float32Array(257),b=new Float32Array(257)
   for(let i=0;i<=256;i++){
    a[i]=Math.cos(i*Math.PI/512)

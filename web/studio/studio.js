@@ -113,16 +113,28 @@ $('#full').onclick=async()=>{
 document.onfullscreenchange=()=>$('#full').title=document.fullscreenElement?'Свернуть':'На весь экран'
 function ramp(p,v,t=.23){p.cancelScheduledValues(ctx.currentTime);p.setTargetAtTime(v,ctx.currentTime,t)}
 const cache=new Map()
-// Confirmed discontinuities in the original 48 kHz Anxiety Relief take.
-// Only smooth ±3 ms around each impulse. Skip a replacement file or a
-// differently aligned MP3 decode when the impulse is absent.
-const reliefClicks=[4.810771,6.911021,8.999,10.779417,11.071021,16.270958,17.231167,23.930917]
-function repairRelief(b){
+// Reviewed impulses in the original MP3 decodes. Only touch ±3 ms and
+// require a sharp, isolated spike at the expected sample in this decode.
+const scenarioClicks={
+ "Deep-Work-01.mp3": [35.729292],
+ "Focus-Timer-01.mp3": [6.0905,10.211,12.07125],
+ "Anxiety-Relief-01.mp3": [4.810771,6.911021,8.999,10.779417,11.071021,16.270958,17.231167,23.930917],
+ "Arousal-01.mp3": [4.689104,12.620938],
+ "Baby-Sleep-01.mp3": [8.308833],
+ "Binaural-Beats-01.mp3": [0.108438,8.549146,20.580958,20.649104],
+ "Brain-Massage-01.mp3": [9.671375,9.706083],
+ "Chores-01.mp3": [0.139833],
+ "Create-01.mp3": [0.189917,0.381917,13.949729,15.970042],
+ "Self-Care-01.mp3": [0.109917,0.190146,0.350646,9.062104,11.938187],
+ "Read-01.mp3": [0.22825,8.231667],
+ "Wake-Up-01.mp3": [8.241604]
+}
+function repairScenario(b,spots){
  const sr=b.sampleRate,r=Math.round(.003*sr),k=Math.round(.001*sr)
  const channels=Array.from({length:b.numberOfChannels},(_,c)=>b.getChannelData(c))
  const kernel=Float64Array.from({length:2*k+1},(_,i)=>Math.exp(-.5*((i-k)/(.00028*sr))**2))
  const sum=kernel.reduce((a,v)=>a+v,0)
- for(const t of reliefClicks){
+ for(const t of spots){
   const n=Math.round(t*sr)
   if(n-r-k<0||n+r+k>=b.length)continue
   let peak=0
@@ -130,6 +142,15 @@ function repairRelief(b){
    for(let i=n-k;i<=n+k;i++)peak=Math.max(peak,Math.abs(2*x[i]-x[i-1]-x[i+1]))
   }
   if(peak<.002*(48000/sr)**2)continue
+  let nearby=0
+  const radius=Math.round(.02*sr)
+  if(n<radius+1||n+radius+1>=b.length)continue
+  for(const x of channels){
+   for(let i=n-radius;i<=n+radius;i++){
+    if(Math.abs(i-n)>r)nearby=Math.max(nearby,Math.abs(2*x[i]-x[i-1]-x[i+1]))
+   }
+  }
+  if(peak<12*nearby)continue
   for(const x of channels){
    const original=x.slice(n-r-k,n+r+k+1)
    for(let i=0;i<=2*r;i++){
@@ -154,7 +175,7 @@ async function sample(t,loop=true){
    const pcm=b.getChannelData(ch)
    for(let i=0;i<pcm.length;i++)pcm[i]*=trim
   }
-  if(t.file==='Anxiety-Relief-01.mp3')repairRelief(b)
+  if(Object.hasOwn(scenarioClicks,t.file))repairScenario(b,scenarioClicks[t.file])
   if(!loop)return b
   // Equal-power overlap, baked into both channels. Native loops survive throttled tabs.
   const sr=b.sampleRate,k=Math.floor(Math.min(2.8,b.duration*.19)*sr)
