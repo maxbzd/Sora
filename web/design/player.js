@@ -7,7 +7,7 @@
  const buttons=new Map()
  let active=-1
  function switchTo(i){
-  if(timed())return
+  if(timed()||sequences.active)return
   if(i!==mainIndex()||record&&!record.direct){
    room.clearAction()
    selectMode(i,false)
@@ -71,7 +71,7 @@
  new ResizeObserver(()=>{position(false);edges()}).observe(rail)
  let wheelSum=0,lastWheel=0,blockedUntil=0
  function wheel(e){
-  if(e.ctrlKey||dlg.open||shelf.open||timed()||document.body.classList.contains('cinema'))return
+  if(e.ctrlKey||dlg.open||shelf.open||timed()||sequences.active||document.body.classList.contains('cinema'))return
   if(Math.abs(e.deltaX)>Math.abs(e.deltaY)&&rail.scrollWidth>rail.clientWidth&&rail.contains(e.target))return
   e.preventDefault()
   const delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY
@@ -86,7 +86,9 @@
  }
  rail.addEventListener('wheel',wheel,{passive:false})
  const back=shelf.querySelector('.return')
+ sequences.init(sessions)
  function sessions(){
+  $('#sequences').hidden=false
   $('#collectionTitle').textContent='Сценарии'
   back.hidden=true
   back.onclick=null
@@ -164,6 +166,7 @@
  // A direct link for comparing all the scores in one section without starting audio.
  function scoreGallery(section){
   $('#collectionTitle').textContent=section.name
+  $('#sequences').hidden=true
   back.hidden=false
   back.onclick=()=>{sessions();picks.querySelector('.'+section.key+'Link')?.focus()}
   picks.innerHTML='<div class="scoreGallery '+section.key+'Gallery"></div>'
@@ -212,6 +215,7 @@
  function plan(i,returnTo=sessions){
   const editing=timed()&&record.i===i&&!finished
   $('#collectionTitle').textContent=editing?'Текущий сеанс':'Сценарии'
+  $('#sequences').hidden=true
   back.hidden=false
   const type=stageOf(i)
   const desc={work:'Плавный вход в работу и тихое завершение',sleep:'К концу сеанса звук станет тише',rest:'Мягкое начало и постепенное затихание',rise:'Громкость постепенно нарастает'}
@@ -286,6 +290,11 @@
   if(document.body.classList.contains('cinema'))document.getElementById('restore').click()
   if(dlg.open)room.close()
   resetIdle()
+  if(sequences.active){
+   if(!shelf.open)shelf.showModal()
+   sequences.status()
+   return
+  }
   sessions()
   shelf.showModal()
   shelf.scrollTop=0
@@ -305,7 +314,7 @@
   if(e.target===shelf&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))shelf.close()
  }
  function step(dir){
-  if(timed()||document.body.classList.contains('cinema'))return
+  if(timed()||sequences.active||document.body.classList.contains('cinema'))return
   const i=sequence.indexOf(mainIndex())
   const j=i<0?sequence[dir>0?0:sequence.length-1]:sequence[(i+dir+sequence.length)%sequence.length]
   switchTo(j)
@@ -350,7 +359,7 @@
   origin=null
  }
  space.onpointercancel=()=>origin=null
- window.sonaStage={...room,direction(from,to){
+ window.sonaStage={...room,continuity,sequences,direction(from,to){
   const a=sequence.indexOf(from),b=sequence.indexOf(to)
   if(a<0||b<0)return 0
   const delta=b-a
@@ -369,8 +378,12 @@
  syncRail(mainIndex())
  size()
  if(params.get('menu')==='scenarios')browseSounds()
+ if(params.get('menu')==='sequences'){
+  browseSounds()
+  if(!sequences.active)$('#sequences').click()
+ }
  const gallery=scenarioSections.find(group=>group.key&&group.key===params.get('menu'))
- if(gallery){browseSounds();scoreGallery(gallery)}
+ if(gallery&&!sequences.active){browseSounds();scoreGallery(gallery)}
 })()
 
 // Keep this independent of the automatic listening fade and the regular

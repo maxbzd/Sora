@@ -6,7 +6,7 @@ const miniPlayer=(()=>{
   if(!win||win.closed||!refs)return
   const {name,time,button}=refs
   name.textContent=titles[mainIndex()]
-  time.textContent=finished?'Сеанс завершён':limit?format(Math.ceil(room.left())):playing?'Играет':'На паузе'
+  time.textContent=sequences.done?'Последовательность завершена':finished?'Сеанс завершён':limit?format(Math.ceil(room.left())):playing?'Играет':'На паузе'
   button.title=$('#play').title
   button.innerHTML=room.icon(playing?'pause':'play')
  }

@@ -113,8 +113,11 @@ function resetClock(min,defer=false,elapsed=0){
  deadline=(ctx?.currentTime||0)+min*60-elapsed
  if(min&&!armed){
   const now=ctx.currentTime
-  cutoff.gain.setValueAtTime(1,Math.max(now,deadline-6))
-  cutoff.gain.linearRampToValueAtTime(0,deadline)
+  // Intermediate steps use the player's normal crossfade, without a silent gap.
+  if(!window.sonaStage?.sequences?.hasNext()){
+   cutoff.gain.setValueAtTime(1,Math.max(now,deadline-6))
+   cutoff.gain.linearRampToValueAtTime(0,deadline)
+  }
   const cue=ctx.createConstantSource()
   cue.offset.value=0;cue.connect(cutoff);stopCue=cue
   cue.onended=()=>{if(stopCue===cue)finishClock()}
@@ -124,6 +127,7 @@ function resetClock(min,defer=false,elapsed=0){
 }
 function finishClock(){
  if(!limit)return
+ if(window.sonaStage?.sequences?.active){window.sonaStage.sequences.advance();return}
  if(playing)pause()
  finished=timed();clearCue(false);armed=false;limit=0
  timerControl.querySelector('#time').textContent=finished?'Заново':'Таймер'

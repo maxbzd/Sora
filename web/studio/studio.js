@@ -64,6 +64,7 @@ function resetIdle(){
 for(const event of ['pointermove','pointerdown','keydown','focusin'])document.addEventListener(event,resetIdle,{passive:true})
 dlg.addEventListener('close',resetIdle)
 function show(){
+ window.sonaStage?.continuity?.sync()
  shape=families[mainIndex()]
  document.documentElement.style.setProperty('--accent',hues[mainIndex()])
  $('#modeTitle').textContent=!window.sonaStage&&record&&!record.direct&&!timed()?record.g.name:titles[mainIndex()]
@@ -95,6 +96,7 @@ $('#allModes').onclick=()=>browse(false)
 if($('#scenarios'))$('#scenarios').onclick=()=>browse(true)
 if(nav)modes.forEach((n,i)=>button(nav,svg(icons[i])+n,()=>{if(!record&&i===mode)return;leaveSession();record=null;mode=i;change()}).setAttribute('aria-label',n))
 function setVolume(v){
+ window.sonaStage?.continuity?.volume(v)
  if(level)previous=level
  level=v;try{localStorage.setItem('sona.volume.v2',String(v))}catch{}
  if(master&&playing)ramp(master.gain,v,.045);show()
@@ -250,6 +252,7 @@ function init(){
  })
  analysis=ctx.createAnalyser();analysis.fftSize=2048;analysis.smoothingTimeConstant=.68
  master=ctx.createGain();master.gain.value=0
+ window.sonaStage?.continuity?.observe()
  cutoff=ctx.createGain();analysis.connect(master).connect(protect).connect(cutoff).connect(ctx.destination)
 }
 function retire(u){
@@ -338,8 +341,16 @@ function change(skipIntro){
  unit=null
 }
 async function start(skipIntro=undefined,restart=false){
- init();playing=true;show()
- await ctx.resume()
+ const controls=window.sonaStage?.continuity
+ init();controls?.claim();playing=true;show()
+ if(controls){
+  const ready=await controls.resume()
+  if(!ready&&playing){
+   pause()
+   window.sonaStage.failed()
+   return
+  }
+ }else await ctx.resume()
  if(!playing)return
  if(!limit)clearCue()
  ramp(master.gain,level,.09)

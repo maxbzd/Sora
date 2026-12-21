@@ -1,7 +1,7 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import hashlib,sys
-url=sys.argv[1] if len(sys.argv)>1 else 'http://localhost:3000/'
+url=sys.argv[1] if len(sys.argv)>1 else 'http://localhost:3000/studio/'
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--mute-audio'])
  p=browser.new_page(viewport={'width':390,'height':844},reduced_motion='reduce')

@@ -1,5 +1,5 @@
 """Simulate a slow response, a network failure and two types of mini-player."""
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error, sync_playwright
 import sys
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:3000/design/'
@@ -55,7 +55,13 @@ with sync_playwright() as pw:
         }""")
         window.click('button:last-child')
         p.wait_for_function('!playing')
-        window.click('button:first-of-type')
+        with window.expect_event('close'):
+            try:
+                window.click('button:first-of-type')
+            except Error:
+                # A popup can close before the click is acknowledged.
+                if not window.is_closed():
+                    raise
         p.wait_for_function('!playing')
     assert not errors, errors
     print('Mini-player rendering and remote controls with native API and popup fallback passed')

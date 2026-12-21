@@ -38,12 +38,14 @@ const room=(()=>{
   rest:['Настройка','Отдых','Завершение']
  }
  function progress(){
-  const active=timed(),time=left(),id=mainIndex()
+  checkpoint()
+  const active=timed()||sequences.active,time=left(),id=mainIndex()
   body.classList.toggle('inSession',active)
-  body.classList.toggle('complete',active&&finished)
-  $('#afterSession').hidden=!(active&&finished)
+  body.classList.toggle('complete',active&&(finished||sequences.done))
+  $('#afterSession').hidden=!(active&&(finished||sequences.done))
   timeline.hidden=!active&&!limit
   $('#quickTimer').hidden=active||!!limit
+  if(sequences.active){sequences.progress(time);return}
   const clock=format(Math.ceil(time-1e-7))
   const timerLeft=$('#timerLeft')
   if(timerLeft)txt(timerLeft,limit?clock:'Выкл')
@@ -68,6 +70,29 @@ const room=(()=>{
  }
  // A scenario owns the audio clock. Keep the remaining mode timer off that clock.
  let pausedTimer=0
+ // The stored countdown is a duration, not a wall-clock deadline. Closing the
+ // page never uses up the remaining time or causes autoplay on reload.
+ let ready=false,storedClock=''
+ function checkpoint(){
+  if(!ready)return
+  const seconds=timed()?pausedTimer:Math.ceil(left()-1e-7)
+  const queue=sequences.snapshot()
+  const next=JSON.stringify({seconds,queue,held:sequences.active?pausedTimer:0})
+  if(next===storedClock)return
+  storedClock=next
+  try{sessionStorage.setItem('sona.clock',next)}catch{}
+ }
+ function restoreClock(){
+  let state
+  try{state=JSON.parse(sessionStorage.getItem('sona.clock'))}catch{}
+  if(!state)return
+  const validSeconds=n=>Number.isInteger(n)&&n>0&&n<=240*60
+  if(validSeconds(state.held))pausedTimer=state.held
+  if(validSeconds(state.seconds)&&state.queue&&sequences.restore(state.queue,state.seconds))return
+  const remaining=pausedTimer||state.seconds
+  if(validSeconds(remaining))resetClock(remaining/60,true)
+  pausedTimer=0
+ }
  let resumePoint=read('resume',null)
  function beforeSession(i){
   if(timed()&&record.i!==i)remember()
@@ -124,7 +149,8 @@ const room=(()=>{
    nature:[...nature],field:field[0]}
  }
  function saveChoice(){
-  if(timed()||mainIndex()>=16)return
+  if(timed()||sequences.active||mainIndex()>=16)return
+  continuity.saveMix(mainIndex())
   lastMode=snapshot()
   write('lastMode',lastMode)
  }
@@ -171,12 +197,14 @@ const room=(()=>{
   if(!timed()&&i<16)saveChoice()
   if(i===11&&record?.direct)colorIndex=record.g.takes.indexOf(record.t)
   const options=$('#modeOptions')
-  options.hidden=i!==10&&i!==11
+  options.hidden=sequences.active||i!==10&&i!==11
   if(!options.hidden){
    const detail=i===10?'Слои природы':'Выбрать шум · '+noiseName(record.t,colorIndex)
    options.setAttribute('aria-label',detail)
    options.title=detail
   }
+  if(sequences.active)$('#next').hidden=true
+  txt($('#again'),sequences.active?'Повторить':'Другой сценарий')
   play.classList.toggle('playing',playing)
 
   const isLoading=!!loading&&playing
@@ -190,7 +218,7 @@ const room=(()=>{
     play.setAttribute('aria-busy','true')
    },300)
   }
-  const label=isLoading?'Подготовка звука · Отменить':finished?'Повторить · '+record.minutes+' мин':playing?'Пауза':'Играть'
+  const label=isLoading?'Подготовка звука · Отменить':sequences.done?'Повторить последовательность':finished?'Повторить · '+record.minutes+' мин':playing?'Пауза':'Играть'
   play.title=label
   play.setAttribute('aria-label',label)
   if(playing||finished||+$('#problem').dataset.mode!==i)$('#problem').hidden=true
@@ -496,6 +524,7 @@ const room=(()=>{
   const resume=trial?.resume??playing
   stopTrial(false)
   if(playing)pause()
+  continuity.claim()
   const audio=new Audio(new URL('audio/'+t.file,soundRoot).href)
   audio.volume=level
   trial={resume,audio,control}
@@ -531,10 +560,12 @@ const room=(()=>{
   back.onclick=pop
   dlg.oncancel=e=>{e.preventDefault();pop()}
   dlg.addEventListener('close',()=>{if(!dlg.open)stopTrial()})
-  $('#again').onclick=()=>browse(true)
-  $('#backModes').onclick=leaveToModes
+  $('#again').onclick=()=>sequences.active?sequences.repeat():browse(true)
+  $('#backModes').onclick=()=>sequences.active?sequences.leave():leaveToModes()
+  const toggle=play.onclick
+  play.onclick=()=>sequences.done?sequences.repeat():toggle()
   $('#quickTimer').onclick=()=>open(timer)
-  timeline.onclick=()=>open(timed()?sessionControls:timer)
+  timeline.onclick=()=>sequences.active?browse(true):open(timed()?sessionControls:timer)
   $('#problem button').onclick=()=>play.click()
   const volume=$('#vol')
   const updatePct=()=>{
@@ -558,7 +589,7 @@ const room=(()=>{
    $('#full').innerHTML=icon(document.fullscreenElement?'contract':'full')
   })
   $('#next').onclick=()=>{
-   if(timed())return
+   if(timed()||sequences.active)return
    const old=snapshot(),id=mainIndex()
    firstFile=null
    if(id===0){
@@ -589,8 +620,11 @@ const room=(()=>{
   if(params.has('mode')&&Number.isInteger(id)&&id>=0&&id<16)selectMode(id,false)
   else if(valid(lastMode))restore(lastMode)
   else show()
-  window.addEventListener('pagehide',()=>{remember();saveChoice()})
+  restoreClock()
+  ready=true
+  checkpoint()
+  window.addEventListener('pagehide',()=>{checkpoint();remember();saveChoice()})
  }
- return {init,sync,progress,beforeSession,remember,returnBar,resize,duration,saveDuration,elapsed,left,icon,clearAction,
+ return {init,sync,progress,stopTrial,leaveToModes,beforeSession,remember,returnBar,resize,duration,saveDuration,elapsed,left,icon,clearAction,
   launchGlyph,close,firstTake,failed}
 })()

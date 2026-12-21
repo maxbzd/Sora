@@ -8,7 +8,7 @@ with sync_playwright() as pw:
  p.set_default_timeout(32000)
  p.on('pageerror',lambda error:errors.append(str(error)))
  p.on('console',lambda msg:print('Error',msg.text[:200],flush=True) if msg.type=='error' else None)
- p.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:3000/')
+ p.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:3000/studio/')
  play=p.locator('#play'); wait=p.wait_for_function; ev=p.evaluate
  play.click();wait('unit?.original && unit.sources.length===1 && playing && !loading')
  print('start',ev('[unit.part,ctx.currentTime,ctx.state,document.body.scrollWidth,unit.sources.map(s=>s.buffer?.duration)]'),flush=True)
