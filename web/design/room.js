@@ -157,7 +157,6 @@ const room=(()=>{
    let timer=setTimeout(expire,6000)
   })
   finish.className='endSaved'
-  finish.title='Завершить сеанс'
   finish.setAttribute('aria-label','Завершить сеанс «'+titles[resumePoint.i]+'»')
  }
  function returnBar(picks){

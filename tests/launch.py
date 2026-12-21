@@ -40,7 +40,11 @@ with sync_playwright() as pw:
     assert 'Домашние дела' in page.inner_text('.resumeRow')
     for w,h in [(1366,768),(320,568)]:
         page.set_viewport_size({'width':w, 'height':h})
-        page.click('.savedSession .endSaved')
+        finish = page.get_by_role('button', name='Завершить сеанс «Домашние дела»')
+        finish.hover()
+        assert finish.get_attribute('title') is None
+        assert finish.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgba(0, 0, 0, 0)'
+        finish.click()
         assert not page.locator('.resumeRow').count()
         assert page.evaluate("!JSON.parse(localStorage.getItem('sona.resume')) && !playing")
         page.click('.savedSession.removed button')
