@@ -717,8 +717,12 @@ class FlowPlan {
   this.random=random
   this.queue=[]
  }
- next(){
+ next(preferred){
   const {items,history}=this
+  // Only explicit undo can replay a take from recent history. Rebuild
+  // the rest of its path using the same measured transition constraints.
+  const replay=preferred&&this.elapsed===0?items.findIndex(t=>t.file===preferred):-1
+  if(replay>=0)history.length=0
   if(!this.queue.length){
    const route=[]
    const extend=()=>{
@@ -727,6 +731,7 @@ class FlowPlan {
     const from=items[recent.at(-1)]
     const options=[]
     for(let i=0;i<items.length;i++){
+     if(replay>=0&&!route.length&&i!==replay)continue
      if(route.includes(i)||recent.includes(i))continue
      // Relax also measures the level and note distribution at both ends.
      const [error,,cost=error]=from?.joins[i]||[0]
@@ -770,12 +775,12 @@ class SleepPlan {
   this.first=history.slice().reverse().find(i=>items[i]?.stage==='intro')
   this.previous=null
  }
- next(){
+ next(preferred){
   const {items,stage,previous}=this
   if(!this.remaining.length){
    this.remaining=this.indices.filter(i=>items[i].stage===stage)
    if(stage==='intro'){
-    this.remaining=[this.remaining.find(i=>i!==this.first)]
+    this.remaining=[this.remaining.find(i=>items[i].file===preferred)??this.remaining.find(i=>i!==this.first)]
    }
   }
   const candidates=this.remaining.filter(i=>!this.recent.includes(i))
@@ -824,7 +829,7 @@ async function landscape(u,items,signal){
  const played=new HeardPairs(items.length,(sleep||flow||relax)?historyKey+'.pairs':null)
  const Planner=sleep?SleepPlan:FlowPlan
  const plan=new Planner(items,history,Math.random,played,u.guide)
- const first=plan.next()
+ const first=plan.next(window.sonaStage?.firstTake?.())
  const [take]=await Promise.all([readLead(first,signal),sleep?loadMode(items,signal):null])
  if(!active())return
  u.current=first

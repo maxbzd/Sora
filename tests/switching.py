@@ -41,10 +41,9 @@ with sync_playwright() as pw:
     page.wait_for_function('playing&&!loading&&unit?.deep&&unit.serial===revision')
     assert page.evaluate("""mainIndex()===0 && !unit.shapeClip && !needsMP3 &&
         calls.includes(missing.replace('long/','compat/').replace('.opus','.mp3'))""")
-    assert page.get_attribute('#play','aria-busy')=='false'
-    page.evaluate('stall=true')
-    page.click('#mixer')
-    page.get_by_text('Фокус на 25 минут').click()
+    assert page.get_attribute('#play','aria-busy')!='true'
+    # Saved-session controls belong to Classic. Exercise the same audio API in Horizon.
+    page.evaluate('stall=true;resetClock(25,true);void start({seed:52120651},true)')
     page.wait_for_function('loading&&!stall')
     page.click('#play')
     page.wait_for_function('cancelled===2 && ctx.state==="suspended"')

@@ -1,7 +1,7 @@
 """Test the opt-in player, including the real worker, without altering user storage."""
 from playwright.sync_api import sync_playwright
 
-base='http://localhost:3000/design/'
+base='http://localhost:3000/studio/'
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--mute-audio','--disable-gpu'])
     p=browser.new_page(reduced_motion='reduce')

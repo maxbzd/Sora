@@ -16,3 +16,4 @@ __pycache__/
 
 # Local-only, independently verified scenario excerpts
 /web/studio/scenario-bank/
+/web/design/start.html

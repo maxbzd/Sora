@@ -17,6 +17,8 @@ code="window.focusAudio='"+base64.b64encode((root/'reference.mp3').read_bytes())
 # Use the same HTML and script order as the public player. Resolve URLs
 # against its ../studio/ base before removing that base for local playback.
 html=read('../design/index.html').replace('<base href="../studio/">','')
+icon='data:image/svg+xml;base64,'+base64.b64encode((root/'../design/sona.svg').read_bytes()).decode()
+html=html.replace('../design/sona.svg',icon)
 def inline_css(match):
  css=read(match.group(1))
  font='data:font/woff2;base64,'+base64.b64encode((root/'Manrope.woff2').read_bytes()).decode()
@@ -50,5 +52,5 @@ with open('Sona-Studio.html','wb') as out:
 with zipfile.ZipFile('Sona-Studio.zip','w',zipfile.ZIP_DEFLATED,compresslevel=3) as z:
  web=root.parent
  for file in [web/'index.html',web/'classic.html',*root.rglob('*'),*(web/'design').rglob('*')]:
-  if file.is_file():z.write(file,'Sona/'+str(file.relative_to(web)))
+  if file.is_file() and 'scenario-bank' not in file.parts:z.write(file,'Sona/'+str(file.relative_to(web)))
 with zipfile.ZipFile('Sona-Studio.zip') as z:assert z.testzip() is None

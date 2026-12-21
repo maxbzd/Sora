@@ -1,12 +1,17 @@
 """Guard cold page size and check lazy tables on the actual player."""
 import sys
+from pathlib import Path
+from threading import Thread
 from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 
-base = 'http://localhost:3000'
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from serve_player import server
 speed = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-with sync_playwright() as pw:
+with server(0, quiet=True) as httpd, sync_playwright() as pw:
+    Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{httpd.server_port}'
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium',
                                  args=['--no-sandbox', '--mute-audio', '--disable-gpu'])
     for route, legacy in [('design', False), ('studio', True)]:
@@ -27,10 +32,12 @@ with sync_playwright() as pw:
         page.wait_for_function('mainIndex()===12 && !playing && !!document.querySelector("#play svg")')
         stats = page.evaluate("""()=>({
           ready:Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd),
-          bytes:performance.getEntriesByType('resource').reduce((s,r)=>s+r.transferSize,0)
+          bytes:performance.getEntriesByType('resource').reduce((s,r)=>s+r.transferSize,0)+performance.getEntriesByType('navigation')[0].transferSize,
+          decoded:performance.getEntriesByType('resource').reduce((s,r)=>s+r.decodedBodySize,0)
         })""")
         print(route, speed, stats, flush=True)
         assert 0 < stats['bytes'] < 300000
+        assert stats['decoded'] < (300000 if legacy else 500000)
         assert not any(path.endswith(('.mp3','.opus','.bin')) for path in paths)
         assert [path for path in paths if '/long/' in path] == ['/studio/long/data/catalog.js']
         if speed:
@@ -51,3 +58,4 @@ with sync_playwright() as pw:
         assert not errors, errors
         page.close()
     browser.close()
+    httpd.shutdown()

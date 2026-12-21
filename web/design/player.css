@@ -5,7 +5,9 @@ body :is(header,main,footer){display:contents;filter:none}
 button:hover{color:white;background:none}
 button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3px}
 .logo,.tools,.transport,.volume,#allModes,#progress,#current{position:absolute;margin:0;z-index:3;transition:opacity .45s,color .3s}
-.logo,.tools{top:calc(var(--top)/2);transform:translateY(-50%)}
+/* Center groups in layout. A fractional transform on the parent resamples
+   neighboring icons when a child starts or stops a composited transition. */
+.logo,.tools{top:0;bottom:calc(100% - var(--top));margin-block:auto;height:max-content}
 .logo{left:var(--edgeX);font:600 14px Manrope;letter-spacing:.45em}
 .tools{right:calc(var(--edgeX) - 10px);gap:12px}
 .tools button{width:44px;height:44px}
@@ -17,16 +19,16 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
 #modeTitle{display:block;max-width:75vw;white-space:normal;text-wrap:balance}
 #progress{left:50%;transform:translateX(-50%);top:69%;font-size:12px;color:#ddd;width:170px;text-shadow:0 0 4px black}
 #progress:after{height:1px;margin-top:6px}
-.transport,.volume,#allModes{bottom:calc(var(--base)/2);transform:translateY(50%);gap:5px}
+.transport,.volume,#allModes{top:calc(100% - var(--base));bottom:0;height:max-content;margin-block:auto;gap:5px}
 #allModes{left:var(--edgeX);gap:13px;padding:0;font-weight:500;font-size:15px;color:#ddd}
 #allModes svg{width:23px;height:23px}
 #allModes:hover{color:white}
-.transport{left:50%;transform:translate(-50%,50%);gap:18px}
+.transport{inset-inline:0;width:max-content;margin-inline:auto;gap:18px}
 .transport button{width:44px;height:44px;color:#bbb}
 .transport button:hover{color:white}
 #previousMode svg,#followingMode svg{transform:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;fill:none;width:22px;height:22px}
 #play{background:white;border:0;color:black;width:57px;height:57px;aspect-ratio:1}
-#play:hover{background:#eee;box-shadow:0 0 26px #fff3}
+#play:hover{transform:none;background:#f4f4f4;color:black;box-shadow:0 0 0 1.3px #f4f4f4,0 0 16px #ffffff30}
 #play svg{width:21px;height:21px}
 .volume{right:var(--edgeX)}
 .volume input{width:clamp(80px,9vw,155px)}
@@ -35,21 +37,144 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
  .listening :is(.logo,.tools,.transport,.volume,#current,#allModes){opacity:0;transition-duration:1.4s}
 }
 
-/* Session lengths live in a separate, compact sheet. */
-#collection{position:fixed;inset:auto auto calc(var(--base)/2 + 38px) var(--edgeX);margin:0;width:min(640px,92vw);max-width:92vw;max-height:calc(100dvh - var(--base)/2 - 56px);height:auto;overflow:auto;border:1px solid #ffffff21;background:#101010f5;color:white;padding:0 26px 20px;border-radius:22px;box-shadow:0 22px 86px #0009}
-#collection::backdrop{background:#0007;backdrop-filter:blur(6px)}
-.collectionHead{display:flex;align-items:center;gap:16px;height:74px;position:sticky;top:0;background:#101010;z-index:1}
-.collectionHead h2{margin-right:auto;font:500 20px Manrope;letter-spacing:-.035em}
-#library{display:flex;gap:8px;font-size:13px;color:#bbb;padding:0}
-#library:hover{color:white}
-#library svg{width:16px}
-#dismiss{margin-right:-10px;color:white}
-#dismiss svg{width:21px;stroke-width:1.4}
-.sessions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
-.sessions button{border-radius:0;border-top:1px solid #ffffff19;padding:8px 0;min-height:clamp(44px,5.4vh,58px);justify-content:space-between;color:#ddd;text-align:left;white-space:normal;font-size:14px}
-.sessions small{white-space:nowrap;font-size:12px;color:#999;font-variant-numeric:tabular-nums}
-.sessions button:is(:hover,[aria-current]){color:white;border-color:#999}
-.sessions button:hover small{color:white}
+/* Scenario browser and duration picker */
+#collection{
+ --gutter:clamp(24px,3.3vw,48px);
+ position:fixed;inset:0;margin:auto;padding:0 var(--gutter) clamp(24px,4vh,44px);
+ width:min(1020px,94vw);max-width:96vw;height:fit-content;max-height:92dvh;
+ overflow:auto;scrollbar-color:#444 transparent;
+ background:#080808;color:#fafafa;scroll-padding-top:100px;border:1px solid #ffffff20;border-radius:26px;
+ box-shadow:0 36px 100px #000b;filter:none
+}
+#collection::backdrop{background:#0009;backdrop-filter:blur(9px)}
+.collectionHead{display:flex;align-items:center;gap:18px;min-height:clamp(74px,10.5vh,98px);position:sticky;top:0;background:#080808;z-index:1}
+.collectionHead h2{margin-right:auto;font:500 clamp(24px,2.2vw,32px)/1.2 Manrope,sans-serif;letter-spacing:-.045em}
+#dismiss,.collectionHead .return{padding:0;color:#ccc}
+#dismiss{margin-right:-10px;background:#ffffff0b}
+#dismiss svg{width:22px;height:22px;stroke-width:1.4}
+.collectionHead .return{margin:0 -14px 0 -11px}
+.collectionHead .return svg{transform:rotate(90deg)}
+#dismiss:hover,.collectionHead .return:hover{color:white}
+#dismiss:hover,.collectionHead .return:hover{background:#ffffff10}
+.sessions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(32px,4.2vw,60px)}
+.sceneArt{
+ width:100%;height:clamp(82px,14vh,142px);color:#f9f9f9;
+ mask-image:linear-gradient(to right,transparent,#000 18% 82%,transparent);
+}
+.sessions section{min-width:0}
+.sessions .sceneArt{margin:1vh auto clamp(18px,3vh,32px)}
+.sessions h3{font-size:clamp(17px,1.55vw,21px);line-height:1.35;font-weight:500;letter-spacing:-.035em;margin:0 0 12px}
+.sessions button{
+ display:flex;position:relative;width:calc(100% + 24px);margin-inline:-12px;
+ border-radius:10px;padding:9px 12px;min-height:clamp(44px,5.8vh,56px);color:#ccc;
+ text-align:left;white-space:normal;font-size:clamp(14px,1.3vw,15px);letter-spacing:-.015em
+}
+.sessions small{margin-left:auto;white-space:nowrap;font-size:13px;color:#a1a1a1;font-variant-numeric:tabular-nums;transition:color .2s,translate .25s}
+.sessions button svg{position:absolute;right:9px;width:16px;height:16px;opacity:0;transform:rotate(-90deg);transition:opacity .22s}
+.sessions button:is(:hover,:focus-visible){color:white;background:#ffffff0e}
+.sessions button:is(:hover,:focus-visible) small{color:#ccc;translate:-19px 0}
+.sessions button:is(:hover,:focus-visible) svg{opacity:1}
+.sessions button[aria-current]{color:white;background:#ffffff14}
+.sessions button[aria-current]::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.sessions button[aria-current] small{color:#ddd}
+#collection :focus-visible{outline-offset:0}
+#collection #dismiss:focus-visible{outline-color:#666}
+.plan{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%;padding:clamp(12px,4.8vh,60px) 0}
+.planIntro{text-align:center}
+#collection canvas.sceneArt{display:block;position:static;z-index:auto;object-fit:contain}
+.scoreGallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,3.8vh,44px) 12px}
+.scoreGallery button{
+ flex-direction:column;padding:16px 0 20px;gap:16px;border-radius:18px;
+ font-size:17px;letter-spacing:-.025em;color:#ddd;white-space:normal;text-wrap:balance
+}
+.scoreGallery canvas{height:clamp(88px,18vh,155px)}
+.scoreGallery button:is(:hover,:focus-visible){background:#ffffff08;color:#fff}
+@media(max-width:899px){
+ .scoreGallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .scoreGallery button{font-size:clamp(13px,3.6vw,16px);gap:6px;padding:8px 0 16px}
+ .scoreGallery canvas{height:clamp(70px,21vw,120px)}
+}
+/* Five drawings share the same optical centres as the six-drawing sections. */
+@media(min-width:900px){
+ .sleepGallery{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .sleepGallery button{grid-column:span 2}
+ .sleepGallery button:nth-child(4){grid-column:2/span 2}
+}
+@media(max-width:899px){
+ .sleepGallery button:last-child{grid-column:1/-1;justify-self:center;width:calc(50% - 3px)}
+}
+.planIntro .sceneArt{height:auto;max-height:174px}
+.planIntro h3{font-size:clamp(25px,2.45vw,36px);font-weight:400;letter-spacing:-.04em;color:white;margin:20px 0 0;text-wrap:balance}
+.planControls{max-width:400px;width:100%;justify-self:center}
+.plan label{font-size:15px;padding:0;color:#bbb}
+.plan output{color:white;font-size:24px;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+#duration{width:100%;margin:6px 0 16px}
+.presets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:0 0 28px}
+.presets button{min-width:0;padding:0;font-size:14px;color:#bbb;background:#ffffff09;border-radius:12px}
+.presets button:hover{color:white;background:#ffffff16}
+.presets [aria-pressed=true]{color:white;background:#ffffff20;box-shadow:inset 0 0 0 1px #ffffff80}
+.plan .primary{background:white;color:black;padding:15px;gap:10px;width:100%;font-weight:600}
+.plan .primary:hover{background:#ddd}
+.plan .primary svg{width:16px;height:16px}
+.plan .primary+button{margin-top:8px;width:100%}
+@media(min-width:900px) and (max-width:1024px){
+ #collection{--gutter:30px}
+ .sessions{gap:34px}
+ .sessions small{font-size:12px}
+}
+@media(max-width:899px){
+ #collection{width:min(94vw,620px);--gutter:clamp(20px,5vw,36px);scroll-padding-top:80px}
+ .sessions{display:block}
+ .sessions section{display:grid;grid-template-columns:1fr auto;align-items:center}
+ .sessions section+section{margin-top:20px;border-top:1px solid #222;padding-top:14px}
+ .sessions .sceneArt{grid-column:2;grid-row:1;margin:0;width:clamp(90px,25vw,170px);height:auto}
+ .sessions h3{grid-column:1;grid-row:1;font-size:19px;margin:10px 0}
+ .sessions button{grid-column:1/-1;font-size:15px}
+ .plan{display:block;padding:0}
+ .planIntro .sceneArt{max-height:100px}
+ .planIntro h3{margin:10px 0 20px}
+ .planControls{margin-inline:auto}
+}
+@media(max-width:560px){
+ #collection{width:100vw;max-width:100vw;max-height:94dvh;inset:auto 0 0;border-radius:22px 22px 0 0;border-width:1px 0 0;padding-bottom:max(26px,env(safe-area-inset-bottom))}
+ .collectionHead{gap:10px;min-height:66px}
+ .collectionHead h2{font-size:21px}
+ .collectionHead .return{margin-right:-8px}
+ .sessions h3{font-size:17px}
+ .sessions button{min-height:46px}
+}
+@media(max-height:620px){
+ .collectionHead{min-height:60px}
+ .sessions .sceneArt{max-height:72px;margin-block:0 12px}
+ .sessions h3{margin-bottom:6px}
+ .plan{padding:0}
+ .planIntro .sceneArt{max-height:64px}
+ .planIntro h3{margin:4px 0 10px}
+ .presets{margin-bottom:14px}
+}
+@media(min-width:600px) and (max-height:540px){
+ #collection{padding-bottom:14px;scroll-padding-top:62px}
+ .plan{display:grid;grid-template-columns:2fr 3fr;gap:5%}
+ .planIntro h3{font-size:22px}
+ .planIntro .sceneArt{max-height:92px}
+ .plan label{min-height:32px}
+ #duration{margin:3px 0 8px}
+ .presets{margin-bottom:12px}
+ .presets button{min-height:36px}
+ .plan .primary{padding:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduce) #collection[open] .sceneArt .plane4{animation:liftPlane 6s ease-in-out infinite}
+ body:not(.reduce) #collection[open] .sceneArt .plane3{animation:liftPlane 6s -.3s ease-in-out infinite;--step:-2px}
+ body:not(.reduce) #collection[open] .sceneArt :is(.strand,.silk){transform-origin:140px 58px;animation:ebb 9s ease-in-out infinite}
+ body:not(.reduce) #collection[open] .sceneArt .silk{animation-delay:-.4s}
+ body:not(.reduce) #collection[open] .sceneArt .stars{animation:starlight 5s ease-in-out infinite}
+ body:not(.reduce) #collection[open] .sceneArt .reflection{animation:driftWater 8s ease-in-out infinite}
+ @keyframes liftPlane{50%{translate:0 var(--step,-4px)}}
+ @keyframes ebb{50%{transform:translateX(6px) scaleY(.84)}}
+ @keyframes starlight{50%{opacity:.42}}
+ @keyframes driftWater{50%{translate:-5px 0}}
+}
 dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 #content button:hover{background:#ffffff0b}
 #content .primary:hover{background:#ddd}
@@ -73,12 +198,6 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
  .volume{right:calc(var(--edgeX) - 10px)}
  .volume input,#allModes span{display:none}
  #allModes{margin-left:-10px}
- .sessions{display:block}
- #collection{padding:0 16px 16px;left:4vw}
- .collectionHead{gap:6px;height:58px}
- .collectionHead h2{font-size:16px}
- #library{font-size:12px}
- #library svg{display:none}
 }
 @media(max-height:540px) and (orientation:landscape){
  :root{--top:58px;--base:72px}
@@ -88,25 +207,10 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
  #play{width:45px;height:45px}
 }
 @media(prefers-reduced-motion:no-preference){
- dialog[open]{animation:appear .32s ease-out}
+ body:not(.reduce) dialog[open]{animation:appear .32s ease-out}
  @keyframes appear{from{opacity:0;translate:0 6px}}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.plan{max-width:560px}
-.plan .return{padding:0;min-height:30px}
-.return svg{transform:rotate(90deg);width:16px}
-#picks .plan h3{font-size:clamp(24px,2.5vw,38px);font-weight:400;letter-spacing:-.04em;color:white;margin:clamp(12px,3vh,32px) 0}
-.plan label{font-size:15px;padding:0;color:#bbb}
-.plan output{color:white;font-size:18px;font-variant-numeric:tabular-nums}
-#duration{width:100%}
-.presets{display:grid;grid-template-columns:repeat(10,1fr);margin:0 0 4vh}
-.presets button{min-width:0;padding:0;font-size:14px}
-.presets [aria-pressed=true]{color:white;background:#ffffff24;border-radius:4px}
-.plan .primary{background:white;color:black;padding:13px 25px;gap:12px;display:inline-flex;font-weight:550}
-.plan .primary svg{width:15px}
-.plan .primary+button{margin-top:8px;padding-left:0}
-@media(max-width:940px){.presets{grid-template-columns:repeat(5,1fr)}}
-@media(prefers-reduced-motion:reduce){*::after{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 
 
 @media(prefers-reduced-motion:no-preference){
@@ -146,8 +250,8 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 #current{pointer-events:none;text-align:center}
 #ribbon{
  --slot:clamp(48px,4.15vw,76px);
- position:absolute;z-index:4;left:50%;top:min(77%,calc(100% - var(--base) - 32px));
- transform:translate(-50%,-50%);width:min(94vw,calc(16 * var(--slot)));
+ position:absolute;z-index:4;inset-inline:0;top:min(77%,calc(100% - var(--base) - 32px));
+ margin-inline:auto;margin-top:-39px;width:min(94vw,calc(16 * var(--slot)));
  transition:opacity .52s
 }
 #modes{position:relative;display:flex;align-items:center;overflow-x:auto;scrollbar-width:none;height:78px;overscroll-behavior-x:contain;touch-action:pan-x}
@@ -157,25 +261,34 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 #modes [aria-pressed=true]{color:#fff}
 #modes [aria-pressed=true] .glyph{transform:translateY(-3px) scale(1.25);stroke-width:2.1}
 #modes i{position:absolute;left:-8px;bottom:10px;width:16px;height:2px;border-radius:2px;background:white;pointer-events:none;transition:transform .54s cubic-bezier(.21,.77,.2,1)}
-#modeHint{white-space:nowrap;position:absolute;top:-12px;transform:translate(-50%,4px);opacity:0;color:white;pointer-events:none;transition:opacity .18s,transform .26s;text-shadow:0 1px 4px black,0 0 10px black;font:500 13px Manrope}
-#modeHint.visible{opacity:1;transform:translate(-50%,0)}
+#modeHint{white-space:nowrap;position:absolute;top:-12px;transform:translate(-50%,4px);opacity:0;color:white;pointer-events:none;transition:opacity .09s,transform .16s;text-shadow:0 1px 4px black,0 0 10px black;font:500 13px Manrope}
+#modeHint.visible{opacity:1;transform:translate(-50%,0);transition-duration:.16s,.2s;transition-delay:.06s}
 @media(hover:hover){
  #modes button:hover{color:white}
- #modes button:hover .glyph{transform:translateY(-5px) scale(1.29)}
- #modes button:has(+ button:hover) .glyph,#modes button:hover+button:not([aria-pressed=true]) .glyph{transform:translateY(-2px) scale(1.08)}
- #modes [aria-pressed=true]:has(+ :hover) .glyph{transform:translateY(-3px) scale(1.25)}
- .listening #ribbon{opacity:0;transition-duration:1.4s}
+ #modes button:not([aria-pressed=true]):hover .glyph{transform:translateY(-3px) scale(1.16)}
 }
 #modes button:focus-visible{color:white}
 .glyph .ink{transform-origin:24px 24px}
-#modes button:is(:hover,:focus-visible,[aria-pressed=true]) .ink{animation:var(--gesture) 3.6s ease-in-out infinite}
+/* Pause at the current phase instead of resetting every stroke on pointer exit. */
+#modes .ink{animation:var(--gesture) var(--inkTiming,3.6s ease-in-out) infinite paused}
+#modes button:is(:hover,:focus-visible,[aria-pressed=true]) .ink{animation-play-state:running}
+@keyframes currentInk{50%{transform:translate(3.8px,-4.55px)}}
+@keyframes pinInk{50%{transform:scale(1.28)}}
+@keyframes readInk{50%{transform:translateY(2px)}}
+@keyframes lotusInk{50%{transform:scaleX(.84)}}
+@keyframes careInk{50%{transform:translateY(-3px)}}
+@keyframes snoutInk{50%{transform:translateY(-1.5px)}}
+@keyframes liftInk{50%{transform:translateY(-2px)}}
+@keyframes stemInk{50%{transform:rotate(-7deg)}}
+@keyframes rippleInk{50%{transform:translateY(-4px)}}
 @keyframes focusInk{50%{transform:scale(.76)}}
 @keyframes moonInk{50%{transform:translateY(-1.5px) rotate(-4deg)}}
 @keyframes expandInk{50%{transform:scale(.68)}}
-@keyframes turnInk{50%{transform:rotate(34deg)}}
-@keyframes floatInk{50%{transform:translateY(-5px)}}
-@keyframes breatheInk{50%{transform:scale(1,.58)}}
-@keyframes rollInk{50%{transform:rotate(-18deg)}}
+@keyframes loopInk{to{stroke-dashoffset:-100}}
+@keyframes tiltInk{50%{transform:rotate(12deg)}}
+@keyframes steamInk{50%{transform:translate(1px,-2.6px)}}
+@keyframes swingInk{25%{transform:rotate(7deg)}75%{transform:rotate(-7deg)}}
+@keyframes rainInk{50%{transform:translate(-1.2px,3px)}}
 @media(max-width:820px){
  #ribbon{width:100%;--slot:49px}
  #modes{padding-inline:14px;mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}
@@ -204,14 +317,3 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 body.reduce #modes .ink{animation:none}
 body.reduce #modes :is(.glyph,i){transition:none}
 @media(prefers-reduced-motion:reduce){#modes .ink{animation:none!important}}
-
-/* Only show delayed loads. Keep the pause target usable through the wait. */
-#play[aria-busy=true]{position:relative}
-#play[aria-busy=true]::after{
- content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid #ffffff40;
- border-top-color:white;pointer-events:none;opacity:0;animation:waiting 1s linear .4s infinite
-}
-@keyframes waiting{from{opacity:1;transform:rotate(0)}to{opacity:1;transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){
- #play[aria-busy=true]::after{animation:none;opacity:1;border-style:dashed}
-}

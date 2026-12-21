@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080808">
+<link rel="icon" href="data:,">
+<title>Sona · Выбор иконок</title>
+<link rel="stylesheet" href="icons.css?v=4">
+<style id="motion">
+.sample g[class]{transform-origin:24px 24px}
+.sample .layer{--pose:translateY(-4px)}
+.sample .align{--pose:scale(.86)}
+.sample .inward{--pose:scale(.76)}
+.sample .iris{--pose:rotate(42deg)}
+.sample .field{--pose:scaleX(.78)}
+.sample g.twinkle{--pose:scale(.55);transform-origin:34px 13px}
+.sample .rise{--pose:translateY(-3px)}
+.sample .wave{--pose:translateX(3px)}
+.sample .orbit{--pose:rotate(-18deg)}
+.sample .dream{--pose:translateY(-4px)}
+.sample .buoy{--pose:translate(-2px,-2px)}
+.sample .crossing{--pose:translate(4px,-3.3px)}
+.sample .drift{--pose:translate(3.8px,-4.55px)}
+.sample .whirl{--pose:rotate(28deg)}
+.sample .through{--pose:translateX(10px)}
+.sample .crest{--pose:translateY(-1.4px)}
+.sample .pin{--pose:scale(1.28)}
+.sample .depth{--pose:scale(.81)}
+.sample .read{--pose:translateY(2px)}
+.sample .leaf{--pose:skewY(-7deg)}
+.sample .tab{--pose:scaleY(1.16);transform-origin:28px 5px}
+.sample .write{--pose:translate(2px,-2px)}
+.sample .tassel{--pose:rotate(9deg);transform-origin:44px 18px}
+.sample .bloom{--pose:scale(.84) rotate(8deg)}
+.sample .lotus{--pose:scaleX(.84)}
+.sample .poise{--pose:translateY(-2.2px)}
+.sample .settle{--pose:translateY(2.5px)}
+.sample .float{--pose:translateY(-3px)}
+.sample .pendulum{--pose:rotate(-8deg)}
+.sample .sprout{--pose:rotate(-7deg)}
+.sample .renew{--pose:rotate(32deg)}
+.sample .beat{--pose:scaleY(.62)}
+.sample .frost{--pose:rotate(15deg) scale(.92)}
+.sample .snout{--pose:translateY(-1.5px)}
+.sample g.flurry{--pose:rotate(32deg);transform-origin:35px 14px}
+.sample .snowfall{--pose:translateY(3px) rotate(9deg)}
+.sample g.cabin{--pose:scale(.65);transform-origin:37px 10px}
+.sample g.marble{--pose:rotate(-41deg);transform-origin:14px 26px}
+.sample .lift{--pose:translateY(-2px)}
+.sample g.blink{--pose:scaleY(.34);transform-origin:24px 25px}
+.sample g.pip{--pose:scale(.58);transform-origin:24px 13px}
+.sample g.seesaw{--pose:rotate(26.78deg);transform-origin:24px 26px}
+.sample .block{--pose:translateY(6.3px)}
+.sample g.meadow{--pose:skewX(7deg);transform-origin:24px 42px}
+.sample g.stem{--pose:rotate(-7deg);transform-origin:5px 43px}
+.sample .sunlit{--pose:translateY(-2px)}
+.sample .wings{--pose:scaleX(.72)}
+.sample .ripple{--pose:translateY(-4px)}
+.sample .meter{--pose:scaleY(.46)}
+.sample g.grain{--pose:scale(.74);transform-box:fill-box;transform-origin:center}
+.sample .prism{--pose:scaleY(.71)}
+.sample .sine{--pose:scaleY(.64)}
+.sample .overtone{--pose:scaleY(1.6)}
+.sample .stereo{--pose:scaleY(.54)}
+.sample .exchange{--pose:translateY(2px)}
+.sample .pan{--pose:translateX(5px)}
+.sample .echo{--pose:translateX(-2px)}
+.sample g.pulseDot{--pose:scale(.6);transform-origin:32px 24px}
+.sample .tilt{--pose:rotate(12deg)}
+.sample .comet{--pose:rotate(38deg)}
+.sample .system{--pose:rotate(-24deg)}
+.sample g.surface{transform-origin:24px 34.5px}
+.sample .impact{--pose:translate(-1px,5px)}
+.sample .drizzle{--pose:translate(-1.2px,3px)}
+.sample g.glint{--pose:rotate(-26deg);transform-origin:24px 29px}
+.sample .shower{--pose:translate(-1.7px,4px)}
+.sample g.dusk{--pose:scaleY(.78);transform-origin:24px 24px}
+.sample .gleam{--pose:translateX(3px)}
+.sample .steam{--pose:translate(1px,-2.6px)}
+.sample g.duskStar{--pose:scale(.62);transform-origin:32px 10px}
+.sample g.flame{--pose:skewX(-11deg) scaleY(.88);transform-origin:24px 18px}
+.sample g.tail{--pose:rotate(4deg);transform-origin:5px 30px}
+.sample g.rocker{--pose:rotate(7deg);transform-origin:24px 40px}
+.sample g.lullStar{--pose:translateY(-2px)}
+.sample .melody{--pose:rotate(-7deg)}
+.sample .nose{--pose:translateY(-1.6px)}
+.sample g.cloudStar{--pose:scale(.65);transform-origin:39px 10px}
+@media(prefers-reduced-motion:no-preference){
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g[class]{animation:traceIcon 3.6s ease-in-out infinite}
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample path.traveller{animation:followTrack 5s linear infinite}
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g.innerMoon{animation:circleTrack 5s linear infinite}
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g.outerMoon{animation:circleTrack 9s linear infinite}
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g.fall{animation:hitWater 2.8s ease-in infinite}
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g.surface{animation:widen 2.8s ease-out infinite}
+ @keyframes hitWater{
+  0%,100%{opacity:0;transform:translate(0,-2px)}
+  14%,30%{opacity:1}
+  44%,99%{opacity:0;transform:translate(-2px,10px)}
+ }
+ @keyframes widen{
+  0%,34%{opacity:0;transform:scale(.62)}
+  50%{opacity:1}
+  97%,100%{opacity:0;transform:scale(1.08)}
+ }
+ button:is(:hover,:focus-visible,[aria-pressed=true]) .sample g.pendant{animation:swingIcon 4.8s ease-in-out infinite}
+ @keyframes swingIcon{25%{transform:rotate(7deg)}75%{transform:rotate(-7deg)}}
+ @keyframes followTrack{to{stroke-dashoffset:-100}}
+ @keyframes circleTrack{to{transform:rotate(360deg)}}
+ @keyframes traceIcon{50%{transform:var(--pose,none)}}
+}
+</style>
+<body>
+<header>
+ <a href="./" aria-label="Открыть плеер Sona">SONA</a>
+ <div class="sizes" role="group" aria-label="Размер иконок">
+  <button aria-pressed="true">Крупно</button>
+  <button aria-pressed="false">Как в плеере</button>
+ </div>
+</header>
+<main>
+ <div class="intro">
+  <h1>Значки режимов</h1>
+  <p>Выбери по одному значку в каждой строке.<br>Внизу — примерка рядом с «Фокусом» и «Сном».</p>
+ </div>
+ <div id="sheet"></div>
+ <footer>
+  <output aria-live="polite"></output>
+  <div id="strip" aria-label="Сравнение с Фокусом и Сном"></div>
+  <button class="copy" disabled>Скопировать выбор</button>
+ </footer>
+</main>
+<dialog aria-label="Примерка в плеере">
+ <iframe title="Плеер Sona" allow="fullscreen"></iframe>
+ <div class="trybar">
+  <button id="back">← <span>К сравнению</span></button>
+  <div id="mini"></div>
+  <button id="choose">Выбрать</button>
+ </div>
+</dialog>
+<script>let emblem</script>
+<script src="glyphs.js?v=58"></script>
+<script src="icons.js?v=11"></script>
+</body></html>

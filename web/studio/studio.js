@@ -49,8 +49,8 @@ const button=(parent,html,fn,active=false)=>{
  parent.append(el);return el
 }
 const pad=n=>String(n).padStart(2,'0')
-const format=n=>Math.floor(n/60)+':'+pad(Math.floor(n%60))
-const toast=t=>{clearTimeout(notice);$('#toast').hidden=false;$('#toast').textContent=t;notice=setTimeout(()=>$('#toast').hidden=true,2100)}
+const format=n=>(n>=3600?Math.floor(n/3600)+':'+pad(Math.floor(n/60)%60):Math.floor(n/60))+':'+pad(Math.floor(n%60))
+const toast=t=>{clearTimeout(notice);delete $('#toast').dataset.place;$('#toast').hidden=false;$('#toast').textContent=t;notice=setTimeout(()=>$('#toast').hidden=true,2100)}
 function updateElapsed(){
  const el=$('#elapsed')
  if(el&&unit?.anchor!=null)el.textContent=format(Math.max(0,ctx.currentTime-unit.anchor)%(unit.period||Infinity))
@@ -60,16 +60,26 @@ let idleTimer
 function resetIdle(){
  document.body.classList.remove('listening')
  clearTimeout(idleTimer)
- if(!nav&&playing&&!dlg.open)idleTimer=setTimeout(()=>{
-  if(playing&&!document.querySelector('dialog[open]')&&!nav?.classList.contains('expanded')&&!document.querySelector(':focus-visible'))document.body.classList.add('listening')
+ if(!nav&&playing&&!dlg.open&&window.sonaStage?.hideIdle?.()!==false)idleTimer=setTimeout(()=>{
+  if(playing&&!loading&&!document.querySelector('dialog[open]')&&!nav?.classList.contains('expanded')&&!document.querySelector(':focus-visible'))document.body.classList.add('listening')
  },5200)
 }
 for(const event of ['pointermove','pointerdown','keydown','focusin'])document.addEventListener(event,resetIdle,{passive:true})
 dlg.addEventListener('close',resetIdle)
+// Studio uses native hints. The Sona player provides accessible names only.
+function labelAction(el,text){
+ el.setAttribute(el.hasAttribute('aria-label')?'aria-label':'title',text)
+}
+function updateIcon(el,id){
+ if(el.dataset.icon===id)return
+ el.dataset.icon=id
+ el.innerHTML=svg(id)
+}
 function show(){
+ window.sonaStage?.continuity?.sync()
  shape=families[mainIndex()]
  document.documentElement.style.setProperty('--accent',hues[mainIndex()])
- ;($('#modeTitle')||$('h1')).textContent=record&&!record.direct&&!timed()?record.g.name:titles[mainIndex()]
+ ;($('#modeTitle')||$('h1')).textContent=!window.sonaStage&&record&&!record.direct&&!timed()?record.g.name:titles[mainIndex()]
 
  if(!playing||!document.body.classList.contains('listening'))resetIdle()
  const caption=timed()?'Endel · '+record.g.name+' · '+record.minutes+' мин':record?.direct?(record.i===11?'Endel · Colored Noises · '+record.t.label:'Записи Endel · '+record.g.name):record?'Endel · Запись '+pad(record.t.n)+' · '+format(record.t.seconds)
@@ -81,25 +91,27 @@ function show(){
   $('#subtitle').append(elapsed);updateElapsed()
  }
  $$('#quick button').forEach((b,i)=>b.setAttribute('aria-pressed',!record&&i===mode))
- $('#library').classList.toggle('active',!!record&&!record.direct&&!timed())
+ $('#library')?.classList.toggle('active',!!record&&!record.direct&&!timed())
  if($('#scenarios'))$('#allModes').setAttribute('aria-pressed',!timed()&&(!record||!!record.direct))
  $('#scenarios')?.setAttribute('aria-pressed',timed())
  updateProgress()
- const busy=!!(playing&&loading===revision&&loading)
- $('#play').setAttribute('aria-busy',String(busy))
- $('#play').innerHTML=svg(playing?'pause':'play')
- $('#play').title=busy?'Загрузка звука · Пауза':playing?'Пауза':'Играть'
- $('#next').innerHTML=svg(timed()?'library':'mix')
+ $('#play').setAttribute('aria-busy',String(!!(playing&&loading===revision&&loading)))
+ updateIcon($('#play'),playing?'pause':'play')
+ if(!window.sonaStage)labelAction($('#play'),playing?'Пауза':'Играть')
+ updateIcon($('#next'),timed()?'library':'mix')
  if($('#next').closest('.volume'))$('#next').hidden=timed()
  else $('#next').title=!record&&mode===0&&focusProfile==='recording'?'Перейти к длинному сеансу Endel':timed()?'Выбрать сценарий':record?'Следующая запись':'Новый вариант'
- $('#mute').innerHTML=svg(level?'volume':'muted');$('#mute').title=level?'Выключить звук':'Включить звук'
+ updateIcon($('#mute'),level?'volume':'muted')
+ labelAction($('#mute'),level?'Выключить звук':'Включить звук')
  $('#volumePct').textContent=Math.round(level*100)+'%'
  $('#vol').value=Math.round(level*100);$('#vol').style.setProperty('--v',$('#vol').value+'%')
+ window.sonaStage?.sync?.()
 }
 $('#allModes').onclick=()=>browse(false)
 if($('#scenarios'))$('#scenarios').onclick=()=>browse(true)
 if(nav)modes.forEach((n,i)=>button(nav,svg(icons[i])+n,()=>{if(!record&&i===mode)return;leaveSession();record=null;mode=i;change()}).setAttribute('aria-label',n))
 function setVolume(v){
+ window.sonaStage?.continuity?.volume(v)
  if(level)previous=level
  level=v;try{localStorage.setItem('sona.volume.v2',String(v))}catch{}
  if(master&&playing)ramp(master.gain,v,.045);show()
@@ -110,7 +122,7 @@ $('#full').onclick=async()=>{
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
  catch{toast('Полный экран недоступен')}
 }
-document.onfullscreenchange=()=>$('#full').title=document.fullscreenElement?'Свернуть':'На весь экран'
+document.onfullscreenchange=()=>labelAction($('#full'),document.fullscreenElement?'Свернуть':'На весь экран')
 function ramp(p,v,t=.23){p.cancelScheduledValues(ctx.currentTime);p.setTargetAtTime(v,ctx.currentTime,t)}
 const cache=new Map()
 // Reviewed impulses in the original MP3 decodes. Only touch ±3 ms and
@@ -342,6 +354,7 @@ function init(){
  })
  analysis=ctx.createAnalyser();analysis.fftSize=2048;analysis.smoothingTimeConstant=.68
  master=ctx.createGain();master.gain.value=0
+ window.sonaStage?.continuity?.observe()
  cutoff=ctx.createGain();analysis.connect(master).connect(protect).connect(cutoff).connect(ctx.destination)
 }
 function retire(u,before=0){
@@ -417,7 +430,7 @@ async function build(session){
  const scene=selection?null:m
  const longSet=extended[scene!==null?groups.indexOf(originals[m]):selection?.direct?selection.i:-1]
  loading=serial;show()
- const u={serial,scene,startup:request,pool:[],bus:ctx.createGain(),sources:[],layers:[],loading:new Set(),values:nature}
+ const u={serial,index:mainIndex(),scene,startup:request,pool:[],bus:ctx.createGain(),sources:[],layers:[],loading:new Set(),values:nature}
  u.bus.gain.value=0
  try{
   if(selection?.session){
@@ -463,28 +476,36 @@ async function build(session){
   const switching=!!unit
   retire(unit,u.deep||u.original?u.anchor:0);unit=u;u.bus.connect(analysis);ramp(u.bus.gain,1,switching?.26:.055)
   if(selection?.session)sessionEnvelope(u)
-  if(armed&&playing)resetClock(limit)
+  if(armed&&playing)resetClock(limit,false,selection?.offset||0)
   resumeSession=undefined
   loading=0;show()
- }catch(e){retire(u);if(serial===revision){console.error(e);pause();toast('Не удалось загрузить звук. Нажми ▶ для повтора или открой плеер в Chrome.')}}
+ }catch(e){retire(u);if(serial===revision){console.error(e);pause();if(window.sonaStage?.failed)return window.sonaStage.failed();toast('Не удалось загрузить звук. Нажми ▶ для повтора или открой плеер в Chrome.')}}
  finally{if(preparing===request)preparing=null}
 }
-function change(){
- resumeSession=undefined
+function change(session){
+ resumeSession=session
  show()
- if(playing)return build()
+ if(playing)return build(session)
  loading=0;revision++
  if(ctx)retire(unit,ctx.currentTime+.06)
  unit=null
 }
 async function start(session,restart=false){
- init();playing=true;show()
- await ctx.resume()
+ const controls=window.sonaStage?.continuity
+ init();controls?.claim();playing=true;show()
+ if(controls){
+  const ready=await controls.resume()
+  if(!ready&&playing){
+   pause()
+   window.sonaStage.failed()
+   return
+  }
+ }else await ctx.resume()
  if(!playing)return
  if(!limit)clearCue()
  ramp(master.gain,level,.09)
  if(!unit||restart)await build(restart?session:resumeSession)
- else if(armed)resetClock(limit)
+ else if(armed)resetClock(limit,false,record?.offset||0)
 }
 function pause(){
  // During a switch, unit still belongs to the outgoing mode. Resuming
@@ -617,7 +638,7 @@ function mixer(){
  if(!timed()&&!nav){content.append(timerControl);tick()}
  button(content,'Анимация <span>'+(still?'Выкл':'Вкл')+'</span>',()=>{still=!still;mixer()})
 }
-$('#mixer').onclick=mixer
+if($('#mixer'))$('#mixer').onclick=mixer
 function choose(i,j){
  leaveSession()
  const g=groups[i];record={g,i,t:g.takes[j]};dlg.close();change();if(!playing)start()
@@ -635,7 +656,7 @@ function catalog(scenario=false){
  textLine(scenario?'Фрагменты сценариев. Нажми на название для прослушивания.':'Выбери режим и запись. Чтобы вернуться к сеансу, выбери режим на главном экране.')
  groups.forEach((g,i)=>{if(g.scenario===scenario)button(content,g.name+'<small>'+(scenario?format(g.takes[0].seconds):g.takes.length+'　›')+'</small>',()=>scenario?choose(i,0):takes(i),record?.i===i)})
 }
-$('#library').onclick=()=>catalog(record?.g.scenario)
+if($('#library'))$('#library').onclick=()=>catalog(record?.g.scenario)
 const timerControl=$('#timer')||document.createElement('button')
 timerControl.id='timer'
 if(!nav)timerControl.innerHTML='<span id="time">Таймер</span>'+svg('chevron')
