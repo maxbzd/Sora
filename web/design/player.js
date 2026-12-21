@@ -63,8 +63,12 @@
   position(animate)
   if(!still&&animate)$('#modeTitle').animate([{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:340})
  }
- rail.onscroll=hideLabel
- new ResizeObserver(()=>position(false)).observe(rail)
+ function edges(){
+  rail.classList.toggle('moreLeft',rail.scrollLeft>2)
+  rail.classList.toggle('moreRight',rail.scrollLeft<rail.scrollWidth-rail.clientWidth-2)
+ }
+ rail.onscroll=()=>{hideLabel();edges()}
+ new ResizeObserver(()=>{position(false);edges()}).observe(rail)
  let wheelSum=0,lastWheel=0,blockedUntil=0
  function wheel(e){
   if(e.ctrlKey||dlg.open||shelf.open||timed()||document.body.classList.contains('cinema'))return
@@ -94,7 +98,7 @@
   for(const section of scenarioSections){
    const {name,art,ids,key}=section
    const group=document.createElement('section')
-   group.innerHTML='<a class="groupArt" href="?menu='+key+'" aria-label="Все анимации — '+name+'">'+
+   group.innerHTML='<a class="groupArt '+key+'Link" href="?menu='+key+'" aria-label="Все анимации — '+name+'">'+
     '<div class="cover">'+art+'</div><h3>'+name+svg('chevron')+'</h3></a>'
    const link=group.firstElementChild,cover=link.firstElementChild
    link.onclick=e=>{
@@ -161,7 +165,7 @@
  function scoreGallery(section){
   $('#collectionTitle').textContent=section.name
   back.hidden=false
-  back.onclick=()=>{sessions();focusRow()}
+  back.onclick=()=>{sessions();picks.querySelector('.'+section.key+'Link')?.focus()}
   picks.innerHTML='<div class="scoreGallery '+section.key+'Gallery"></div>'
   const gallery=picks.firstElementChild
   for(const i of section.ids){
@@ -256,9 +260,10 @@
    preset.setAttribute('aria-label',n+' мин')
   }
   input.oninput=()=>minutes(+input.value)
-  entry.onfocus=()=>entry.select()
+  let originalValue
+  entry.onfocus=()=>{originalValue=input.value;entry.select()}
   entry.oninput=()=>{if(entry.value)minutes(+entry.value,true)}
-  entry.onchange=entry.onblur=()=>minutes(+entry.value||+input.value)
+  entry.onblur=()=>minutes(entry.value?+entry.value:+originalValue)
   entry.onkeydown=e=>{if(e.key==='Enter'){entry.blur();play.focus()}}
   minutes(initial)
   if(editing)button(el,'Начать заново',()=>{
@@ -273,7 +278,9 @@
   reveal()
  }
  function reveal(){
-  if(!still&&shelf.open)picks.animate([{opacity:.2,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:270,easing:'ease-out'})
+  if(still||!shelf.open)return
+  picks.getAnimations().forEach(a=>a.cancel())
+  picks.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:260,easing:'ease-out'})
  }
  function browseSounds(){
   if(document.body.classList.contains('cinema'))document.getElementById('restore').click()
@@ -371,7 +378,7 @@
 ;(()=>{
  const enter=$('#cinema'),back=$('#restore'),body=document.body
  const controls=document.querySelectorAll('header,footer,#current,#ribbon,#quickTimer,#progress,#afterSession,#problem')
- let timer
+ let timer,lastMove=0
  function reveal(){
   body.classList.add('hint')
   clearTimeout(timer)
@@ -398,7 +405,10 @@
  enter.onclick=open
  back.onclick=close
  document.addEventListener('pointermove',e=>{
-  if(!back.hidden&&e.clientY<100&&e.clientX>innerWidth-170)reveal()
+  if(back.hidden)return
+  const now=performance.now()
+  if(now-lastMove>800||e.clientY<100&&e.clientX>innerWidth-170)reveal()
+  lastMove=now
  })
  document.addEventListener('pointerdown',e=>{
   if(!back.hidden&&e.pointerType==='touch')reveal()

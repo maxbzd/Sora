@@ -46,8 +46,8 @@ const button=(parent,html,fn,active=false)=>{
  parent.append(el);return el
 }
 const pad=n=>String(n).padStart(2,'0')
-const format=n=>Math.floor(n/60)+':'+pad(Math.floor(n%60))
-const toast=t=>{clearTimeout(notice);$('#toast').hidden=false;$('#toast').textContent=t;notice=setTimeout(()=>$('#toast').hidden=true,2100)}
+const format=n=>(n>=3600?Math.floor(n/3600)+':'+pad(Math.floor(n/60)%60):Math.floor(n/60))+':'+pad(Math.floor(n%60))
+const toast=t=>{clearTimeout(notice);delete $('#toast').dataset.place;$('#toast').hidden=false;$('#toast').textContent=t;notice=setTimeout(()=>$('#toast').hidden=true,2100)}
 function updateElapsed(){
  const el=$('#elapsed')
  if(el&&unit?.anchor!=null)el.textContent=format(Math.max(0,ctx.currentTime-unit.anchor)%(unit.period||Infinity))

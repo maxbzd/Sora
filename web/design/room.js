@@ -22,13 +22,15 @@ const room=(()=>{
   back:'m14 5-7 7 7 7',forward:'m9 5 7 7-7 7',check:'m4 12 5 5L20 6',
   mini:'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm7 6h7v5h-7Z',
   plus:'M5 12h14M12 5v14',stop:'M6 6h12v12H6Z',
+  expandWindow:'M14 4H4v10M4 4l10 10M11 20h9v-9',
   contract:'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6'
  }
  const icon=id=>marks[id]?'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="'+marks[id]+'"/></svg>':svg(id)
  const txt=(el,value)=>{if(el.textContent!==value)el.textContent=value}
  const play=$('#play'),timeline=$('#progress'),remain=$('#remain'),stages=$('.stages')
  const left=()=>!limit?0:armed?limit*60-(record?.offset||0):Math.max(0,deadline-(ctx?.currentTime||0))
- const elapsed=()=>limit?Math.max(0,limit*60-left()):0
+ // Keep the same position when rebuilding a deadline with a new duration.
+ const elapsed=()=>limit?Math.max(0,Math.round((limit*60-left())*1000)/1000):0
  const phasesByType={
   work:['Настройка','Концентрация','Завершение'],
   sleep:['Замедление','Отдых','Затихание'],
@@ -42,35 +44,37 @@ const room=(()=>{
   $('#afterSession').hidden=!(active&&finished)
   timeline.hidden=!active&&!limit
   $('#quickTimer').hidden=active||!!limit
-  const clock=format(Math.ceil(time))
+  const clock=format(Math.ceil(time-1e-7))
   const timerLeft=$('#timerLeft')
   if(timerLeft)txt(timerLeft,limit?clock:'Выкл')
   if(timeline.hidden)return
-  const label=finished?'Сеанс завершён':active?(playing?'':'Пауза · ')+clock:'Таймер · '+clock
+  const label=finished?'Сеанс завершён':active?(playing?'':'Пауза · ')+clock:(playing?'Таймер':'Таймер на паузе')+' · '+clock
   txt(remain,label)
-  timeline.setAttribute('aria-label',label+(active?' · Управление сеансом':' · Изменить таймер'))
-  if(!active)return
-  const type=stageOf(id)
-  if(stages.dataset.type!==type){
-   stages.dataset.type=type
-   stages.innerHTML=phasesByType[type].map(n=>'<span>'+n+'</span>').join('')
+  if(!active){
+   timeline.setAttribute('aria-label',label+' · Изменить таймер')
+   return
   }
-  const p=finished?1:limit?1-time/(limit*60):0
-  const n=p<.12?0:p<.9?1:2
-  // Map the short intro and outro onto equally legible stage labels.
-  const pos=p<.12?p/.12:p<.9?1+(p-.12)/.78:2+(p-.9)/.1
-  timeline.style.setProperty('--position',100*pos/3+'%')
-  for(let j=0;j<3;j++)stages.children[j].classList.toggle('active',j===n)
+  const type=stageOf(id)
+  const p=finished?1:limit?Math.max(0,Math.min(1,1-time/(limit*60))):0
+  const phase=phasesByType[type][p<.12?0:p<.9?1:2]
+  txt(stages,phase)
+  timeline.style.setProperty('--position',100*p+'%')
+  timeline.setAttribute('aria-label',(finished?'':phase+' · ')+label+' · Управление сеансом')
   const row=$('.sessions [aria-current] small')
   if(row)txt(row,finished?'Готово':clock)
   const live=$('#sessionLeft')
   if(live)txt(live,label)
   if(finished&&body.classList.contains('cinema'))$('#restore').click()
  }
+ // A scenario owns the audio clock. Keep the remaining mode timer off that clock.
+ let pausedTimer=0
  let resumePoint=read('resume',null)
  function beforeSession(i){
   if(timed()&&record.i!==i)remember()
-  else if(!timed())saveChoice()
+  else if(!timed()){
+   pausedTimer=Math.ceil(left()-1e-7)
+   saveChoice()
+  }
   clearAction()
   if(resumePoint?.i===i){resumePoint=null;write('resume',null)}
  }
@@ -156,16 +160,24 @@ const room=(()=>{
   if(playing)pause()
   if(valid(lastMode))restore(lastMode)
   else selectMode(0,false)
+  if(pausedTimer>0)resetClock(pausedTimer/60,true)
+  pausedTimer=0
   if(resumePoint)action('Сеанс на паузе','Продолжить',resume)
  }
  let waiting
  function sync(){
   const i=mainIndex()
+  if(i!==lastMode?.i&&lastMode&&!timed())firstFile=null
   if(!timed()&&i<16)saveChoice()
   if(i===11&&record?.direct)colorIndex=record.g.takes.indexOf(record.t)
   const options=$('#modeOptions')
   options.hidden=i!==10&&i!==11
-  if(!options.hidden)options.setAttribute('aria-label',i===10?'Слои природы':'Выбрать шум')
+  if(!options.hidden){
+   const detail=i===10?'Слои природы':'Выбрать шум · '+noiseName(record.t,colorIndex)
+   options.setAttribute('aria-label',detail)
+   options.title=detail
+  }
+  play.classList.toggle('playing',playing)
 
   const isLoading=!!loading&&playing
   if(!isLoading){
@@ -195,17 +207,21 @@ const room=(()=>{
   miniPlayer.update()
  }
  function clearAction(){
-  firstFile=null
   clearTimeout(notice)
   $('#toast').hidden=true
  }
- function action(message,label,fn){
+ function action(message,label,fn,place='session'){
   const t=$('#toast')
   clearTimeout(notice)
+  t.dataset.place=place
   t.textContent=message
   button(t,label,()=>{clearAction();fn()})
   t.hidden=false
-  notice=setTimeout(clearAction,7000)
+  function expire(){
+   if(t.matches(':hover,:focus-within'))notice=setTimeout(expire,1000)
+   else clearAction()
+  }
+  notice=setTimeout(expire,7000)
  }
  function launchGlyph(el){
   if(still||!el||el.offsetWidth===0)return
@@ -232,7 +248,11 @@ const room=(()=>{
  }
  function paint(render,focus,scroll=0){
   stopTrial()
-  dlg.classList.toggle("timerMode",render===timer)
+  dlg.classList.toggle('timerMode',render===timer)
+  dlg.dataset.panel=render===natureControls?'nature':render===noiseControls?'noise':
+   render===layerList?'layers':render===sessionControls?'session':render===timer?'timer':'volume'
+  if(!still&&dlg.open&&view!==render)content.animate(
+   [{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:220,easing:'ease-out'})
   view=render
   content.replaceChildren()
   back.hidden=!history.length
@@ -290,15 +310,21 @@ const room=(()=>{
  }
  function natureControls(){
   heading('Природа')
-  const adjust=()=>{if(unit?.scene===4)beds(unit).catch(()=>toast('Не удалось загрузить слой'));saveChoice()}
-  range('Основа',field,0,()=>{if(unit?.scene===4)ramp(unit.low.gain,field[0]*(unit.factor??1));saveChoice()},100)
-  section('Слои',()=>{nature.fill(0);field[0]=1;adjust();repaint()})
+  const updateReset=()=>{
+   const reset=$('.divider button')
+   if(reset)reset.hidden=!nature.some(Boolean)&&field[0]===1
+  }
+  const adjust=()=>{updateReset();if(unit?.scene===4)beds(unit).catch(()=>toast('Не удалось загрузить слой'));saveChoice()}
+  range('Основа',field,0,()=>{if(unit?.scene===4)ramp(unit.low.gain,field[0]*(unit.factor??1));updateReset();saveChoice()},100)
+  const count=nature.filter(Boolean).length
+  section(count?'Слои · '+count:'Слои',()=>{nature.fill(0);field[0]=1;adjust();repaint()})
+  updateReset()
   elements.forEach((e,i)=>{
    if(!nature[i])return
    const control=range(e.label,nature,i,adjust)
    control.onchange=()=>{if(!nature[i])repaint()}
   })
-  row('Добавить слой',()=>push(layerList),icon('plus'))
+  row(count===elements.length?'Изменить слои':'Добавить слой',()=>push(layerList),icon(count===elements.length?'forward':'plus'))
  }
  function layerList(){
   heading('Слои природы')
@@ -310,6 +336,17 @@ const room=(()=>{
    group.querySelector('.trackTitle').setAttribute('aria-pressed',!!nature[i])
   })
  }
+ // Small monochrome signatures distinguish the nine choices even without colour.
+ function signature(index){
+  const bars=Array.from({length:21},(_,j)=>{
+   const x=j/20,peak=1-Math.abs(2*x-1)
+   const contour=[peak,.95-.55*x,.8,.6+.35*Math.cos(2*Math.PI*x),.23+.77*x,
+    .12+.88*x*x,1-.87*x,.9*peak**2+.1,1-.78*Math.sqrt(x)][index]
+   const h=(2+13*contour*(.65+.35*Math.sin(j*7.8+index))).toFixed(1)
+   return 'M'+(2+j*4)+' '+(18-h)+'v'+2*h
+  })
+  return '<svg class="signature" aria-hidden="true" viewBox="0 0 84 36"><path d="'+bars.join('')+'" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
+ }
  function noiseControls(){
   heading('Цветные шумы')
   const box=document.createElement('div')
@@ -317,7 +354,7 @@ const room=(()=>{
   content.append(box)
   record.g.takes.slice(0,9).forEach((t,i)=>{
    const active=record.t===t
-   const b=button(box,(active?icon('check'):'')+noiseName(t,i),()=>{
+   const b=button(box,signature(i)+noiseName(t,i)+(active?icon('check'):''),()=>{
     colorIndex=i;record={...record,t};auto=false;change();repaint()
    },active)
    b.setAttribute('aria-pressed',active)
@@ -345,7 +382,7 @@ const room=(()=>{
   const input=$('.timeInput input'),scale=$('.scale'),ticks=$('.ticks'),presets=$('.times')
   const minus=$('.digits button'),plus=$('.digits button:last-child'),apply=$('#content .primary')
   const clamp=n=>Math.min(240,Math.max(1,n))
-  let value,gesture
+  let value,gesture,prior
   // A fixed needle and a moving tape. The same spacing drives click and drag.
   const step=()=>scale.clientWidth/(scale.clientWidth<400?32:50)
   for(let m=1;m<=240;m++){
@@ -374,9 +411,9 @@ const room=(()=>{
   }
   minus.onclick=()=>set(value-1)
   plus.onclick=()=>set(value+1)
-  input.onfocus=()=>input.select()
+  input.onfocus=()=>{prior=value;input.select()}
   input.oninput=()=>set(+input.value,true)
-  input.onblur=()=>set(value)
+  input.onblur=()=>set(input.validity.valid?value:prior)
   scale.onpointerdown=e=>{
    if(e.button!==0||!e.isPrimary)return
    scale.setPointerCapture(e.pointerId)
@@ -422,23 +459,22 @@ const room=(()=>{
   if(limit)row('Выключить таймер',()=>{resetClock(0);close()},'<small id="timerLeft">'+format(Math.ceil(left()))+'</small>').className='clearTimer'
  }
  function sessionControls(){
-  heading('Сеанс')
+  heading(titles[record.i])
   const line=document.createElement('div')
   line.className='sessionLeft'
-  line.innerHTML=titles[record.i]+'<span id="sessionLeft">'+remain.textContent+'</span>'
+  line.innerHTML='<span id="sessionLeft">'+remain.textContent+'</span>'
   content.append(line)
   if(!finished){
    if(record.minutes<120)row('Добавить '+Math.min(5,120-record.minutes)+' мин',()=>{if(resize(Math.min(120,record.minutes+5)))close()},icon('plus'))
    row('Изменить длительность',()=>configure(record.i))
    row('К режимам',leaveToModes,'<small>Сеанс сохранится</small>'+icon('forward'))
-   section('Завершение')
    row('Завершить сеанс',()=>{
     remember()
     const point=resumePoint
     resumePoint=null;write('resume',null)
     close();finishClock()
-    if(point)action('Сеанс завершён','Отменить',()=>{resumePoint=point;resume()})
-   },icon('stop'))
+    if(point)action('','Отменить завершение',()=>{resumePoint=point;resume()},'finish')
+   },icon('stop')).classList.add('finishSession')
   }else{
    row('Повторить · '+record.minutes+' мин',()=>{close();play.click()},icon('play'))
    row('Вернуться к режимам',leaveToModes)
@@ -451,6 +487,7 @@ const room=(()=>{
   audio.pause()
   audio.removeAttribute('src')
   control.innerHTML=icon('play')
+  control.title=control.dataset.listen
   control.setAttribute('aria-pressed','false')
   if(restorePlayer&&resume&&!playing&&!finished)start()
  }
@@ -463,6 +500,7 @@ const room=(()=>{
   audio.volume=level
   trial={resume,audio,control}
   control.innerHTML=icon('pause')
+  control.title='Остановить пробу · '+t.label
   control.setAttribute('aria-pressed','true')
   audio.onended=()=>{if(trial?.audio===audio)stopTrial()}
   audio.play().catch(()=>{
@@ -478,7 +516,7 @@ const room=(()=>{
   const listen=button(group,icon('play'),()=>preview(t,listen))
   listen.className='audition'
   listen.setAttribute('aria-pressed','false')
-  listen.title='Прослушать · '+label
+  listen.title=listen.dataset.listen='Прослушать · '+label
   button(group,'<span>'+label+'</span>'+suffix,fn).className='trackTitle'
   content.append(group)
   return group
@@ -519,14 +557,33 @@ const room=(()=>{
   document.addEventListener('fullscreenchange',()=>{
    $('#full').innerHTML=icon(document.fullscreenElement?'contract':'full')
   })
-  const vary=$('#next').onclick
   $('#next').onclick=()=>{
    if(timed())return
    const old=snapshot(),id=mainIndex()
    firstFile=null
-   vary()
-   if(!still)canvas.animate([{filter:'brightness(1)'},{filter:'brightness(1.65)',offset:.32},{filter:'brightness(1)'}],{duration:830})
-   action(id===10?'Новый микс':'Новый вариант','Вернуть',()=>restore(old))
+   if(id===0){
+    focusProfile='deep'
+    seed=1+Math.floor(Math.random()*2147483646)
+   }else if(extended[id]){
+    const choices=extended[id].filter(t=>t.file!==old.first)
+    firstFile=choices[Math.floor(Math.random()*choices.length)].file
+   }else if(id===10){
+    nature.fill(0)
+    const pool=elements.map((_,k)=>k)
+    for(let j=0;j<3;j++){
+     const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0]
+     nature[k]=.27+Math.random()*.44
+    }
+   }else{
+    const takes=record.g.takes
+    const index=(takes.indexOf(record.t)+1)%(id===11?9:takes.length)
+    record={...record,t:takes[index]}
+    if(id===11)colorIndex=index
+   }
+   // change() replaces the selection without resuming a paused audio context.
+   change(id===0?true:undefined)
+   if(!still)$('#next svg').animate([{rotate:'-45deg',opacity:.3},{rotate:'0deg',opacity:1}],{duration:350,easing:'ease-out'})
+   action(id===10?'Новый микс':id===11?noiseName(record.t,colorIndex):'Новый вариант','Вернуть',()=>restore(old),'mix')
   }
   const id=Number(params.get('mode'))
   if(params.has('mode')&&Number.isInteger(id)&&id>=0&&id<16)selectMode(id,false)
