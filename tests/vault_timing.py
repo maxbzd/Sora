@@ -34,3 +34,18 @@ recent = summarize([(0,60),(150,60),(200,60),(260,60)])
 assert recent == dict(audio_ms=240,gaps=1,missing_ms=90,overlap_ms=10,worst_ms=90)
 assert summarize([(0,60),(66000,60),(66060,60)])['gaps']==0
 print('Recent-window signed gap accounting passed')
+
+from coverage_report import check_log, timing
+log = ['100 01 0 0 15 4000 0', '104 02 0 0 4 8000 4000', '105 01 1 15 3 8100 4000']
+sizes = {'01':18,'02':4}
+assert check_log(log,sizes)
+assert not check_log(log[:-1],sizes)
+assert not check_log(log + [log[-1]],sizes)
+assert not check_log([*log[:-1],log[-1].replace('1 15','2 15')],sizes)
+assert not check_log([*log[:-1],log[-1].replace('15 3','14 3')],sizes)
+assert not check_log(log,{'01':18})
+assert not check_log([], {})
+stats = timing([(0,20000),(20010,18000),(38000,23000)],18000)
+assert stats == dict(audio=61000,missing=10,overlap=10,longest=21000,candidates=2,usable=39000)
+assert timing([(0,19999)],18000)['candidates']==0
+print('Chunk order, file sizes, signed jumps and guarded durations passed')

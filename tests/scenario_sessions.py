@@ -15,14 +15,14 @@ with sync_playwright() as pw:
     p.on('pageerror',lambda err:errors.append(str(err)))
     p.goto(base)
     ids=p.evaluate("Object.keys(sceneBanks).map(Number)")
-    assert len(ids)==12
+    assert set(ids)==set(range(16,33))-{17,31}
     print(p.evaluate("""()=>{
       let checked=0
       for(const id of Object.keys(sceneBanks))for(let min=1;min<=120;min++)for(const pick of [0,.37,.999]){
         const seconds=60*min, route=scenePlan(id,seconds,()=>pick)
         const spec=sceneBanks[id]
         if(route[0].at<4||route[0].index!==0||route.at(-1).index!==spec.seconds.length-1||
-           route.at(-1).at>seconds-18||route.at(-1).at+spec.seconds.at(-1)<seconds+2.5)
+           route.at(-1).at>seconds-(spec.fade??8)-10||route.at(-1).at+spec.seconds.at(-1)<seconds+2.5)
           throw Error('Bad ending '+id+' '+min)
         if(spec.outro&&min>=2){
           const expected=spec.outro.join()
@@ -32,7 +32,7 @@ with sync_playwright() as pw:
         }
         for(let j=1;j<route.length;j++){
           const a=route[j-1],z=route[j]
-          if(a.index===z.index||z.at-a.at<10||z.at-a.at>spec.seconds[a.index]-8.9)
+          if(a.index===z.index||z.at-a.at<10||z.at-a.at>spec.seconds[a.index]-(spec.fade??8)-2.99)
             throw Error('Invalid transition '+id+' '+min)
         }
         checked++
@@ -65,7 +65,7 @@ with sync_playwright() as pw:
         p.goto(base)
         p.evaluate("v=>window.checkClips=v",bool(os.getenv("SONA_CHECK_CLIPS")))
         result=p.evaluate("""async i=>{
-          const sr=48000,seconds=180
+          const sr=48000,seconds=180,fade=sceneBanks[i].fade??8
           ctx=new OfflineAudioContext(2,sr*seconds,sr)
           const item={i,t:groups[i].takes[0],minutes:3}
           const u={bus:ctx.createGain(),serial:revision,startup:new AbortController(),sources:[]}
@@ -74,7 +74,7 @@ with sync_playwright() as pw:
           // Suspend the audio clock after each overlap while the test fetches
           // the next real file. Network time must not race offline rendering.
           await u.pending
-          const checkpoints=u.route.slice(0,-1).map(x=>ctx.suspend(x.at+9))
+          const checkpoints=u.route.slice(0,-1).map(x=>ctx.suspend(x.at+fade+1))
           const render=ctx.startRendering()
           for(const point of checkpoints){
             await point
@@ -88,7 +88,7 @@ with sync_playwright() as pw:
             const left=out.getChannelData(0),right=out.getChannelData(1)
             const clips=u.route.map(({at})=>{
               const a=Math.round(at*sr)
-              const mono=new Int16Array(8*sr/4)
+              const mono=new Int16Array(fade*sr/4)
               for(let k=0;k<mono.length;k++){
                 let mix=0
                 for(let c=0;c<4;c++)mix+=left[a+4*k+c]+right[a+4*k+c]
@@ -103,7 +103,7 @@ with sync_playwright() as pw:
             const x=out.getChannelData(ch)
             // At 84.74000000000001 s the source and gain curve used to
             // round to different frames. Check both ends of every overlap.
-            for(const {at} of u.route)for(const time of [at,at+8]){
+            for(const {at} of u.route)for(const time of [at,at+fade]){
               const n=Math.round(time*sr)
               let edge=0,nearby=0
               for(let j=n-96;j<=n+96;j++){

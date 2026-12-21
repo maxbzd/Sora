@@ -211,8 +211,11 @@ const sceneBanks={
  24:{seconds:[28.84,34,34,34,32.5],gain:.64,first:4,middle:[1,3],outro:[2,4]},
  25:{seconds:[34,28.96,34,34,34,32.5,34,34],gain:.64,first:4},
  26:{seconds:[31.36,32.86,34,34,27.1],gain:.56,first:5},
+ 27:{seconds:[21.1,20,18.28,21.52],gain:.72,first:6,fade:5,middle:[1,2,0]},
+ 28:{seconds:[19.96,19.48,18.34,21.52,19.78,26.14,43],gain:.69,first:6,fade:5},
  29:{seconds:[35.14,34.84,48,37.12,46,48,48,48,35.14],gain:.62,first:12,outro:[7,8]},
- 30:{seconds:[34.84,34.9,48,47.62,46,48,48,38.08],gain:.5,first:10}
+ 30:{seconds:[34.84,34.9,48,47.62,46,48,48,38.08],gain:.5,first:10},
+ 32:{seconds:[25.78,43,18.4,19.42,20.02,18.34,25.48,43],gain:.46,first:6,fade:5}
 }
 if(scenePreview)window.addEventListener('load',()=>{
  const id=Number(new URLSearchParams(location.search).get('scenario'))
@@ -220,22 +223,24 @@ if(scenePreview)window.addEventListener('load',()=>{
 },{once:true})
 
 // Keep the quietest takes together at the end of the session. Reserve
-// eight seconds for each fade and three for the native loop seam and trim.
+// the fade plus three seconds for the native loop seam and trim.
+// Short takes need a shorter fade so the incoming and outgoing fades stay apart.
 function scenePlan(id,seconds,random=Math.random){
- const {first,seconds:durations,outro=[durations.length-1],middle=
+ const {first,fade=8,seconds:durations,outro=[durations.length-1],middle=
   Array.from({length:outro[0]-1},(_,i)=>i+1)}=sceneBanks[id]
+ const advance=index=>durations[index]-fade-3
  const route=[]
  let at=Math.min(first,seconds-36)
  function add(index){
   route.push({index,at})
-  at+=durations[index]-11
+  at+=advance(index)
  }
  add(0)
  // Short sessions can fit only the final take of a two-part ending.
  const ending=outro.slice()
- while(ending.length>1&&seconds-18-(durations[ending[0]]-11)<first+10)ending.shift()
+ while(ending.length>1&&seconds-fade-10-advance(ending[0])<first+10)ending.shift()
  const release=seconds-durations.at(-1)+3-
-  ending.slice(0,-1).reduce((total,index)=>total+durations[index]-11,0)
+  ending.slice(0,-1).reduce((total,index)=>total+advance(index),0)
  let pass=0
  while(at<release){
   const shift=pass++===0?0:Math.floor(random()*middle.length)
@@ -249,7 +254,7 @@ function scenePlan(id,seconds,random=Math.random){
  for(const index of ending)add(index)
  // Work backwards to keep adjacent fades apart and avoid starting
  // another sound during the final volume ramp.
- route.at(-1).at=Math.min(seconds-18,route.at(-1).at)
+ route.at(-1).at=Math.min(seconds-fade-10,route.at(-1).at)
  for(let i=route.length-2;i>=0;i--){
   route[i].at=Math.min(route[i].at,route[i+1].at-10)
  }
@@ -309,10 +314,11 @@ function followScene(u,id,current,step,retry=true){
    a[i]=Math.cos(i*Math.PI/512)
    b[i]=Math.sin(i*Math.PI/512)
   }
-  current.level.gain.setValueCurveAtTime(a,start,8)
-  next.level.gain.setValueCurveAtTime(b,start,8)
+  const fade=sceneBanks[id].fade??8
+  current.level.gain.setValueCurveAtTime(a,start,fade)
+  next.level.gain.setValueCurveAtTime(b,start,fade)
   next.src.start(start)
-  current.src.stop(start+8)
+  current.src.stop(start+fade)
   const cue=ctx.createConstantSource()
   cue.offset.value=0;cue.connect(u.bus);u.sources.push(cue)
   cue.onended=()=>{
@@ -322,7 +328,7 @@ function followScene(u,id,current,step,retry=true){
    while(i<u.route.length&&u.origin+u.route[i].at<start+10)i++
    followScene(u,id,next,i)
   }
-  cue.start();cue.stop(start+8)
+  cue.start();cue.stop(start+fade)
  }).catch(error=>{
   if(!live())return
   u.sceneFallback=error.message
