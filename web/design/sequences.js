@@ -109,7 +109,6 @@ const sequences=(()=>{
  function control(parent,label,icon,action){
   const b=button(parent,icon,action)
   b.setAttribute('aria-label',label)
-  b.title=label
   return b
  }
  function list(){
@@ -209,7 +208,6 @@ const sequences=(()=>{
     const pick=button(row,emblem(step[0])+'<span>'+titles[step[0]]+'</span>'+svg('chevron'),()=>choose(plan,origin,j))
     pick.className='pickStep'
     const field=text(row,'label','')
-    field.title='От 1 до 240 минут'
     const input=text(field,'input','')
     input.type='number';input.min='1';input.max='240';input.required=true;input.inputMode='numeric'
     input.setAttribute('aria-label','Минуты, этап '+(j+1))

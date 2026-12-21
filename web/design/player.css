@@ -26,7 +26,7 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
 .transport button:hover{color:white}
 #previousMode svg,#followingMode svg{transform:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;fill:none;width:22px;height:22px}
 #play{background:white;border:0;color:black;width:57px;height:57px;aspect-ratio:1}
-#play:hover{box-shadow:0 0 26px #fff3}
+#play:hover{background:#f4f4f4;color:black;box-shadow:0 0 26px #fff3}
 #play svg{width:21px;height:21px}
 .volume{right:var(--edgeX)}
 .volume input{width:clamp(80px,9vw,155px)}

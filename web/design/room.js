@@ -248,7 +248,6 @@ const room=(()=>{
   if(!options.hidden){
    const detail=i===10?'Слои природы':'Выбрать шум · '+noiseName(record.t,colorIndex)
    options.setAttribute('aria-label',detail)
-   options.title=detail
   }
   if(sequences.active)$('#next').hidden=true
   txt($('#again'),sequences.active?'Повторить':'Другой сценарий')
@@ -266,7 +265,6 @@ const room=(()=>{
    },300)
   }
   const label=isLoading?'Подготовка звука · Отменить':sequences.done?'Повторить последовательность':finished?'Повторить · '+record.minutes+' мин':playing?'Пауза':'Играть'
-  play.title=label
   play.setAttribute('aria-label',label)
   if(playing||finished||+$('#problem').dataset.mode!==i)$('#problem').hidden=true
   if(!timed()&&record&&record.g.takes.length===1)$('#next').hidden=true
@@ -562,7 +560,7 @@ const room=(()=>{
   audio.pause()
   audio.removeAttribute('src')
   control.innerHTML=icon('play')
-  control.title=control.dataset.listen
+  control.setAttribute('aria-label',control.dataset.listen)
   control.setAttribute('aria-pressed','false')
   if(restorePlayer&&resume&&!playing&&!finished)start()
  }
@@ -576,14 +574,14 @@ const room=(()=>{
   audio.volume=level
   trial={resume,audio,control}
   control.innerHTML=icon('pause')
-  control.title='Остановить пробу · '+t.label
+  control.setAttribute('aria-label','Остановить пробу · '+t.label)
   control.setAttribute('aria-pressed','true')
   audio.onended=()=>{if(trial?.audio===audio)stopTrial()}
   audio.play().catch(()=>{
    if(trial?.audio!==audio)return
    stopTrial()
    control.innerHTML='!'
-   control.title='Не удалось загрузить. Повторить'
+   control.setAttribute('aria-label','Не удалось загрузить. Повторить')
   })
  }
  function trackRow(t,label,fn,suffix){
@@ -592,7 +590,8 @@ const room=(()=>{
   const listen=button(group,icon('play'),()=>preview(t,listen))
   listen.className='audition'
   listen.setAttribute('aria-pressed','false')
-  listen.title=listen.dataset.listen='Прослушать · '+label
+  listen.dataset.listen='Прослушать · '+label
+  listen.setAttribute('aria-label',listen.dataset.listen)
   button(group,'<span>'+label+'</span>'+suffix,fn).className='trackTitle'
   content.append(group)
   return group

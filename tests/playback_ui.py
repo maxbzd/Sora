@@ -10,6 +10,12 @@ with sync_playwright() as pw:
     errors = []
     p.on('pageerror', lambda err: errors.append(str(err)))
     p.goto(url + '?mode=0')
+    p.wait_for_selector('#launch',state='detached')
+    p.hover('#play')
+    p.wait_for_timeout(400)
+    assert p.locator('[title]').count()==0
+    assert p.get_attribute('#play','aria-label')=='Играть'
+    assert p.locator('#play').evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(244, 244, 244)'
     pending = []
     p.route('**/reference.mp3', lambda route: pending.append(route))
     p.click('#play')
@@ -30,6 +36,8 @@ with sync_playwright() as pw:
     p.click('#problem button')
     p.wait_for_function('playing && !loading && unit?.original')
     assert not p.is_visible('#problem')
+    assert p.get_attribute('#play','aria-label')=='Пауза'
+    assert p.locator('[title]').count()==0
     p.wait_for_function('document.body.classList.contains("listening")')
     assert p.locator('.transport').evaluate("e=>getComputedStyle(e).pointerEvents==='none'")
     p.mouse.move(10,10)
@@ -46,6 +54,8 @@ with sync_playwright() as pw:
         window.on('pageerror', lambda err: errors.append(str(err)))
         window.set_viewport_size(dict(width=344,height=274))
         assert window.inner_text('strong')=='Фокус'
+        assert window.locator('[title]').count()==0
+        assert window.get_attribute('button:last-child','aria-label')=='Играть'
         window.click('button:last-child')
         p.wait_for_function('playing && unit && !loading')
         window.wait_for_function("document.querySelector('small').innerText==='Играет'")

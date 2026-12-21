@@ -129,7 +129,7 @@ with sync_playwright() as pw:
     loaded()
     p.evaluate('deadline=ctx.currentTime+.5')
     p.wait_for_function('finished && !playing')
-    assert p.get_attribute('#play', 'title') == 'Повторить · 1 мин'
+    assert p.get_attribute('#play', 'aria-label') == 'Повторить · 1 мин'
     p.set_viewport_size({'width': 320, 'height': 568})
     assert p.is_visible('#afterSession')
     click('#again')

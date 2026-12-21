@@ -63,6 +63,10 @@ function resetIdle(){
 }
 for(const event of ['pointermove','pointerdown','keydown','focusin'])document.addEventListener(event,resetIdle,{passive:true})
 dlg.addEventListener('close',resetIdle)
+// Studio uses native hints. The Sona player provides accessible names only.
+function labelAction(el,text){
+ el.setAttribute(el.hasAttribute('aria-label')?'aria-label':'title',text)
+}
 function show(){
  window.sonaStage?.continuity?.sync()
  shape=families[mainIndex()]
@@ -83,11 +87,12 @@ function show(){
  if($('#scenarios'))$('#allModes').setAttribute('aria-pressed',!timed()&&(!record||!!record.direct))
  $('#scenarios')?.setAttribute('aria-pressed',timed())
  updateProgress()
- $('#play').innerHTML=svg(playing?'pause':'play');$('#play').title=playing?'Пауза':'Играть'
+ $('#play').innerHTML=svg(playing?'pause':'play')
+ if(!window.sonaStage)labelAction($('#play'),playing?'Пауза':'Играть')
  $('#next').innerHTML=svg(timed()?'library':'mix')
  if($('#next').closest('.volume'))$('#next').hidden=timed()
  else $('#next').title=!record&&mode===0&&focusProfile==='recording'?'Перейти к длинному сеансу Endel':timed()?'Выбрать сценарий':record?'Следующая запись':'Новый вариант'
- $('#mute').innerHTML=svg(level?'volume':'muted');$('#mute').title=level?'Выключить звук':'Включить звук'
+ $('#mute').innerHTML=svg(level?'volume':'muted');labelAction($('#mute'),level?'Выключить звук':'Включить звук')
  $('#volumePct').textContent=Math.round(level*100)+'%'
  $('#vol').value=Math.round(level*100);$('#vol').style.setProperty('--v',$('#vol').value+'%')
  window.sonaStage?.sync?.()
@@ -107,7 +112,7 @@ $('#full').onclick=async()=>{
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
  catch{toast('Полный экран недоступен')}
 }
-document.onfullscreenchange=()=>$('#full').title=document.fullscreenElement?'Свернуть':'На весь экран'
+document.onfullscreenchange=()=>labelAction($('#full'),document.fullscreenElement?'Свернуть':'На весь экран')
 function ramp(p,v,t=.23){p.cancelScheduledValues(ctx.currentTime);p.setTargetAtTime(v,ctx.currentTime,t)}
 const cache=new Map()
 async function sample(t,loop=true){
