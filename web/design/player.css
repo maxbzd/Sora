@@ -5,7 +5,9 @@ body :is(header,main,footer){display:contents;filter:none}
 button:hover{color:white;background:none}
 button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3px}
 .logo,.tools,.transport,.volume,#allModes,#progress,#current{position:absolute;margin:0;z-index:3;transition:opacity .45s,color .3s}
-.logo,.tools{top:calc(var(--top)/2);transform:translateY(-50%)}
+/* Center groups in layout. A fractional transform on the parent resamples
+   neighboring icons when a child starts or stops a composited transition. */
+.logo,.tools{top:0;bottom:calc(100% - var(--top));margin-block:auto;height:max-content}
 .logo{left:var(--edgeX);font:600 14px Manrope;letter-spacing:.45em}
 .tools{right:calc(var(--edgeX) - 10px);gap:12px}
 .tools button{width:44px;height:44px}
@@ -17,16 +19,16 @@ button:focus-visible,input:focus-visible{outline:1px solid #aaa;outline-offset:3
 #modeTitle{display:block;max-width:75vw;white-space:normal;text-wrap:balance}
 #progress{left:50%;transform:translateX(-50%);top:69%;font-size:12px;color:#ddd;width:170px;text-shadow:0 0 4px black}
 #progress:after{height:1px;margin-top:6px}
-.transport,.volume,#allModes{bottom:calc(var(--base)/2);transform:translateY(50%);gap:5px}
+.transport,.volume,#allModes{top:calc(100% - var(--base));bottom:0;height:max-content;margin-block:auto;gap:5px}
 #allModes{left:var(--edgeX);gap:13px;padding:0;font-weight:500;font-size:15px;color:#ddd}
 #allModes svg{width:23px;height:23px}
 #allModes:hover{color:white}
-.transport{left:50%;transform:translate(-50%,50%);gap:18px}
+.transport{inset-inline:0;width:max-content;margin-inline:auto;gap:18px}
 .transport button{width:44px;height:44px;color:#bbb}
 .transport button:hover{color:white}
 #previousMode svg,#followingMode svg{transform:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;fill:none;width:22px;height:22px}
 #play{background:white;border:0;color:black;width:57px;height:57px;aspect-ratio:1}
-#play:hover{background:#f4f4f4;color:black;box-shadow:0 0 26px #fff3}
+#play:hover{transform:none;background:#f4f4f4;color:black;box-shadow:0 0 0 1.3px #f4f4f4,0 0 16px #ffffff30}
 #play svg{width:21px;height:21px}
 .volume{right:var(--edgeX)}
 .volume input{width:clamp(80px,9vw,155px)}
@@ -208,8 +210,7 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
  body:not(.reduce) dialog[open]{animation:appear .32s ease-out}
  @keyframes appear{from{opacity:0;translate:0 6px}}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media(prefers-reduced-motion:reduce){*::after{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 
 
 @media(prefers-reduced-motion:no-preference){
@@ -249,8 +250,8 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 #current{pointer-events:none;text-align:center}
 #ribbon{
  --slot:clamp(48px,4.15vw,76px);
- position:absolute;z-index:4;left:50%;top:min(77%,calc(100% - var(--base) - 32px));
- transform:translate(-50%,-50%);width:min(94vw,calc(16 * var(--slot)));
+ position:absolute;z-index:4;inset-inline:0;top:min(77%,calc(100% - var(--base) - 32px));
+ margin-inline:auto;margin-top:-39px;width:min(94vw,calc(16 * var(--slot)));
  transition:opacity .52s
 }
 #modes{position:relative;display:flex;align-items:center;overflow-x:auto;scrollbar-width:none;height:78px;overscroll-behavior-x:contain;touch-action:pan-x}
@@ -260,18 +261,17 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 #modes [aria-pressed=true]{color:#fff}
 #modes [aria-pressed=true] .glyph{transform:translateY(-3px) scale(1.25);stroke-width:2.1}
 #modes i{position:absolute;left:-8px;bottom:10px;width:16px;height:2px;border-radius:2px;background:white;pointer-events:none;transition:transform .54s cubic-bezier(.21,.77,.2,1)}
-#modeHint{white-space:nowrap;position:absolute;top:-12px;transform:translate(-50%,4px);opacity:0;color:white;pointer-events:none;transition:opacity .18s,transform .26s;text-shadow:0 1px 4px black,0 0 10px black;font:500 13px Manrope}
-#modeHint.visible{opacity:1;transform:translate(-50%,0)}
+#modeHint{white-space:nowrap;position:absolute;top:-12px;transform:translate(-50%,4px);opacity:0;color:white;pointer-events:none;transition:opacity .09s,transform .16s;text-shadow:0 1px 4px black,0 0 10px black;font:500 13px Manrope}
+#modeHint.visible{opacity:1;transform:translate(-50%,0);transition-duration:.16s,.2s;transition-delay:.06s}
 @media(hover:hover){
  #modes button:hover{color:white}
- #modes button:hover .glyph{transform:translateY(-5px) scale(1.29)}
- #modes button:has(+ button:hover) .glyph,#modes button:hover+button:not([aria-pressed=true]) .glyph{transform:translateY(-2px) scale(1.08)}
- #modes [aria-pressed=true]:has(+ :hover) .glyph{transform:translateY(-3px) scale(1.25)}
- .listening #ribbon{opacity:0;transition-duration:1.4s}
+ #modes button:not([aria-pressed=true]):hover .glyph{transform:translateY(-3px) scale(1.16)}
 }
 #modes button:focus-visible{color:white}
 .glyph .ink{transform-origin:24px 24px}
-#modes button:is(:hover,:focus-visible,[aria-pressed=true]) .ink{animation:var(--gesture) var(--inkTiming,3.6s ease-in-out) infinite}
+/* Pause at the current phase instead of resetting every stroke on pointer exit. */
+#modes .ink{animation:var(--gesture) var(--inkTiming,3.6s ease-in-out) infinite paused}
+#modes button:is(:hover,:focus-visible,[aria-pressed=true]) .ink{animation-play-state:running}
 @keyframes currentInk{50%{transform:translate(3.8px,-4.55px)}}
 @keyframes pinInk{50%{transform:scale(1.28)}}
 @keyframes readInk{50%{transform:translateY(2px)}}

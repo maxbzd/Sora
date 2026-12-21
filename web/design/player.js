@@ -15,14 +15,26 @@
   }
   resetIdle()
  }
- function label(el){
-  hint.textContent=el.getAttribute('aria-label')
-  const b=el.getBoundingClientRect(),area=rail.getBoundingClientRect()
-  const pad=hint.offsetWidth/2+4
-  hint.style.left=Math.max(pad,Math.min(area.width-pad,b.x+b.width/2-area.x))+'px'
-  hint.classList.toggle('visible',el.dataset.index!==String(mainIndex()))
+ // Never move a still-visible caption to the next icon.
+ let hintTimer,touchTimer
+ function hideLabel(){
+  clearTimeout(hintTimer)
+  clearTimeout(touchTimer)
+  hint.classList.remove('visible')
  }
- const hideLabel=()=>hint.classList.remove('visible')
+ function label(el){
+  hideLabel()
+  if(el.dataset.index===String(mainIndex()))return
+  const reveal=()=>{
+   const b=el.getBoundingClientRect(),area=rail.getBoundingClientRect()
+   hint.textContent=el.getAttribute('aria-label')
+   const pad=hint.offsetWidth/2+4
+   hint.style.left=Math.max(pad,Math.min(area.width-pad,b.x+b.width/2-area.x))+'px'
+   hint.classList.add('visible')
+  }
+  if(still||Number(getComputedStyle(hint).opacity)===0)reveal()
+  else hintTimer=setTimeout(reveal,105)
+ }
  for(const i of sequence){
   const el=button(rail,emblem(i),()=>{if(held){held=false;return}switchTo(i)})
   let hold,held=false
@@ -31,7 +43,7 @@
    held=false
    if(e.pointerType!=='mouse')hold=setTimeout(()=>{held=true;label(el)},380)
   }
-  el.onpointercancel=el.onpointerup=()=>{clearTimeout(hold);if(held)setTimeout(hideLabel,850)}
+  el.onpointercancel=el.onpointerup=()=>{clearTimeout(hold);if(held)touchTimer=setTimeout(hideLabel,850)}
   el.oncontextmenu=e=>e.preventDefault()
   el.dataset.index=i
   el.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')label(el)})
@@ -61,7 +73,13 @@
   }
   marker.hidden=!buttons.has(i)
   position(animate)
-  if(!still&&animate)$('#modeTitle').animate([{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:340})
+  if(!still&&animate){
+   const title=$('#modeTitle')
+   const running=title.getAnimations()
+   const intensity=running.length ? .86 : .56
+   running.forEach(a=>a.cancel())
+   title.animate([{opacity:intensity,translate:'0 3px'},{opacity:1,translate:'0 0'}],{duration:280,easing:'ease-out'})
+  }
  }
  function edges(){
   rail.classList.toggle('moreLeft',rail.scrollLeft>2)
@@ -109,11 +127,19 @@
     scoreGallery(section)
     picks.querySelector('button').focus({preventScroll:true})
    }
-   let swap,out
+   let swap,currentCanvas
+   function retirePreview(){
+    const old=currentCanvas
+    currentCanvas=null
+    if(!old)return
+    old.classList.remove('currentPreview')
+    if(still)old.remove()
+    else setTimeout(()=>old.remove(),320)
+   }
    const restore=()=>{
-    clearTimeout(swap);clearTimeout(out)
+    clearTimeout(swap)
+    retirePreview()
     cover.classList.remove('preview')
-    out=setTimeout(()=>cover.querySelector('canvas')?.remove(),280)
    }
    group.onpointerleave=restore
    group.onfocusout=e=>{if(!group.contains(e.relatedTarget))restore()}
@@ -124,16 +150,23 @@
     el.dataset.index=i
     if(current)el.setAttribute('aria-current','true')
     const preview=()=>{
-     clearTimeout(swap);clearTimeout(out)
+     clearTimeout(swap)
+     if(currentCanvas?.dataset.previewIndex===String(i))return
      swap=setTimeout(()=>{
-      if(!cover.isConnected)return
-      cover.querySelector('canvas')?.remove()
+      if(!cover.isConnected||!shelf.open)return
       cover.insertAdjacentHTML('beforeend',scoreCanvas)
-      previewScore(i,cover.lastElementChild)
+      const incoming=cover.lastElementChild
+      incoming.dataset.previewIndex=i
+      // Paint the incoming canvas before fading the outgoing one.
+      previewScore(i,incoming)
+      retirePreview()
+      currentCanvas=incoming
+      incoming.classList.add('currentPreview')
       cover.classList.add('preview')
      },135)
     }
     el.onpointerenter=e=>{if(e.pointerType==='mouse')preview()}
+    el.onpointerleave=()=>clearTimeout(swap)
     el.onfocus=()=>{if(el.matches(':focus-visible'))preview()}
    }
    list.append(group)

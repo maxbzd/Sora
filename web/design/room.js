@@ -324,6 +324,7 @@ const room=(()=>{
   dlg.classList.toggle('timerMode',render===timer)
   dlg.dataset.panel=render===natureControls?'nature':render===noiseControls?'noise':
    render===layerList?'layers':render===sessionControls?'session':render===timer?'timer':'volume'
+  content.getAnimations().forEach(a=>a.cancel())
   if(!still&&dlg.open&&view!==render)content.animate(
    [{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:220,easing:'ease-out'})
   view=render
@@ -490,20 +491,37 @@ const room=(()=>{
   scale.onpointerdown=e=>{
    if(e.button!==0||!e.isPrimary)return
    scale.setPointerCapture(e.pointerId)
-   gesture={x:e.clientX,start:value,id:e.pointerId,drag:false}
+   // Grab the visible ruler even if a preset is still easing into place.
+   const spacing=step()
+   const start=-new DOMMatrixReadOnly(getComputedStyle(ticks).transform).m41/spacing
+   gesture={x:e.clientX,start,spacing,id:e.pointerId,drag:false}
+  }
+  function drag(x){
+   const pos=clamp(gesture.start-(x-gesture.x)/gesture.spacing)
+   if(Math.round(pos)!==value)set(pos)
+   ticks.style.setProperty('--selected',pos)
   }
   scale.onpointermove=e=>{
    if(gesture?.id!==e.pointerId)return
-   const dx=e.clientX-gesture.x
-   if(Math.abs(dx)>3)gesture.drag=true
-   if(gesture.drag)set(gesture.start-dx/step())
+   if(!gesture.drag&&Math.abs(e.clientX-gesture.x)>3){
+    gesture.drag=true
+    scale.classList.add('dragging')
+   }
+   if(gesture.drag)drag(e.clientX)
+  }
+  function settle(){
+   if(!gesture)return
+   gesture=null
+   scale.classList.remove('dragging')
+   ticks.style.setProperty('--selected',value)
   }
   scale.onpointerup=e=>{
    if(gesture?.id!==e.pointerId)return
-   if(!gesture.drag)set(value+(e.clientX-scale.getBoundingClientRect().left-scale.clientWidth/2)/step())
-   gesture=null
+   if(gesture.drag)drag(e.clientX)
+   else set(value+(e.clientX-scale.getBoundingClientRect().left-scale.clientWidth/2)/step())
+   settle()
   }
-  scale.onlostpointercapture=()=>gesture=null
+  scale.onpointercancel=scale.onlostpointercapture=settle
   let wheel=0
   scale.addEventListener('wheel',e=>{
    if(e.ctrlKey)return

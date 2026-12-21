@@ -86,3 +86,7 @@
  .sequenceActions{padding-top:8px}
  .sequenceEditor>input{margin-bottom:7px;font-size:19px}
 }
+@media(prefers-reduced-motion:no-preference){
+ #sequences,.sequenceGrid button{transition:background-color .2s,border-color .2s,color .2s}
+ .sequencePath,.sequencePath i,.sequencePage input{transition:color .2s,background-color .2s,border-color .2s}
+}

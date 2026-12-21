@@ -5,15 +5,11 @@
 #ribbon{width:min(96vw,calc(16 * var(--slot) + 36px));top:min(77%,calc(100% - var(--base) - 31px))}
 #modes button:nth-child(4n+5){margin-left:12px}
 #modeHint{top:calc(100% - 3px);font-size:13px;color:#ddd}
-#modes button:has(+ button:hover) .glyph,#modes button:hover+button:not([aria-pressed=true]) .glyph{transform:none}
-#modes [aria-pressed=true]:has(+ button:hover) .glyph{transform:translateY(-3px) scale(1.25)}
-#modes button:hover .glyph{transform:translateY(-3px) scale(1.16)}
-#modes button[aria-pressed=true]:hover .glyph{transform:translateY(-3px) scale(1.25)}
 .launch{position:fixed;inset:0 auto auto 0;width:36px;height:36px;z-index:6;color:white;pointer-events:none}
 #volumePct{display:block;pointer-events:none;opacity:0;position:absolute;bottom:100%;font-size:12px;color:#ddd;translate:30% 0;transition:opacity .22s;font-variant-numeric:tabular-nums}
 #volumePct.changing,.volume:has(#vol:focus-visible) #volumePct{opacity:1}
-#next:before{width:max-content;white-space:nowrap;content:"Новый вариант";position:absolute;bottom:100%;color:#eee;font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s}
-#next:is(:hover,:focus-visible):before{opacity:1}
+#next:before{width:max-content;white-space:nowrap;content:"Новый вариант";position:absolute;bottom:100%;color:#eee;font-size:13px;opacity:0;pointer-events:none;transition:opacity .15s}
+#next:is(:hover,:focus-visible):before{opacity:1;transition-delay:.24s}
 #play.pending svg{display:none}
 #play.pending:before{content:"";width:18px;height:18px;border-radius:50%;border:1.6px solid #0003;border-top-color:#111;animation:waiting .92s linear infinite}
 @keyframes waiting{to{transform:rotate(1turn)}}
@@ -26,7 +22,7 @@
 .cinema :is(#afterSession,#problem){opacity:0;visibility:hidden;pointer-events:none}
 .listening :is(.logo,.tools,.transport,.volume,#ribbon,#current,#allModes,#afterSession),.listening:not(.keepTime) #progress{pointer-events:none;opacity:0;transition:opacity 1s}
 .listening #space{cursor:none}
-#quickTimer,#progress,#afterSession{position:absolute;z-index:4;left:50%;top:calc(min(77%,100% - var(--base) - 31px) - 66px);width:max-content;max-width:96vw;margin:0;transform:translate(-50%,-50%);transition:opacity .42s,color .25s;padding:0 10px;gap:6px;font-size:13px;color:#bdbdbd}
+#quickTimer,#progress,#afterSession{position:absolute;z-index:4;inset-inline:0;top:calc(min(77%,100% - var(--base) - 31px) - 66px);width:max-content;max-width:96vw;margin:0 auto;transform:translateY(-50%);transition:opacity .42s,color .25s,background-color .22s;padding:0 10px;gap:6px;font-size:13px;color:#bdbdbd}
 #progress svg{height:15px;width:15px}
 #progress{display:flex;flex-direction:column;gap:12px;min-height:36px;line-height:1.45;font-variant-numeric:tabular-nums}
 #progress:after{display:none}
@@ -42,7 +38,7 @@
 .inSession .clockFace i{position:absolute;left:100%;margin-left:8px;opacity:0}
 .inSession #progress:is(:hover,:focus-visible) .clockFace i{opacity:1}
 .inSession #progress .track{position:relative;display:block;width:100%;height:1px;background:linear-gradient(to right,#eee var(--position),#ffffff32 var(--position))}
-.track i{position:absolute;left:var(--position);top:50%;transform:translate(-50%,-50%);width:6px;height:6px;border-radius:50%;background:white;box-shadow:0 0 10px #ffffffad;transition:left .26s linear}
+.track i{position:absolute;left:var(--position);top:50%;transform:translate(-50%,-50%);width:6px;height:6px;border-radius:50%;background:white;box-shadow:0 0 10px #ffffffad;transition:left .26s linear,box-shadow .25s}
 .inSession #progress .stages{display:block;font-size:13px;color:#bbb;letter-spacing:.01em}
 .complete #progress .stages,.complete #progress .track,.complete #allModes:after{display:none}
 .complete #progress{top:70%}
@@ -81,8 +77,7 @@
 .cover .sceneArt{display:block;transition:opacity .3s}
 .cover .sceneArt:is(canvas){position:absolute!important;inset:0;margin:0;opacity:0}
 .cover.preview svg{opacity:0}
-.cover.preview canvas{opacity:1;animation:previewIn .28s ease-out}
-@keyframes previewIn{from{opacity:.15;translate:0 3px}}
+.cover.preview canvas.currentPreview{opacity:1}
 .groupArt h3{display:flex;align-items:center;gap:9px}
 .groupArt h3 svg{transform:rotate(-90deg);width:15px;height:15px;color:#aaa;transition:translate .25s,color .25s}
 .groupArt:is(:hover,:focus-visible) h3 svg{color:white;translate:3px 0}
@@ -91,7 +86,7 @@
 .plan .minuteBox,.minuteBox input{font-size:23px;font-variant-numeric:tabular-nums;color:white;letter-spacing:-.04em}
 .minuteBox input,.timeInput input{width:3.4ch;appearance:textfield;text-align:right;background:none;border:0;border-radius:0;cursor:text}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
-.minuteBox:focus-within{border-bottom:1px solid white}
+.minuteBox:focus-within{box-shadow:0 1px white}
 .planIntro p{margin:10px auto 0;max-width:320px;color:#aaa;text-wrap:balance}
 .plan .presets{margin:0}
 .expected{min-height:40px;color:#bbb;padding:9px 0;font-size:13px}
@@ -132,7 +127,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @media(max-height:700px){
  #current{top:55%}
  #quickTimer,#progress{top:62%}
- #ribbon{top:74%}
+ #ribbon{top:74%;margin-top:-30px}
  #modes{height:60px}
  #modes i{bottom:4px}
  #modeHint{top:calc(100% - 3px)}
@@ -145,7 +140,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
  #current,.inSession #current{top:48%;font-size:19px}
  #stageBounds,#space{bottom:56%}
  #quickTimer,#progress{top:56%}
- #ribbon{top:69%}
+ #ribbon{top:69%;margin-top:-27px}
  .inSession #progress{top:68%;gap:8px}
  .complete #progress{top:61%}
  #afterSession{top:73%}
@@ -238,7 +233,7 @@ body:not(.reduce) dialog[open]:not(#collection){animation:drawerIn .26s ease-out
 }
 body.reduce #play:before,body.reduce #play:after{transition:none!important}
 @media(prefers-reduced-motion:reduce){#play:before{transition:none!important}}
-body.reduce :is(button,.ink,.sceneArt,.toggle,.toggle:after,.track i){animation:none!important;transition:none!important}
+body.reduce :is(button,.ink,.sceneArt,.toggle,.track i){animation:none!important;transition:none!important}
 #content .primary{text-align:center}
 #content .primary:focus-visible{background:#e5e5e5;color:black}
 #content .choices[aria-label="Смена записей"] [aria-pressed=true]:before{content:"✓";margin-right:6px}
@@ -306,7 +301,7 @@ dialog.timerMode:not(#collection) .head{position:relative;justify-content:center
 .scale:before{height:52px;width:2px;top:9px;box-shadow:0 0 13px 1px #fff6}
 .scale:after{width:7px;height:7px;top:5px;border-radius:50%;box-shadow:0 0 15px #fff}
 .ticks{position:absolute;left:50%;top:35px;transform:translateX(calc(-1 * var(--selected) * var(--step)));transition:transform .36s cubic-bezier(.19,.8,.25,1);pointer-events:none}
-.scale:active .ticks{transition-duration:75ms}
+.scale.dragging .ticks{transition:none}
 .ticks i{position:absolute;left:calc(var(--minute) * var(--step));width:1px;height:15px;background:#888;translate:-50% -50%}
 .ticks i.major{height:28px;background:#ccc}
 .ticks i[data-minute]{height:38px}
@@ -330,8 +325,10 @@ body:not(.reduce) .timerMode[open] .scale{animation:tuneIn .48s cubic-bezier(.2,
 
 /* Use a stable hit area even while a symbol moves. */
 :is(#quickTimer,#progress,#allModes,#modeOptions,#restore):active{transform:none}
-:is(#quickTimer,#progress):active{transform:translate(-50%,-50%)}
-#allModes:active{transform:translateY(50%)}
+:is(#quickTimer,#progress):active{transform:translateY(-50%)}
+.tools button:active,.volume button:active,.transport button:active,#modes button:active{transform:none}
+#allModes{transition:opacity .45s,color .25s}
+#allModes svg,.tools svg,.volume svg,.transport svg,#modes .glyph{pointer-events:none}
 #current:has(#modeOptions:hover){color:#ddd}
 #modeOptions:is(:hover,:focus-visible) svg{translate:0 2px;color:white}
 #modeOptions:focus-visible{outline-offset:0}
@@ -339,12 +336,15 @@ body:not(.reduce) .timerMode[open] .scale{animation:tuneIn .48s cubic-bezier(.2,
  transition:translate .26s ease,scale .26s ease,color .22s ease
 }
 .tools button:hover,#restore:hover,#mute:hover,#next:hover,.transport button:not(#play):hover{background:#ffffff0f;color:white}
+/* Fractional display scaling can re-rasterize a sibling when a glyph gets its own layer. */
+.tools svg,.volume button svg,#previousMode svg,#followingMode svg{will-change:transform}
 #previousMode:hover svg{translate:-2px 0}
 #followingMode:hover svg{translate:2px 0}
 #allModes:hover svg,#quickTimer:hover svg,.tools button:hover svg{scale:1.09}
 :is(.tools,.transport,.volume) button:active svg{scale:.88}
-#play{position:relative;transition:transform .22s,box-shadow .35s,background .3s}
-#play:active{transform:scale(.93)}
+/* Keep the glow on one small layer. The hit target stays the same size. */
+#play{position:relative;will-change:opacity;box-shadow:0 0 0 0 white,0 0 16px transparent;transition:box-shadow .24s,background-color .24s}
+#play:active,.lake #play:active{transform:none;box-shadow:none;background:#d8d8d8;transition-duration:.09s}
 #play:not(.pending) svg{display:none}
 /* Two adjoining facets form a single play triangle, then pull apart into bars. */
 #play:not(.pending):before,#play:not(.pending):after{

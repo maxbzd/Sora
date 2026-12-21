@@ -67,6 +67,11 @@ dlg.addEventListener('close',resetIdle)
 function labelAction(el,text){
  el.setAttribute(el.hasAttribute('aria-label')?'aria-label':'title',text)
 }
+function updateIcon(el,id){
+ if(el.dataset.icon===id)return
+ el.dataset.icon=id
+ el.innerHTML=svg(id)
+}
 function show(){
  window.sonaStage?.continuity?.sync()
  shape=families[mainIndex()]
@@ -87,12 +92,13 @@ function show(){
  if($('#scenarios'))$('#allModes').setAttribute('aria-pressed',!timed()&&(!record||!!record.direct))
  $('#scenarios')?.setAttribute('aria-pressed',timed())
  updateProgress()
- $('#play').innerHTML=svg(playing?'pause':'play')
+ updateIcon($('#play'),playing?'pause':'play')
  if(!window.sonaStage)labelAction($('#play'),playing?'Пауза':'Играть')
- $('#next').innerHTML=svg(timed()?'library':'mix')
+ updateIcon($('#next'),timed()?'library':'mix')
  if($('#next').closest('.volume'))$('#next').hidden=timed()
  else $('#next').title=!record&&mode===0&&focusProfile==='recording'?'Перейти к длинному сеансу Endel':timed()?'Выбрать сценарий':record?'Следующая запись':'Новый вариант'
- $('#mute').innerHTML=svg(level?'volume':'muted');labelAction($('#mute'),level?'Выключить звук':'Включить звук')
+ updateIcon($('#mute'),level?'volume':'muted')
+ labelAction($('#mute'),level?'Выключить звук':'Включить звук')
  $('#volumePct').textContent=Math.round(level*100)+'%'
  $('#vol').value=Math.round(level*100);$('#vol').style.setProperty('--v',$('#vol').value+'%')
  window.sonaStage?.sync?.()

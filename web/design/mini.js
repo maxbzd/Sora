@@ -5,10 +5,15 @@ const miniPlayer=(()=>{
  function update(){
   if(!win||win.closed||!refs)return
   const {name,time,button}=refs
-  name.textContent=titles[mainIndex()]
-  time.textContent=sequences.done?'Последовательность завершена':finished?'Сеанс завершён':limit?format(Math.ceil(room.left())):playing?'Играет':'На паузе'
-  button.setAttribute('aria-label',$('#play').getAttribute('aria-label'))
-  button.innerHTML=room.icon(playing?'pause':'play')
+  if(name.textContent!==titles[mainIndex()])name.textContent=titles[mainIndex()]
+  const status=sequences.done?'Последовательность завершена':finished?'Сеанс завершён':limit?format(Math.ceil(room.left())):playing?'Играет':'На паузе'
+  if(time.textContent!==status)time.textContent=status
+  const label=$('#play').getAttribute('aria-label')
+  if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label)
+  if(refs.playing!==playing){
+   refs.playing=playing
+   button.innerHTML=room.icon(playing?'pause':'play')
+  }
  }
  function mirror(){
   if(!win||win.closed||!refs)return
@@ -38,7 +43,7 @@ const miniPlayer=(()=>{
   doc.title='Sona'
   doc.documentElement.lang='ru'
   const style=doc.createElement('style')
-  style.textContent='*{box-sizing:border-box}body{margin:0;color:white;background:black;display:flex;flex-direction:column;align-items:center;height:100dvh;font:14px system-ui}canvas{width:100%;min-height:0;flex:1}section{display:flex;align-items:center;width:100%;gap:10px;padding:8px 16px 14px}div{flex:1;min-width:0}strong{font-weight:500}small{display:block;color:#bbb;margin-top:3px;font-variant-numeric:tabular-nums}button{display:grid;place-items:center;cursor:pointer;background:none;border:0;color:#ccc;width:36px;height:36px;border-radius:50%}button:last-child{background:#fff;color:#000}svg{width:18px;height:18px}button:hover{opacity:.75}button:active{scale:.93}button:focus-visible{outline:1px solid white;outline-offset:3px}@media(prefers-reduced-motion:no-preference){button{transition:opacity .2s,scale .15s}}'
+  style.textContent='*{box-sizing:border-box}body{margin:0;color:white;background:black;display:flex;flex-direction:column;align-items:center;height:100dvh;font:14px system-ui}canvas{width:100%;min-height:0;flex:1}section{display:flex;align-items:center;width:100%;gap:10px;padding:8px 16px 14px}div{flex:1;min-width:0}strong{font-weight:500}small{display:block;color:#bbb;margin-top:3px;font-variant-numeric:tabular-nums}button{display:grid;place-items:center;cursor:pointer;background:none;border:0;color:#ccc;width:36px;height:36px;border-radius:50%}button:last-child{background:#fff;color:#000}svg{width:18px;height:18px}button:hover{opacity:.75}button:active svg{scale:.9}button:focus-visible{outline:1px solid white;outline-offset:3px}@media(prefers-reduced-motion:no-preference){button{transition:opacity .2s}button svg{transition:scale .15s}}'
   doc.head.append(style)
   doc.body.innerHTML='<canvas></canvas><section><div><strong></strong><small></small></div><button aria-label="К плееру">'+room.icon('expandWindow')+'</button><button></button></section>'
   const get=s=>doc.querySelector(s)
