@@ -119,13 +119,58 @@ const room=(()=>{
   close()
   begin(i,n,at)
  }
+ function addFinishButton(parent){
+  const row=parent.classList.contains('savedSession')?parent:null
+  const finish=button(parent,icon('close'),()=>{
+   const point=resumePoint
+   if(!point)return
+   resumePoint=null
+   write('resume',null)
+   if($('#toast').dataset.place==='session')clearAction()
+   const restorePoint=()=>{resumePoint=point;write('resume',point)}
+   if(!row){
+    action('Сеанс завершён','Вернуть',restorePoint)
+    return
+   }
+   // Keep feedback inside the native dialog. The player outside it is inert.
+   const picks=row.parentElement
+   const keyboard=finish.matches(':focus-visible')
+   row.replaceChildren()
+   row.classList.add('removed')
+   const label=document.createElement('span')
+   label.setAttribute('role','status')
+   label.textContent='Сеанс завершён'
+   row.append(label)
+   const undo=button(row,'Вернуть',()=>{
+    clearTimeout(timer)
+    restorePoint()
+    row.remove()
+    returnBar(picks)
+    picks.querySelector('.resumeRow').focus({preventScroll:true})
+   })
+   if(keyboard)undo.focus({preventScroll:true})
+   function expire(){
+    if(!row.isConnected||!$('#collection').open)return
+    if(undo.matches(':focus-visible,:hover'))timer=setTimeout(expire,1000)
+    else row.remove()
+   }
+   let timer=setTimeout(expire,6000)
+  })
+  finish.className='endSaved'
+  finish.title='Завершить сеанс'
+  finish.setAttribute('aria-label','Завершить сеанс «'+titles[resumePoint.i]+'»')
+ }
  function returnBar(picks){
   if(timed()&&!finished){
    const leave=button(picks,icon('back')+'К режимам <span>Сеанс сохранится</span>',leaveToModes)
    leave.className='resumeRow'
   }else if(resumePoint){
    const {i,n,at}=resumePoint
-   button(picks,icon('play')+'Продолжить · '+titles[i]+'<span>'+format(Math.ceil(n*60-at))+'</span>',resume).className='resumeRow'
+   const row=document.createElement('div')
+   row.className='savedSession'
+   picks.prepend(row)
+   button(row,icon('play')+'<span class="resumeName">Продолжить · '+titles[i]+'</span><span>'+format(Math.ceil(n*60-at))+'</span>',resume).className='resumeRow'
+   addFinishButton(row)
   }
  }
  function resize(n){
@@ -188,7 +233,10 @@ const room=(()=>{
   else selectMode(0,false)
   if(pausedTimer>0)resetClock(pausedTimer/60,true)
   pausedTimer=0
-  if(resumePoint)action('Сеанс на паузе','Продолжить',resume)
+  if(resumePoint){
+   action('Сеанс на паузе','Продолжить',resume)
+   addFinishButton($('#toast'))
+  }
  }
  let waiting
  function sync(){

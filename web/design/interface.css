@@ -54,6 +54,22 @@
 #collection .resumeRow span{margin-left:auto;color:#bbb;font-size:13px}
 #collection .resumeRow svg{width:16px}
 #collection .resumeRow:hover{background:#ffffff13}
+#collection .savedSession{display:flex;align-items:center;min-height:48px;margin:0 0 8px;border:1px solid var(--faint);border-radius:14px;background:#ffffff0a}
+#collection .savedSession .resumeRow{flex:1;min-width:0;margin:0;padding-right:14px;text-align:left;background:none;border:0;border-radius:13px 0 0 13px}
+#collection .savedSession .resumeRow:hover{background:#ffffff09}
+#collection .resumeRow .resumeName{margin:0;color:inherit;font:inherit}
+#collection .resumeRow svg{flex:none}
+#collection .endSaved,#toast .endSaved{position:relative;flex:none;padding:0;width:46px;min-height:44px;color:#aaa;border-radius:12px}
+.endSaved::before{content:"";position:absolute;left:0;height:16px;width:1px;background:#ffffff24}
+.endSaved svg{width:16px;height:16px}
+#collection .endSaved:is(:hover,:focus-visible),#toast .endSaved:is(:hover,:focus-visible){color:white;background:#ffffff0d}
+#toast .endSaved{margin:-6px -12px -6px -3px;width:38px;min-width:38px;min-height:40px;border-radius:18px}
+#collection .savedSession.removed{padding-left:15px;justify-content:space-between;font-size:14px;color:#aaa}
+#collection .savedSession.removed button{padding-inline:16px;font-size:14px;color:white}
+@media(max-width:500px){
+ #collection .savedSession .resumeRow{font-size:13px;gap:9px;padding:10px}
+ #collection .savedSession .resumeRow span:last-child{font-size:12px}
+}
 .groupArt{display:block;color:inherit;text-decoration:none;outline-offset:3px;border-radius:8px}
 .groupArt:focus-visible{outline:1px solid #aaa}
 .cover{position:relative}

@@ -364,7 +364,7 @@
   if(a<0||b<0)return 0
   const delta=b-a
   return Math.sign(Math.abs(delta)===sequence.length-1?-delta:delta)
- },browse:browseSounds,configure(i){
+ },browse:browseSounds,openInitialMenu,configure(i){
   browseSounds()
   plan(i)
  },draw(){
@@ -377,13 +377,16 @@
  room.init(params)
  syncRail(mainIndex())
  size()
- if(params.get('menu')==='scenarios')browseSounds()
- if(params.get('menu')==='sequences'){
+ function openInitialMenu(){
+  const menu=params.get('menu')
+  if(!menu||shelf.open||dlg.open)return
+  const gallery=scenarioSections.find(group=>group.key===menu)
+  if(menu!=='scenarios'&&menu!=='sequences'&&!gallery)return
   browseSounds()
-  if(!sequences.active)$('#sequences').click()
+  if(sequences.active)return
+  if(menu==='sequences')$('#sequences').click()
+  else if(gallery)scoreGallery(gallery)
  }
- const gallery=scenarioSections.find(group=>group.key&&group.key===params.get('menu'))
- if(gallery&&!sequences.active){browseSounds();scoreGallery(gallery)}
 })()
 
 // Keep this independent of the automatic listening fade and the regular

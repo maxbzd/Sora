@@ -114,6 +114,19 @@ function mendFocus(buf,index,offset=0){
 }
 // Audio lives beside this script even when the player is served from /design/.
 const soundRoot=globalThis.document?.currentScript?.src||globalThis.document?.baseURI
+// Studio already includes this table. Sona only needs it for long Focus playback.
+let pendingJoins
+function loadJoins(){
+ if(typeof joins!=='undefined')return
+ if(!pendingJoins)pendingJoins=new Promise((resolve,reject)=>{
+  const script=document.createElement('script')
+  script.src=new URL('long/joins.js',soundRoot)
+  script.onload=()=>typeof joins!=='undefined'?resolve():reject(Error('Invalid joins table'))
+  script.onerror=()=>reject(Error('Could not load joins table'))
+  document.head.append(script)
+ }).finally(()=>{pendingJoins=null})
+ return pendingJoins
+}
 async function soundBytes(url){
  const res=await fetch(new URL(url,soundRoot))
  if(!res.ok)throw Error('Не удалось получить '+url)
@@ -167,7 +180,7 @@ async function deepStart(u,skipIntro=false){
   if(active())toast('Вступление недоступно. Начинаем с основной части')
   u.skipIntro=true
   return null
- })])
+ }),loadJoins()])
  if(!active())return
  const anchor=ctx.currentTime+.08
  u.anchor=anchor

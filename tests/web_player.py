@@ -125,7 +125,7 @@ with sync_playwright() as pw:
     p.wait_for_selector('#launch',state='detached')
     print('Delete, startup failure and recovery passed')
     p.goto(root+'design/?menu=sequences')
-    assert p.is_visible('.makeSequence')
+    p.wait_for_selector('.makeSequence')
     click('#dismiss')
     click('#progress')
     p.fill('.timeInput input','240')
