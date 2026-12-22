@@ -120,7 +120,7 @@ function courseClock(t,dt){
 const workBeats={16:.5,17:.6,26:.995}
 let sceneRecord=null,focusDuration=0
 function sessionClock(i,t,dt){
- if(!timed())return t+dt
+ if(!timed()&&!record?.interval)return t+dt
  if(armed||loading)return t
  const duration=record.minutes*60
  const elapsed=Math.max(0,Math.min(duration,ctx.currentTime+duration-deadline))
@@ -148,11 +148,11 @@ function render(now,mirror=false){
  const target=window.sonaStage ? (cinema ? 1 : document.fullscreenElement ? .28 : 0) : 0
  if(sessionArt[id]&&record!==sceneRecord){
   clocks[id]=record?.offset||0
-  if(id===18)focusDuration=timed()?record.minutes*60:0
+  if(id===18)focusDuration=timed()||record?.interval?record.minutes*60:0
   if(id===identity){entrance=0;frame=-1}
  }
  sceneRecord=record
- if(id===11&&record?.t!==lastNoise){lastNoise=record?.t;frame=-1}
+ if((id===11||id===solfeggio.id)&&record?.t!==lastNoise){lastNoise=record?.t;frame=-1}
  if(expansion===target&&immersion===cinema&&frame===shape&&identity===id&&still===wasStill&&
     (still||(!active&&energy===0&&weights[id]===1&&entrance>=2))){
   last=now;debt=0;cadence=0
@@ -176,7 +176,9 @@ function render(now,mirror=false){
  immersion=still?cinema:Math.min(1,Math.max(0,immersion+(cinema?1:-1)*dt/.84))
  expansion=ease(expansion,target,4.8)
  energy=ease(energy,active?1:0,active?3.6:5)
- for(let i=0;i<weights.length;i++)weights[i]=ease(weights[i],+(id===i),5)
+ // Keep the previous silhouette visible while the first strokes of a new phase arrive.
+ const blend=window.sonaStage?.sequences?.focus?2.75:5
+ for(let i=0;i<weights.length;i++)weights[i]=ease(weights[i],+(id===i),blend)
  if(analysis&&active&&!still)analysis.getByteFrequencyData(freq)
  else freq.fill(0)
  f0=ease(f0,band(1,7),5);f1=ease(f1,band(8,44),4);f2=ease(f2,band(45,310),6)
@@ -208,7 +210,7 @@ function render(now,mirror=false){
   opacity=weights[i]*(i===id?.28+.72*Math.min(1,entering*3):1)
   if(window.sonaStage&&sessionArt[i]&&i===id)opacity*=.18+.82*lastLight
   pen.save()
-  const locked=sessionArt[i]||i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13||i===14||i===15
+  const locked=i===solfeggio.id||sessionArt[i]||i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13||i===14||i===15
   const zoom=sceneScale(i)*(locked?1:.83+.15*energy+(i===0?0:.025*f0))
   if(travel[i])pen.translate(travel[i]*Math.min(1.65,width*.32/r),0)
   pen.scale(zoom,zoom)
@@ -217,7 +219,7 @@ function render(now,mirror=false){
   const coast=window.sonaStage&&!timed()&&unit&&!finished?Math.max(0,(energy-.43)/.57):0
   const step=still||i!==id?0:active?dt:dt*coast
   if(sessionArt[i]){
-   if(i===id&&timed()&&finished&&i===18)clocks[i]=record.minutes*60
+   if(i===id&&i===18&&(finished||window.sonaStage?.sequences?.done))clocks[i]=record.minutes*60
    else if(step)clocks[i]=sessionClock(i,clocks[i],step)
   }
   else if(step&&i===9)clocks[i]=courseClock(clocks[i],step)
@@ -1474,6 +1476,51 @@ const sessionArt=scenarioIllustrations(pen)
 // The order below matches the catalogue in scenes.js. Distances are in stage radii.
 const pictures=(()=>{
  const {loop,bell,tilt,path,ellipse,clamp,smooth,rise,polar,nib}=stageInk
+ // A band of standing waves with a shared pair of fixed endpoints. Changing
+ // pitch moves the nodes continuously, without restarting the drawing clock.
+ let tuning
+ function resonance(t,dt=0){
+  const target=record?.t?.hz
+  if(tuning==null||still||!energy)tuning=target||tuning||528
+  if(target)tuning+=(target-tuning)*(1-exp(-4*dt))
+  const pitch=(tuning-174)/789
+  const span=Math.min(2.4,width/r*.424)
+  const open=rise(0,1.24)
+  const depth=.62+.11*f1+.07*sin(t*.69)
+  const drift=.68*sin(t*.32)+pitch*PI
+  const n=2+pitch*3
+  const bend=(x,layer)=>{
+   const core=cos(x*PI*.5)
+   const beat=sin(t*.78+layer*1.8)
+   return depth*core*(.81*cos(x*PI*n+layer*1.35+drift)*(.65+.35*beat)+
+    .27*sin(PI*x*2-t*.48+layer*2)+layer*.29)
+  }
+  for(let k=-10;k<=10;k++){
+   const layer=k/10,lead=k===0||Math.abs(k)===10
+   const h=rise(Math.abs(k)*.034,.94)
+   const at=x=>[x*span*open,bend(x,layer)*h]
+   const a=lead?(k===0 ? .9 : .45):.11+.085*cos(layer*4+t*.57)
+   path(u=>at(2*u-1),a*h,lead?1.14:.82,156)
+   if(k===0||Math.abs(k)===6){
+    const p=loop(t*(.078+.037*pitch)+k/18)
+    const direction=k===0?1:-1
+    const x=direction*(2*p-1)
+    for(let j=0;j<10;j++){
+     path(u=>at(clamp((x-direction*.018*(j+u)+1)*.5)*2-1),h*bell(p)*.76*(1-j/10),1.45,5)
+    }
+    nib(...at(x),.018,h*bell(p))
+   }
+  }
+  for(const side of [-1,1]){
+   const x=span*side*open
+   ring(x,0,.034,.75*open)
+   point(x,0,.009,open)
+   for(let j=0;j<3;j++){
+    const p=loop(t*.22+j/3),a=side<0?PI:0
+    ring(x,0,.075+.31*p,.34*bell(p)*open,1,a-.68,a+.68)
+   }
+  }
+ }
  function trace(fn,from,to,a=1,w=1.35){
   path(u=>fn(from+(to-from)*u),a,w,64)
   nib(...fn(to),.023,a)
@@ -2959,6 +3006,6 @@ const pictures=(()=>{
   pen.restore()
  }
  return [instrument,flow,tunnel,study,odyssey,orbit,calm,recovery,hibernate,shapes,nature,noise,night,rain,horizon,lullaby,
-  ...titles.slice(16).map((_,i)=>sessionArt[i+16])]
+  ...lengths.map((_,i)=>sessionArt[i+16]),resonance]
 })()
 requestAnimationFrame(render)

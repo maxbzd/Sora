@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     page.keyboard.press('m')
     assert page.is_visible('#collection')
     assert not page.locator('#purposes,.sounds').count()
-    assert page.locator('#modes button').count()==16
+    assert page.locator('#modes button').count()==17
     assert page.locator('.sessions button').count()==17
     assert page.locator('.sessions svg.sceneArt').count()==3
     assert page.evaluate('collection.scrollHeight===collection.clientHeight')
@@ -42,7 +42,7 @@ with sync_playwright() as pw:
     assert page.evaluate('document.activeElement.dataset.index==="19"')
 
     ids=page.locator('[data-index]').evaluate_all('els=>els.map(el=>+el.dataset.index)')
-    assert sorted(ids)==list(range(33))
+    assert sorted(ids)==list(range(34))
     assert page.evaluate('playing&&unit===prevUnit')
     page.keyboard.press('Escape')
     page.click('[data-index="12"]')
@@ -84,4 +84,4 @@ with sync_playwright() as pw:
         assert page.evaluate('document.querySelector("#modes").getBoundingClientRect().bottom<=document.querySelector("#play").getBoundingClientRect().top'), (x,y)
     assert not errors, errors
     browser.close()
-    print('Player, 33 choices, live switch, timed session, timer, keyboard and responsive widths passed')
+    print('Player, 34 choices, live switch, timed session, timer, keyboard and responsive widths passed')

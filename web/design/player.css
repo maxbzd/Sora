@@ -251,7 +251,7 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
 #ribbon{
  --slot:clamp(48px,4.15vw,76px);
  position:absolute;z-index:4;inset-inline:0;top:min(77%,calc(100% - var(--base) - 32px));
- margin-inline:auto;margin-top:-39px;width:min(94vw,calc(16 * var(--slot)));
+ margin-inline:auto;margin-top:-39px;width:min(94vw,calc(17 * var(--slot)));
  transition:opacity .52s
 }
 #modes{position:relative;display:flex;align-items:center;overflow-x:auto;scrollbar-width:none;height:78px;overscroll-behavior-x:contain;touch-action:pan-x}

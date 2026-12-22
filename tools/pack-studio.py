@@ -7,16 +7,15 @@ files=[t['file'] for g in library for t in g['takes']]
 assert len(files)==len(set(files))==149 and sorted(files)==sorted(x.name for x in (root/'audio').glob('*.mp3'))
 print('total',sum(t['seconds'] for g in library for t in g['takes']))
 code=read('studio.js')
-code=code.replace("""  const r=await fetch('audio/'+t.file)
+code=code.replace("""  const r=await fetch((globalThis.sonaStudioRoot||'')+'audio/'+t.file)
   if(!r.ok)throw Error('Нет записи')
   const b=await ctx.decodeAudioData(await r.arrayBuffer())""","""  const raw=atob(document.getElementById('track-'+t.file).textContent)
   const data=new Uint8Array(raw.length)
   for(let i=0;i<data.length;i++)data[i]=raw.charCodeAt(i)
   const b=await ctx.decodeAudioData(data.buffer)""")
 code="window.focusAudio='"+base64.b64encode((root/'reference.mp3').read_bytes()).decode()+"';\n"+code
-# Use the same HTML and script order as the public player. Resolve URLs
-# against its ../studio/ base before removing that base for local playback.
-html=read('../design/index.html').replace('<base href="../studio/">','')
+# Use the same HTML and script order as the public player.
+html=read('../design/index.html')
 icon='data:image/svg+xml;base64,'+base64.b64encode((root/'../design/sona.svg').read_bytes()).decode()
 html=html.replace('../design/sona.svg',icon)
 def inline_css(match):
@@ -24,7 +23,7 @@ def inline_css(match):
  font='data:font/woff2;base64,'+base64.b64encode((root/'Manrope.woff2').read_bytes()).decode()
  return '<style>'+css.replace('../studio/Manrope.woff2',font)+'</style>'
 def inline_script(match):
- name=match.group(1)
+ name=match.group(1).removeprefix('../studio/')
  if name=='long/data/catalog.js':
   name='long/extended.js'
  if name=='deep.js':
@@ -43,7 +42,7 @@ loadedTables.add("legacy")
 html=re.sub(r'<link rel="stylesheet" href="([^"?]+)(?:\?[^"]*)?">',inline_css,html)
 html=re.sub(r'<script src="([^"?]+)(?:\?[^"]*)?"></script>',inline_script,html)
 assert '<script src=' not in html and 'rel="stylesheet"' not in html and '<base ' not in html
-assert "fetch('audio/'+t.file)" not in html
+assert "fetch((globalThis.sonaStudioRoot||'')+'audio/'+t.file)" not in html
 with open('Sona-Studio.html','wb') as out:
  first,last=html.split('<script>',1);out.write(first.encode())
  for f in sorted((root/'long').glob('*.opus')):out.write(('<script type="audio/ogg" id="long-'+f.name+'">').encode()+base64.b64encode(f.read_bytes())+b'</script>\n')

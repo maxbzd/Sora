@@ -11,18 +11,18 @@ with sync_playwright() as pw:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(url+'?mode=0')
     page.wait_for_selector('#launch',state='detached')
-    assert page.evaluate('pictures.length===33 && new Set(pictures).size===33')
-    for i in range(33):
-        if i>=16:
+    assert page.evaluate('pictures.length===34 && new Set(pictures).size===34')
+    for i in [*range(16),33,*range(16,33)]:
+        if 16<=i<=32:
             page.click('#allModes')
-        prefix = '#modes' if i<16 else '.sessions'
+        prefix = '#modes' if i<16 or i==33 else '.sessions'
         page.click(f'{prefix} button[data-index="{i}"]')
-        if i>=16:
+        if 16<=i<=32:
             page.click('#collection .primary')
         elif not page.evaluate('playing'):
             page.click('#play')
         page.wait_for_function('''id=>playing && !loading && unit?.serial===revision &&
-            mainIndex()===id && unit.index===id && timed()===(id>=16)''',arg=i)
+            mainIndex()===id && unit.index===id && (timed()||sequences.focus)===(id>=16 && id<=32)''',arg=i)
         page.wait_for_function('''id=>{
             const samples=new Float32Array(analysis.fftSize)
             analysis.getFloatTimeDomainData(samples)
@@ -32,4 +32,7 @@ with sync_playwright() as pw:
         page.wait_for_function('([id,t])=>clocks[id]>t+.1',arg=[i,before])
         assert not errors, (i,errors)
         print(i,page.evaluate('id=>titles[id]',i),flush=True)
+        if i==18:
+            page.click('#progress')
+            page.get_by_role('button',name='Завершить',exact=True).click()
     b.close()

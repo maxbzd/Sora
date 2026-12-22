@@ -36,6 +36,9 @@
   mobile
  ]
  function glyph(i){
+  if(typeof solfeggio!=='undefined'&&i===solfeggio.id)return '<svg class="glyph" aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" style="--gesture:resonateInk">'+
+   '<path d="M15 5V21a9 9 0 1 0 18 0V5M24 30V41"/><circle cx="24" cy="42" r="2" fill="currentColor"/>'+
+   '<path class="ink" d="M9 9Q5 15 9 21M39 9Q43 15 39 21M4 6Q-1 15 4 24M44 6Q49 15 44 24"/></svg>'
   if(!symbols[i])return originalEmblem(i)
   const gesture=['focusInk','currentInk','pinInk','readInk','loopInk','tiltInk','lotusInk','careInk','snoutInk','liftInk','stemInk','rippleInk','moonInk','rainInk','steamInk','swingInk'][i]
   const paths=i===0

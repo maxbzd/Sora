@@ -13,7 +13,7 @@ def data_url(path, mime):
 
 
 def inline(match):
-    path = (studio / match[1].split('?')[0]).resolve()
+    path = (design / match[1].split('?')[0]).resolve()
     path.relative_to(web)
     source = path.read_text(encoding='utf-8')
     if path.suffix == '.css':

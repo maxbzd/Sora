@@ -79,10 +79,10 @@ function show(){
  window.sonaStage?.continuity?.sync()
  shape=families[mainIndex()]
  document.documentElement.style.setProperty('--accent',hues[mainIndex()])
- ;($('#modeTitle')||$('h1')).textContent=!window.sonaStage&&record&&!record.direct&&!timed()?record.g.name:titles[mainIndex()]
+ if(!window.sonaStage)($('#modeTitle')||$('h1')).textContent=record&&!record.direct&&!timed()?record.g.name:titles[mainIndex()]
 
  if(!playing||!document.body.classList.contains('listening'))resetIdle()
- const caption=timed()?'Endel · '+record.g.name+' · '+record.minutes+' мин':record?.direct?(record.i===11?'Endel · Colored Noises · '+record.t.label:'Записи Endel · '+record.g.name):record?'Endel · Запись '+pad(record.t.n)+' · '+format(record.t.seconds)
+ const caption=record?.g.sound?record.g.name+' · '+record.t.label:timed()?'Endel · '+record.g.name+' · '+record.minutes+' мин':record?.direct?(record.i===11?'Endel · Colored Noises · '+record.t.label:'Записи Endel · '+record.g.name):record?'Endel · Запись '+pad(record.t.n)+' · '+format(record.t.seconds)
   :mode===0?'Endel Focus · '+(focusProfile==='recording'?'Исходная запись':unit?.deep?unit.part:'Длинный сеанс')
   :'Записи Endel · '+profiles[mode]
  $('#subtitle').innerHTML=svg('signal')+(playing&&loading===revision&&loading?'Подготовка звука…':caption)
@@ -178,7 +178,7 @@ async function sample(t,loop=true){
  const key=t.file+(loop?'loop':'raw')
  if(cache.has(key))return cache.get(key)
  const result=(async()=>{
-  const r=await fetch('audio/'+t.file)
+  const r=await fetch((globalThis.sonaStudioRoot||'')+'audio/'+t.file)
   if(!r.ok)throw Error('Нет записи')
   const b=await ctx.decodeAudioData(await r.arrayBuffer())
   // One measured stereo gain for the whole take, applied once per decoded buffer.
@@ -409,7 +409,7 @@ async function prepareGuide(u,index,items,session){
  let timer
  try{
   const load=async()=>{
-   const {prepare,shade}=await import('./adaptive.mjs?v=1')
+   const {prepare,shade}=await import((globalThis.sonaStudioRoot||'./')+'adaptive.mjs?v=1')
    return {guide:await prepare(index,items,limit,signal,session?.profile),shade}
   }
   const optional=new Promise((_,reject)=>{timer=setTimeout(reject,2500)})
@@ -433,7 +433,9 @@ async function build(session){
  const u={serial,index:mainIndex(),scene,startup:request,pool:[],bus:ctx.createGain(),sources:[],layers:[],loading:new Set(),values:nature}
  u.bus.gain.value=0
  try{
-  if(selection?.session){
+  if(selection?.g.sound){
+   selection.g.sound(u,selection.t)
+  }else if(selection?.session||selection?.interval){
    await sessionSound(u,selection)
   }else if(scene===0&&focusProfile==='deep'){
    await loadFocus(request.signal)
@@ -475,7 +477,7 @@ async function build(session){
   if(serial!==revision){retire(u);return}
   const switching=!!unit
   retire(unit,u.deep||u.original?u.anchor:0);unit=u;u.bus.connect(analysis);ramp(u.bus.gain,1,switching?.26:.055)
-  if(selection?.session)sessionEnvelope(u)
+  if(selection?.session||selection?.interval)sessionEnvelope(u)
   if(armed&&playing)resetClock(limit,false,selection?.offset||0)
   resumeSession=undefined
   loading=0;show()

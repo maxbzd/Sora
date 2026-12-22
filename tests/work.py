@@ -23,10 +23,14 @@ with sync_playwright() as pw:
         preview = thumbnail()
         page.wait_for_timeout(180)
         assert preview != thumbnail() and page.evaluate('unit?.serial') == original
-        page.click('.presets [value="5"]')
+        if i==18:
+            page.fill('#workTime','5')
+            page.fill('#cycleCount','1')
+        else:
+            page.click('.presets [value="5"]')
         page.click('.primary')
         page.wait_for_function(f'identity==={i} && playing && !loading && !armed && clocks[{i}]>.4 && f1>0')
-        assert page.evaluate('timed() && record.minutes===5 && unit.serial===revision')
+        assert page.evaluate('(timed()||sequences.focus) && record.minutes===5 && unit.serial===revision')
         if i == 18:
             assert page.evaluate('focusDuration===300')
             page.keyboard.press('h')
@@ -41,9 +45,11 @@ with sync_playwright() as pw:
             page.click('#play')
             page.wait_for_function(f'clocks[18]>{frozen[0]+.2}')
             page.evaluate('finishClock()')
-            page.wait_for_function('finished && clocks[18]===300')
+            page.wait_for_function('sequences.done && clocks[18]===300')
             page.click('#play')
-            page.wait_for_function('playing && !loading && !armed && !finished && clocks[18]<2')
+            page.wait_for_function('playing && !loading && !armed && !sequences.done && clocks[18]<2')
+            page.click('#progress')
+            page.get_by_role('button',name='Завершить',exact=True).click()
         page.keyboard.press('m')
     page.keyboard.press('Escape')
     page.click('#play')

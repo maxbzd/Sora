@@ -53,7 +53,7 @@ function selectMode(i,autoplay=true){
   mode=m;record=null
  }else{
   auto=i!==11
-  record={i,g,t:g.takes[i===11?colorIndex:Math.floor(Math.random()*g.takes.length)],direct:true}
+  record={i,g,t:g.takes[i===11?colorIndex:g.sound?g.selected:Math.floor(Math.random()*g.takes.length)],direct:true}
  }
  dlg.close();change();if(autoplay&&!playing)start()
 }
@@ -287,7 +287,7 @@ function scenePlan(id,seconds,random=Math.random){
 
 async function sceneBuffer(u,id,index){
  if(u.buffers.has(index))return u.buffers.get(index)
- const response=await fetch('scenario-bank/'+id+'/'+index+'.flac',{
+ const response=await fetch((globalThis.sonaStudioRoot||'')+'scenario-bank/'+id+'/'+index+'.flac',{
   signal:AbortSignal.any([u.startup.signal,AbortSignal.timeout(12000)])
  })
  if(!response.ok)throw Error('Missing local scenario excerpt')

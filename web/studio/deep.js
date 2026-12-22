@@ -223,7 +223,7 @@ function mendFocus(buf,index,offset=0,regions=focusRepairs[index]){
  return buf
 }
 async function soundBytes(url,signal){
- const res=await fetch(url,{signal})
+ const res=await fetch((globalThis.sonaStudioRoot||'')+url,{signal})
  if(!res.ok)throw Error('Не удалось получить '+url)
  return res.arrayBuffer()
 }
@@ -276,7 +276,7 @@ async function readLead(item,signal){
   mendFocus(buffer,deepBank.indexOf(item),0,item.patches)
  const complete=buffer=>repair(completeTake(item,buffer))
  try{
-  const response=await fetch(url,{signal})
+  const response=await fetch((globalThis.sonaStudioRoot||'')+url,{signal})
   if(!response.ok)throw Error('Не удалось получить '+url)
   const length=response.headers.has('Content-Encoding')?0:Number(response.headers.get('Content-Length'))
   // A proxy may omit Content-Length. Use a conservative upper bound for
@@ -535,7 +535,7 @@ const loadedTables=new Set()
 // Older WebViews can still read the canonical JSON literals without eval.
 async function plainTable(name,signal){
  const read=async key=>{
-  const response=await fetch('long/'+key+'.js?v='+(key==='bank'?74:69),{signal})
+  const response=await fetch((globalThis.sonaStudioRoot||'')+'long/'+key+'.js?v='+(key==='bank'?74:69),{signal})
   if(!response.ok)throw Error('Не удалось загрузить '+key)
   const text=await response.text()
   return JSON.parse(text.slice(text.indexOf('=')+1))
@@ -555,7 +555,7 @@ async function loadTable(name,signal,install){
 }
 async function compressedTable(name,signal){
  const url='long/data/'+name+'.bin?v='+(name==='focus'?74:69)
- const response=await fetch(url,{signal})
+ const response=await fetch((globalThis.sonaStudioRoot||'')+url,{signal})
  if(!response.ok)throw Error('Не удалось загрузить '+name)
  const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
  return new Response(stream).json()

@@ -3,7 +3,7 @@
  const shelf=$('#collection'), picks=$('#picks')
  const params=new URLSearchParams(location.search)
  const rail=$('#modes'),hint=$('#modeHint')
- const sequence=[0,1,2,3,6,7,8,9,10,11,4,5,12,13,14,15]
+ const sequence=horizonModes
  const buttons=new Map()
  let active=-1
  function switchTo(i){
@@ -69,7 +69,7 @@
   hideLabel()
   for(const [id,el] of buttons){
    el.setAttribute('aria-pressed',id===i)
-   el.tabIndex=(id===i||i>=16&&id===0)?0:-1
+   el.tabIndex=(id===i||!buttons.has(i)&&id===0)?0:-1
   }
   marker.hidden=!buttons.has(i)
   position(animate)
@@ -146,7 +146,7 @@
    link.onfocus=link.onpointerenter=restore
    for(const i of ids){
     const current=i===mainIndex()&&timed()&&!finished
-    const el=button(group,'<span>'+titles[i]+'</span><small>'+(current?format(Math.ceil(room.left())):room.duration(i)+' мин')+'</small>'+svg('chevron'),()=>plan(i))
+    const el=button(group,'<span>'+titles[i]+'</span><small>'+(current?format(Math.ceil(room.left())):i===18?sequences.focusSummary():room.duration(i)+' мин')+'</small>'+svg('chevron'),()=>plan(i))
     el.dataset.index=i
     if(current)el.setAttribute('aria-current','true')
     const preview=()=>{
@@ -246,6 +246,12 @@
   paint(start)
  }
  function plan(i,returnTo=sessions){
+  if(i===18&&!(timed()&&record.i===18&&!finished)){
+   sequences.focusPlan(returnTo)
+   previewScore(i,picks.querySelector('canvas.sceneArt'))
+   reveal()
+   return
+  }
   const editing=timed()&&record.i===i&&!finished
   $('#collectionTitle').textContent=editing?'Текущий сеанс':'Сценарии'
   $('#sequences').hidden=true
@@ -416,6 +422,7 @@
   const menu=params.get('menu')
   if(!menu||shelf.open||dlg.open)return
   const gallery=scenarioSections.find(group=>group.key===menu)
+  if(menu==='focus-timer'&&!sequences.active){browseSounds();plan(18);return}
   if(menu!=='scenarios'&&menu!=='sequences'&&!gallery)return
   browseSounds()
   if(sequences.active)return

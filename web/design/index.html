@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru">
-<meta charset="utf-8"><base href="../studio/">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="../design/sona.svg" type="image/svg+xml">
@@ -23,6 +23,7 @@ html,body{background:#000}
 @media(prefers-reduced-motion:reduce){#launch.visible path{animation:none}#launch{transition:none}}
 </style>
 <script>
+window.sonaStudioRoot='../studio/'
 window.bootFailed=false
 function bootError(e){
  if(e.target.tagName==='SCRIPT'||e.target.rel==='stylesheet'||e.error){
@@ -85,11 +86,11 @@ addEventListener('error',bootError,true)
  if(window.bootFailed)window.showFailure()
 })()
 </script>
-<link rel="stylesheet" href="studio.css">
-<link rel="stylesheet" href="../design/base.css?v=81">
-<link rel="stylesheet" href="../design/player.css?v=81">
-<link rel="stylesheet" href="../design/interface.css?v=81">
-<link rel="stylesheet" href="../design/sequences.css?v=81">
+<link rel="stylesheet" href="../studio/studio.css">
+<link rel="stylesheet" href="../design/base.css?v=82">
+<link rel="stylesheet" href="../design/player.css?v=82">
+<link rel="stylesheet" href="../design/interface.css?v=82">
+<link rel="stylesheet" href="../design/sequences.css?v=82">
 <header>
  <div class="logo">Sona</div>
  <div class="tools">
@@ -148,23 +149,24 @@ addEventListener('error',bootError,true)
  <div id="picks"></div>
 </dialog>
 
-<script src="library.js"></script>
-<script src="scenes.js?v=81"></script>
-<script src="long/data/catalog.js?v=81"></script>
-<script src="deep.js?v=81"></script>
-<script src="studio.js?v=81"></script>
-<script src="../design/moon.js?v=81"></script>
-<script src="sleep.js?v=81"></script>
-<script src="../design/art.js?v=81"></script>
-<script src="../design/glyphs.js?v=81"></script>
-<script src="../design/sessions.js?v=81"></script>
+<script src="../studio/library.js"></script>
+<script src="../studio/scenes.js?v=82"></script>
+<script src="../studio/long/data/catalog.js?v=82"></script>
+<script src="../studio/deep.js?v=82"></script>
+<script src="../studio/studio.js?v=82"></script>
+<script src="../design/tones.js?v=82"></script>
+<script src="../design/moon.js?v=82"></script>
+<script src="../studio/sleep.js?v=82"></script>
+<script src="../design/art.js?v=82"></script>
+<script src="../design/glyphs.js?v=82"></script>
+<script src="../design/sessions.js?v=82"></script>
 <script src="../design/continuity.js"></script>
-<script src="../design/sequences.js?v=81"></script>
-<script src="../design/room.js?v=81"></script>
-<script src="../design/mini.js?v=81"></script>
-<script src="../design/player.js?v=81"></script>
+<script src="../design/sequences.js?v=82"></script>
+<script src="../design/room.js?v=82"></script>
+<script src="../design/mini.js?v=82"></script>
+<script src="../design/player.js?v=82"></script>
 <script>
-if(!window.sonaStage || document.querySelectorAll('#modes button').length!==16)window.showFailure()
+if(!window.sonaStage || document.querySelectorAll('#modes button').length!==horizonModes.length)window.showFailure()
 else window.sonaReady()
 </script>
 </body></html>

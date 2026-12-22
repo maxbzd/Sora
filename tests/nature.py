@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     p.on('response',lambda r:errors.append(r.url) if r.status>=400 else None)
     p.goto(url+'?mode=10')
     assert p.locator('#current').text_content()=='Природа'
-    assert p.locator('#modes button').count()==16
+    assert p.locator('#modes button').count()==17
     p.wait_for_function('identity===10 && entrance===2')
     p.evaluate("""()=>{
       // Isolate the brush from the underlying wind by sampling one pose.

@@ -7,10 +7,16 @@ const sequences=(()=>{
   {name:'Перезагрузка',steps:[[13,10],[7,10],[6,5]]},
   {name:'Перед сном',steps:[[14,15],[12,45]]}
  ]
- const modes=[0,1,2,3,6,7,8,9,10,11,4,5,12,13,14,15]
+ const modes=horizonModes
  const valid=plan=>typeof plan?.name==='string'&&plan.name.length<=40&&Array.isArray(plan.steps)&&
   plan.steps.length>=2&&plan.steps.length<=16&&plan.steps.every(step=>Array.isArray(step)&&
    modes.includes(step[0])&&Number.isInteger(step[1])&&step[1]>=1&&step[1]<=240)
+ // Focus runs alternate a real scenario recording with the Relax soundscape.
+ // Validate this separately so user playlists cannot inject arbitrary scenarios.
+ const validRun=plan=>!plan?.focus?valid(plan):plan.focus===true&&plan.name===titles[18]&&
+  Array.isArray(plan.steps)&&plan.steps.length<=15&&plan.steps.length%2===1&&
+  plan.steps.every((s,j)=>Array.isArray(s)&&s[0]===(j%2?6:18)&&Number.isInteger(s[1])&&
+   s[1]>=1&&s[1]<=(j%2?60:120)&&s[1]===plan.steps[j%2][1])
  const total=plan=>plan.steps.reduce((sum,step)=>sum+step[1],0)
  const duration=n=>n<60?n+' мин':Math.floor(n/60)+' ч'+(n%60?' '+n%60+' мин':'')
  let saved=[]
@@ -21,16 +27,47 @@ const sequences=(()=>{
  const shelf=$('#collection'),picks=$('#picks'),back=shelf.querySelector('.return')
  const link=$('#sequences'),heading=$('#collectionTitle')
  let run=null,index=0,done=false,home
+ const cycle=()=>Math.floor(index/2)+1
+ const cycleCount=()=>Math.ceil(run.steps.length/2)
+ const phaseName=()=>index%2?'Перерыв':'Фокус'
+ const cycleLabel=()=>'Цикл '+cycle()+' из '+cycleCount()
  const hasNext=()=>!!run&&!done&&index+1<run.steps.length
+ // Align the live track with the interval strip shown in the setup dialog.
+ function markIntervals(){
+  const track=$('#progress .track')
+  track.querySelectorAll('.breakSpan').forEach(el=>el.remove())
+  if(!run?.focus)return
+  const minutes=total(run)
+  let at=0
+  run.steps.forEach(([id,n],j)=>{
+   if(id===6){
+    const span=text(track,'span','')
+    span.className='breakSpan'
+    span.style.left=100*at/minutes+'%'
+    span.style.width=100*n/minutes+'%'
+    span.classList.toggle('currentBreak',index===j)
+   }
+   at+=n
+  })
+ }
  function playStep(seconds,autoplay=true){
+  markIntervals()
   const [id,n]=run.steps[index]
-  resetClock((seconds||n*60)/60,true)
-  selectMode(id,false)
+  if(id===18){
+   const g=groups[id],offset=seconds?n*60-seconds:0
+   record={g,i:id,t:g.takes[0],interval:true,minutes:n,offset}
+   finished=false
+   resetClock(n,true,offset)
+   change()
+  }else{
+   resetClock((seconds||n*60)/60,true)
+   selectMode(id,false)
+  }
   if(autoplay&&!playing)start()
   if(shelf.open)status()
  }
  function launch(plan){
-  if(!valid(plan))return
+  if(!validRun(plan))return
   shelf.close()
   if(timed())room.leaveToModes()
   room.beforeSession(-1)
@@ -55,6 +92,7 @@ const sequences=(()=>{
   if(!run)return
   if(playing)pause()
   run=null;done=false
+  markIntervals()
   shelf.close()
   resetClock(0)
   room.leaveToModes()
@@ -67,7 +105,7 @@ const sequences=(()=>{
   return run&&!done?{plan:run,index}:null
  }
  function restore(data,seconds){
-  if(!valid(data?.plan)||!Number.isInteger(data.index)||!data.plan.steps[data.index]||
+  if(!validRun(data?.plan)||!Number.isInteger(data.index)||!data.plan.steps[data.index]||
      seconds<=0||seconds>data.plan.steps[data.index][1]*60)return false
   run=data.plan;index=data.index
   playStep(seconds,false)
@@ -76,9 +114,11 @@ const sequences=(()=>{
  function progress(left){
   const time=format(Math.ceil(left-1e-7))
   const next=hasNext()?titles[run.steps[index+1][0]]:''
-  const phase='Этап '+(index+1)+' из '+run.steps.length+(next?' · Далее — '+next:'')
+  const phase=run.focus
+   ? cycleLabel()+(hasNext()?' · Далее — '+(index%2?'фокус':'перерыв'):' · Последний интервал')
+   : 'Этап '+(index+1)+' из '+run.steps.length+(next?' · Далее — '+next:'')
   const remaining=left+run.steps.slice(index+1).reduce((s,step)=>s+60*step[1],0)
-  const clock=done?'Последовательность завершена':(playing?'':'Пауза · ')+time
+  const clock=done?(run.focus?'Все циклы завершены':'Последовательность завершена'):(playing?'':'Пауза · ')+time
   const bar=$('#progress')
   if($('#remain').textContent!==clock)$('#remain').textContent=clock
   if($('.stages').textContent!==phase)$('.stages').textContent=phase
@@ -233,15 +273,101 @@ const sequences=(()=>{
   }
   draw(focus)
  }
+ function focusSettings(){
+  const limits=[120,60,8],defaults=[room.duration(18),5,4]
+  let saved
+  try{saved=JSON.parse(localStorage.getItem('sona.focusIntervals'))}catch{}
+  const initial=defaults.map((n,k)=>{
+   const v=saved?.[k]
+   return Number.isInteger(v)&&v>=1&&v<=limits[k]?v:n
+  })
+  return {limits,initial}
+ }
+ function focusSummary(){
+  const {initial:[work,,count]}=focusSettings()
+  return count+' × '+work+' мин'
+ }
+ function focusPlan(returnTo){
+  heading.textContent='Сценарии'
+  link.hidden=true
+  back.hidden=false
+  back.onclick=()=>{returnTo();picks.querySelector('[data-index="18"]')?.focus()}
+  picks.innerHTML=`<div class="plan focusPlan">
+   <div class="planIntro"><canvas class="sceneArt" width="480" height="200" aria-hidden="true"></canvas>
+    <h3>Таймер фокуса</h3><p>Между рабочими интервалами звучит «Покой»</p></div>
+   <div class="planControls">
+    <div class="cycleFields"></div>
+    <div class="cycleStrip" aria-hidden="true"></div>
+    <div class="cycleSummary" role="status"></div>
+   </div></div>`
+  const fields=$('.cycleFields'),strip=$('.cycleStrip'),summary=$('.cycleSummary')
+  const {limits,initial}=focusSettings()
+  const controls=['Работа','Перерыв','Циклы'].map((label,k)=>{
+   const row=text(fields,'div','')
+   const input=document.createElement('input')
+   const title=text(row,'label',label)
+   input.id=title.htmlFor=['workTime','breakTime','cycleCount'][k]
+   input.type='number';input.min=1;input.max=limits[k];input.required=true
+   input.inputMode='numeric'
+   input.value=initial[k]
+   const minus=control(row,label+' · уменьшить','−',()=>{input.stepDown();refresh()})
+   const box=text(row,'span','')
+   box.append(input)
+   if(k<2){box.append(' мин');input.setAttribute('aria-label',label+', мин')}
+   const plus=control(row,label+' · увеличить','+',()=>{input.stepUp();refresh()})
+   input.oninput=refresh
+   input.onfocus=()=>input.select()
+   return {input,minus,plus,row}
+  })
+  const launchButton=button($('.planControls'),svg('play')+'Начать',()=>{
+   const [work,rest,count]=values()
+   if(launchButton.disabled)return
+   try{localStorage.setItem('sona.focusIntervals',JSON.stringify(values()))}catch{}
+   room.saveDuration(18,work)
+   const steps=Array.from({length:2*count-1},(_,j)=>j%2?[6,rest]:[18,work])
+   launch({name:titles[18],steps,focus:true})
+  })
+  launchButton.className='primary'
+  function values(){
+   const values=controls.map(c=>c.input.valueAsNumber)
+   if(values[2]===1&&!(values[1]>=1&&values[1]<=60&&Number.isInteger(values[1])))values[1]=initial[1]
+   return values
+  }
+  function refresh(){
+   const [work,rest,count]=values()
+   let error=''
+   controls.forEach(({input,minus,plus,row},k)=>{
+    const off=k===1&&count===1
+    row.classList.toggle('disabled',off)
+    input.disabled=off
+    minus.disabled=off||input.valueAsNumber<=1
+    plus.disabled=off||input.valueAsNumber>=limits[k]
+    if(!input.validity.valid)error='Введите целое число от 1 до '+limits[k]
+   })
+   launchButton.disabled=!!error
+   strip.replaceChildren()
+   if(error){summary.textContent=error;return}
+   for(let j=0;j<count;j++){
+    if(j)text(strip,'i','').style.flexGrow=rest
+    text(strip,'b','').style.flexGrow=work
+   }
+   const sum=count*work+(count>1?(count-1)*rest:0)
+   summary.textContent=count===1?'Один интервал · '+duration(work):'Всего '+duration(sum)+' · В фокусе '+duration(work*count)
+   $('.focusPlan p').textContent=count===1?'После интервала звук плавно затихнет':'Между рабочими интервалами звучит «Покой»'
+  }
+  refresh()
+  shelf.scrollTop=0
+  launchButton.focus({preventScroll:true})
+ }
  function status(){
-  const root=page('Последовательность')
-  text(root,'h3',run.name)
-  text(root,'p',done?'Все этапы завершены':'Этап '+(index+1)+' из '+run.steps.length+' · '+duration(total(run)))
+  const root=page(run.focus?'Таймер фокуса':'Последовательность')
+  text(root,'h3',run.focus?(done?'Все циклы завершены':phaseName()+' · '+cycleLabel()):run.name)
+  text(root,'p',run.focus?'Всего '+duration(total(run)):done?'Все этапы завершены':'Этап '+(index+1)+' из '+run.steps.length+' · '+duration(total(run)))
   const rows=text(root,'div','')
   rows.className='sequenceHistory'
   run.steps.forEach(([i,n],j)=>{
    const row=text(rows,'div','')
-   row.innerHTML=emblem(i)+titles[i]
+   row.innerHTML=run.focus?emblem(i===18?0:6)+(j%2?'Перерыв':'Фокус · '+(1+j/2)):emblem(i)+titles[i]
    const stamp=text(row,'small',duration(n))
    if(done||j<index)stamp.innerHTML=room.icon('check')
    else if(j===index){row.className='now';stamp.id='stepTime';stamp.textContent=format(Math.ceil(room.left()))}
@@ -250,12 +376,12 @@ const sequences=(()=>{
   actions.className='sequenceActions'
   button(actions,done?'К режимам':'Завершить',leave)
   if(done)button(actions,'Повторить',repeat).className='primary'
-  else if(hasNext())button(actions,'Следующий этап',()=>{shelf.close();advance()}).className='primary'
+  else if(hasNext())button(actions,run.focus?(index%2?'К работе':'К перерыву'):'Следующий этап',()=>{shelf.close();advance()}).className='primary'
   else button(actions,'К плееру',()=>shelf.close()).className='primary'
   $('#dismiss').focus({preventScroll:true})
   root.querySelector('.now')?.scrollIntoView({block:'nearest'})
  }
  link.onclick=list
- return {get active(){return !!run},get done(){return done},hasNext,advance,progress,status,leave,repeat,snapshot,restore,
+ return {focusPlan,focusSummary,get focus(){return !!run?.focus},phaseName,get active(){return !!run},get done(){return done},hasNext,advance,progress,status,leave,repeat,snapshot,restore,
   init(fn){home=fn}}
 })()

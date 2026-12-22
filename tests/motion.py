@@ -45,7 +45,7 @@ with sync_playwright() as pw:
       }
       return counts.map(set=>set.size)
     }""")
-    assert len(counts)==33 and min(counts)>8,counts
+    assert len(counts)==34 and min(counts)>8,counts
     assert not errors,errors
     b.close()
-    print('33 animated drawings, entrance, playback and pause passed')
+    print('34 animated drawings, entrance, playback and pause passed')

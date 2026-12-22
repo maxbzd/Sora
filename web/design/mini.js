@@ -5,8 +5,9 @@ const miniPlayer=(()=>{
  function update(){
   if(!win||win.closed||!refs)return
   const {name,time,button}=refs
-  if(name.textContent!==titles[mainIndex()])name.textContent=titles[mainIndex()]
-  const status=sequences.done?'Последовательность завершена':finished?'Сеанс завершён':limit?format(Math.ceil(room.left())):playing?'Играет':'На паузе'
+  const title=$('#modeTitle').textContent
+  if(name.textContent!==title)name.textContent=title
+  const status=sequences.done?(sequences.focus?'Все циклы завершены':'Последовательность завершена'):finished?'Сеанс завершён':limit?format(Math.ceil(room.left())):playing?'Играет':'На паузе'
   if(time.textContent!==status)time.textContent=status
   const label=$('#play').getAttribute('aria-label')
   if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label)

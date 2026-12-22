@@ -90,3 +90,27 @@
  #sequences,.sequenceGrid button{transition:background-color .2s,border-color .2s,color .2s}
  .sequencePath,.sequencePath i,.sequencePage input{transition:color .2s,background-color .2s,border-color .2s}
 }
+
+/* Interval settings use the same two-column score and controls as a session. */
+.cycleFields>div{display:flex;align-items:center;min-height:58px;border-bottom:1px solid #ffffff14;transition:opacity .2s}
+.cycleFields .disabled{opacity:.36}
+.cycleFields label{margin-right:auto;color:#eee}
+.cycleFields span{display:flex;align-items:baseline;justify-content:center;min-width:92px;color:#999;font-size:13px}
+.cycleFields input{font:500 19px Manrope,sans-serif;color:white;background:none;width:3.4ch;text-align:center;border:0;padding:0;appearance:textfield;font-variant-numeric:tabular-nums}
+.cycleFields input::-webkit-inner-spin-button,.cycleFields input::-webkit-outer-spin-button{appearance:none;margin:0}
+.cycleFields button{border:1px solid #ffffff24;border-radius:50%;width:36px;min-height:36px;padding:0;font-size:20px;font-weight:400}
+.cycleFields button:hover{background:#ffffff14}
+.cycleFields button:disabled{opacity:.3}
+.cycleStrip{display:flex;gap:3px;height:5px;margin:24px 0 10px}
+.cycleStrip>*{background:#eee;border-radius:4px;min-width:4px}
+.cycleStrip i{background:#555}
+.cycleSummary{font-size:13px;color:#bbb;line-height:1.5;text-align:center;margin-bottom:22px;font-variant-numeric:tabular-nums}
+.focusPlan .primary:disabled{opacity:.36}
+@media(max-width:899px){
+ .focusPlan .planIntro h3{margin-bottom:6px}
+ .focusPlan .planIntro p{margin:0 auto 12px}
+ .cycleFields>div{min-height:51px}
+}
+.track .breakSpan{position:absolute;top:-1px;height:3px;background:#777;border-radius:2px;box-shadow:0 0 0 2px black}
+.track .currentBreak{background:#eee;box-shadow:0 0 8px #ffffff80}
+.track:has(.breakSpan) i{z-index:1}

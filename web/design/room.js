@@ -201,12 +201,12 @@ const room=(()=>{
    nature:[...nature],field:field[0]}
  }
  function saveChoice(){
-  if(timed()||sequences.active||mainIndex()>=16)return
+  if(timed()||sequences.active||!horizonModes.includes(mainIndex()))return
   continuity.saveMix(mainIndex())
   lastMode=snapshot()
   write('lastMode',lastMode)
  }
- const valid=v=>v&&Number.isInteger(v.i)&&v.i>=0&&v.i<16&&(
+ const valid=v=>v&&Number.isInteger(v.i)&&horizonModes.includes(v.i)&&(
   v.file?v.direct&&groups[v.i].takes.some(t=>t.file===v.file):originals.includes(groups[v.i]))
  function restore(s,replay=true){
   if(!valid(s))return
@@ -247,12 +247,16 @@ const room=(()=>{
  function sync(){
   const i=mainIndex()
   if(i!==lastMode?.i&&lastMode&&!timed())firstFile=null
-  if(!timed()&&i<16)saveChoice()
+  if(!timed()&&horizonModes.includes(i))saveChoice()
   if(i===11&&record?.direct)colorIndex=record.g.takes.indexOf(record.t)
   const options=$('#modeOptions')
-  options.hidden=sequences.active||i!==10&&i!==11
+  const title=sequences.focus?(sequences.done?titles[18]:sequences.phaseName()):
+   i===solfeggio.id?titles[i]+' · '+record.t.label:titles[i]
+  txt($('#modeTitle'),title)
+  if(i===solfeggio.id)solfeggio.remember(record.t)
+  options.hidden=sequences.active||i!==10&&i!==11&&i!==solfeggio.id
   if(!options.hidden){
-   const detail=i===10?'Слои природы':'Выбрать шум · '+noiseName(record.t,colorIndex)
+   const detail=i===solfeggio.id?'Частота · '+record.t.label:i===10?'Слои природы':'Выбрать шум · '+noiseName(record.t,colorIndex)
    options.setAttribute('aria-label',detail)
   }
   if(sequences.active)$('#next').hidden=true
@@ -270,7 +274,7 @@ const room=(()=>{
     play.setAttribute('aria-busy','true')
    },300)
   }
-  const label=isLoading?'Подготовка звука · Отменить':sequences.done?'Повторить последовательность':finished?'Повторить · '+record.minutes+' мин':playing?'Пауза':'Играть'
+  const label=isLoading?'Подготовка звука · Отменить':sequences.done?(sequences.focus?'Повторить циклы':'Повторить последовательность'):finished?'Повторить · '+record.minutes+' мин':playing?'Пауза':'Играть'
   play.setAttribute('aria-label',label)
   if(playing||finished||+$('#problem').dataset.mode!==i)$('#problem').hidden=true
   if(!timed()&&record&&record.g.takes.length===1)$('#next').hidden=true
@@ -328,7 +332,7 @@ const room=(()=>{
  function paint(render,focus,scroll=0){
   stopTrial()
   dlg.classList.toggle('timerMode',render===timer)
-  dlg.dataset.panel=render===natureControls?'nature':render===noiseControls?'noise':
+  dlg.dataset.panel=render===natureControls?'nature':render===noiseControls?'noise':render===tones?'tones':
    render===layerList?'layers':render===sessionControls?'session':render===timer?'timer':'volume'
   content.getAnimations().forEach(a=>a.cancel())
   if(!still&&dlg.open&&view!==render)content.animate(
@@ -426,6 +430,22 @@ const room=(()=>{
    return 'M'+(2+j*4)+' '+(18-h)+'v'+2*h
   })
   return '<svg class="signature" aria-hidden="true" viewBox="0 0 84 36"><path d="'+bars.join('')+'" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
+ }
+ function tones(){
+  heading('Частота тона')
+  const box=document.createElement('div')
+  box.className='toneGrid'
+  content.append(box)
+  for(const t of solfeggio.takes){
+   const b=button(box,t.hz+' <small>Гц</small>',()=>{
+    if(record.t===t)return
+    clearAction()
+    record={...record,t}
+    change()
+    for(const el of box.children)el.setAttribute('aria-pressed',el===b)
+   })
+   b.setAttribute('aria-pressed',record.t===t)
+  }
  }
  function noiseControls(){
   heading('Цветные шумы')
@@ -595,7 +615,7 @@ const room=(()=>{
   if(playing)pause()
   continuity.claim()
   const inline=document.getElementById('track-'+t.file)
-  const audio=new Audio(inline?'data:audio/mpeg;base64,'+inline.textContent:new URL('audio/'+t.file,document.baseURI).href)
+  const audio=new Audio(inline?'data:audio/mpeg;base64,'+inline.textContent:new URL('../studio/audio/'+t.file,document.baseURI).href)
   audio.volume=level
   trial={resume,audio,control}
   control.innerHTML=icon('pause')
@@ -626,7 +646,7 @@ const room=(()=>{
   media.addEventListener('change',apply)
   $('#miniWindow').innerHTML=icon('mini')
   $('#miniWindow').onclick=()=>miniPlayer.open()
-  $('#modeOptions').onclick=()=>open(mainIndex()===10?natureControls:noiseControls)
+  $('#modeOptions').onclick=()=>open(mainIndex()===solfeggio.id?tones:mainIndex()===10?natureControls:noiseControls)
   $('#close').onclick=close
   back.onclick=pop
   dlg.oncancel=e=>{e.preventDefault();pop()}
@@ -682,10 +702,10 @@ const room=(()=>{
    // change() replaces the selection without resuming a paused audio context.
    change()
    if(!still)$('#next svg').animate([{rotate:'-45deg',opacity:.3},{rotate:'0deg',opacity:1}],{duration:350,easing:'ease-out'})
-   action(id===10?'Новый микс':id===11?noiseName(record.t,colorIndex):'Новый вариант','Вернуть',()=>restore(old),'mix')
+   action(id===10?'Новый микс':id===11?noiseName(record.t,colorIndex):id===solfeggio.id?record.t.label:'Новый вариант','Вернуть',()=>restore(old),'mix')
   }
   const id=Number(params.get('mode'))
-  if(params.has('mode')&&Number.isInteger(id)&&id>=0&&id<16)selectMode(id,false)
+  if(params.has('mode')&&Number.isInteger(id)&&horizonModes.includes(id))selectMode(id,false)
   else if(valid(lastMode))restore(lastMode,false)
   else show()
   restoreClock()

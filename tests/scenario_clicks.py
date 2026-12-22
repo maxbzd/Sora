@@ -14,7 +14,7 @@ with sync_playwright() as pw:
             result=page.evaluate("""async ([sr,file])=>{
               ctx=new OfflineAudioContext(2,sr,sr)
               const t=groups.flatMap(g=>g.takes).find(a=>a.file===file),k=Math.round(.003*sr)
-              const raw=await ctx.decodeAudioData(await (await fetch('audio/'+t.file)).arrayBuffer())
+              const raw=await ctx.decodeAudioData(await (await fetch('../studio/audio/'+t.file)).arrayBuffer())
               const clean=await sample(t,false)
               const spots=scenarioClicks[file].map(t=>Math.round(t*sr))
               const tests=spots.map(()=>[0,0])

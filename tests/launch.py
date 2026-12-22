@@ -30,7 +30,7 @@ with sync_playwright() as pw:
     page.goto(url + '?menu=sequences')
     page.wait_for_selector('.makeSequence')
     assert page.evaluate('window.sawLogo')
-    assert page.locator('#modes button').count() == 16
+    assert page.locator('#modes button').count() == 17
     assert requests == ['document'], requests
     print('Intro appeared before the menu with all subrequests blocked')
 

@@ -20,14 +20,14 @@ with sync_playwright() as pw:
         p.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
         p.wait_for_selector('dialog[data-panel][open]')
 
-    for i in range(16):
+    for i in [*range(16), 33]:
         click(f'#modes [data-index="{i}"]')
         assert p.evaluate('mainIndex()') == i
         click('#next')
         assert p.evaluate('!playing && !ctx')
         click('#toast button')
         assert p.evaluate('i => !playing && !ctx && mainIndex()===i', i)
-    print('Paused selection and undo in all 16 modes passed')
+    print('Paused selection and undo in all 17 modes passed')
 
     click('#modes [data-index="10"]')
     open_title()
