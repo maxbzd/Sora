@@ -185,6 +185,7 @@ dialog:not(#collection),dialog:not(#collection) .head{background:#0b0b0b}
  .tools{gap:2px}
  .transport{gap:2px}
  #play{width:50px;height:50px}
+ #play:hover{box-shadow:0 0 0 1.3px #f4f4f4,0 0 6px #ffffff30}
  .volume{gap:0}
  .volume input{width:58px}
  #allModes{gap:8px}
