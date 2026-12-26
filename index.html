@@ -806,13 +806,10 @@ body.reduce #modes :is(.glyph,i){transition:none}
 #ribbon{width:min(96vw,calc(17 * var(--slot) + 36px));top:min(77%,calc(100% - var(--base) - 31px))}
 #modes button:is(:nth-child(5),:nth-child(9),:nth-child(14)){margin-left:12px}
 #modeHint{top:calc(100% - 3px);font-size:13px;color:#ddd}
-.launch{position:fixed;inset:0 auto auto 0;width:36px;height:36px;z-index:6;color:white;pointer-events:none}
 #volumePct{display:block;pointer-events:none;opacity:0;position:absolute;bottom:100%;font-size:12px;color:#ddd;translate:30% 0;transition:opacity .22s;font-variant-numeric:tabular-nums}
 #volumePct.changing,.volume:has(#vol:focus-visible) #volumePct{opacity:1}
 #next:before{width:max-content;white-space:nowrap;content:"Новый вариант";position:absolute;bottom:100%;color:#eee;font-size:13px;opacity:0;pointer-events:none;transition:opacity .15s}
 #next:is(:hover,:focus-visible):before{opacity:1;transition-delay:.24s}
-#play.pending svg{display:none}
-#play.pending:before{content:"";width:18px;height:18px;border-radius:50%;border:1.6px solid #0003;border-top-color:#111;animation:waiting .92s linear infinite}
 @keyframes waiting{to{transform:rotate(1turn)}}
 #problem,#exitHint,#toast{position:fixed;left:50%;transform:translateX(-50%);z-index:7;background:#131313ef;border:1px solid #ffffff1d;border-radius:24px;display:flex;align-items:center;gap:12px;padding:8px 17px;font-size:14px;color:#ddd;max-width:94vw;width:max-content;filter:none}
 #toast,#problem{top:10%}
@@ -1146,16 +1143,26 @@ body:not(.reduce) .timerMode[open] .scale{animation:tuneIn .48s cubic-bezier(.2,
 /* Keep the glow on one small layer. The hit target stays the same size. */
 #play{position:relative;will-change:opacity;box-shadow:0 0 0 0 white,0 0 16px transparent;transition:box-shadow .24s,background-color .24s}
 #play:active,.lake #play:active{transform:none;box-shadow:none;background:#d8d8d8;transition-duration:.09s}
-#play:not(.pending) svg{display:none}
+/* Keep the transport mark in place while a new sound buffers. */
+#play svg{
+ position:absolute;width:calc(100% - 9px);height:calc(100% - 9px);pointer-events:none;
+ border-radius:50%;border:1.5px solid #0002;border-top-color:#111;opacity:0;
+ transition:opacity .18s;animation:waiting 1.18s linear infinite paused
+}
+#play svg path{display:none}
+#play.pending svg{opacity:1;animation-play-state:running}
+body.reduce #play svg{animation:none;transition:none}
 /* Two adjoining facets form a single play triangle, then pull apart into bars. */
-#play:not(.pending):before,#play:not(.pending):after{
+#play:before,#play:after{
  content:"";position:absolute;width:33%;height:35%;background:currentColor;
  transition:clip-path .31s cubic-bezier(.22,.72,.28,1)
 }
-#play:not(.pending):before{clip-path:polygon(19% 5%,58% 26%,58% 74%,19% 95%)}
-#play:not(.pending):after{clip-path:polygon(54% 24%,99% 49%,99% 51%,54% 76%)}
-#play.playing:not(.pending):before{clip-path:polygon(14% 9%,39% 9%,39% 91%,14% 91%)}
-#play.playing:not(.pending):after{clip-path:polygon(61% 9%,86% 9%,86% 91%,61% 91%)}
+#play:before{clip-path:polygon(19% 5%,58% 26%,58% 74%,19% 95%)}
+#play:after{clip-path:polygon(54% 24%,99% 49%,99% 51%,54% 76%)}
+#play.playing:before{clip-path:polygon(14% 9%,39% 9%,39% 91%,14% 91%)}
+#play.playing:after{clip-path:polygon(61% 9%,86% 9%,86% 91%,61% 91%)}
+#play.pending:before{clip-path:polygon(17% 19%,51% 19%,51% 81%,17% 81%)}
+#play.pending:after{clip-path:polygon(49% 19%,83% 19%,83% 81%,49% 81%)}
 #quickTimer:is(:hover,:focus-visible),body:not(.inSession) #progress:hover{background:#ffffff0e}
 #progress .clockFace i{transition:translate .25s,opacity .25s}
 #progress:hover .clockFace i{translate:0 2px}
@@ -4239,19 +4246,57 @@ function sleepIllustrations(pen,mini,ink){
 <script>
 // A score lends eight contours to the next one. Sample in stage space so
 // local transforms (including the lake's absolute coordinates) cancel out.
-function createWeave({smooth,nib,ellipse}){
+function createWeave({smooth,nib,ellipse,path,line}){
  const count=48, knots=[4,14,24,34,44]
  const mesh=()=>Array.from({length:8},()=>new Float32Array(2*(count+1)))
  const start=mesh(),end=mesh(),pose=mesh()
  const mix=(a,b,u)=>a+(b-a)*u
  const dust=id=>id===12||id===13
  let root,buffer,source,target,elapsed,duration,base,progress=1
- let paired=false,folding=false,intensity=0,particles=0,initialLight,initialDust,leaving=false
+ let paired=false,folding=false,light=0,initialLight=0,leaving=false
+ let direct,shower,arcLight=0,initialArc=0,span,initialSpan,phase,initialPhase
+ const rows=id=>[0,1,3,11,14,33].includes(id)
+ // Pick the shortest correspondence only once, at the instant of a click.
+ // Re-solving during playback would make moving curves swap neighbours.
+ let pending,order,reverse
+ function match(){
+  const costs=[],flips=[]
+  for(const a of start){
+   for(const b of end){
+    let forward=0,backward=0
+    for(let j=0;j<=count*2;j+=12){
+     const k=count*2-j
+     forward+=(a[j]-b[j])**2+(a[j+1]-b[j+1])**2
+     backward+=(a[j]-b[k])**2+(a[j+1]-b[k+1])**2
+    }
+    costs.push(Math.min(forward,backward))
+    flips.push(backward<forward)
+   }
+  }
+  // Each mask is a set of already-claimed destination contours.
+  const best=new Float64Array(256).fill(Infinity),last=new Uint8Array(256)
+  best[0]=0
+  for(let mask=0;mask<255;mask++){
+   let row=0
+   for(let n=mask;n;n&=n-1)row+=8
+   for(let j=0;j<8;j++){
+    const next=mask|1<<j
+    if(next===mask)continue
+    const score=best[mask]+costs[row+j]
+    if(score<best[next]){best[next]=score;last[next]=j}
+   }
+  }
+  for(let i=7,mask=255;i>=0;i--){
+   const j=last[mask]
+   order[i]=j;reverse[i]=flips[i*8+j]
+   mask^=1<<j
+  }
+ }
  function begin(from,to){
   if(still){progress=1;return}
   if(!horizonModes.includes(from)||!horizonModes.includes(to)){
    if(progress<1&&!leaving){
-    leaving=true;elapsed=0;duration=.27;progress=0;initialLight=intensity
+    leaving=true;elapsed=0;duration=.27;progress=0;initialLight=light;initialArc=arcLight
    }
    return
   }
@@ -4259,14 +4304,24 @@ function createWeave({smooth,nib,ellipse}){
   // has appeared yet. There is only ever one live set of strokes.
   const resume=progress<1
   if(resume)pose.forEach((path,i)=>start[i].set(path))
+  pending=true
+  order=[0,1,2,3,4,5,6,7]
+  reverse=[]
   source=resume?null:from
   paired=!resume&&from+to===1
   folding=!resume&&((from===1&&to===6)||(from===6&&to===1))
   target=to
   base=weights.slice()
-  initialLight=resume?intensity:0
-  initialDust=resume?particles:+dust(from)
-  duration=resume?1.03:(dust(to)||dust(from)?1.64:1.38)
+  // A page and a tunnel share a vanishing point. A pair of parallel
+  // scores can also join directly. Other shapes need a common resting line.
+  direct=!resume&&(folding||(rows(from)&&rows(to))||
+   (from===2&&to===3)||(from===3&&to===2))
+  shower=!resume&&dust(from)&&dust(to)
+  initialLight=resume?light:0
+  initialArc=resume?arcLight:0
+  initialSpan=resume&&arcLight?span:0
+  initialPhase=resume&&arcLight?phase:0
+  duration=resume?1.14:(dust(to)||dust(from)?1.72:1.48)
   progress=elapsed=0
   leaving=false
  }
@@ -4275,7 +4330,9 @@ function createWeave({smooth,nib,ellipse}){
   if(progress===1)return false
   progress=Math.min(1,(elapsed+=dt)/duration)
   if(leaving)return false
-  const out=1-smooth(progress/.52),into=smooth((progress-.34)/.61)
+  const overlap=direct?.58:shower?.68:.76
+  const out=1-smooth(progress/overlap)
+  const into=smooth((progress-1+overlap)/overlap)
   for(let i=0;i<weights.length;i++)weights[i]=base[i]*out
   // Keep the destination clock running while its first lines unfold.
   weights[target]=Math.max(.001,weights[target]+into)
@@ -4300,101 +4357,131 @@ function createWeave({smooth,nib,ellipse}){
    }
   }
  }
- function draw(){
-  buffer=null
-  if(progress===1)return
-  const p=progress
-  if(leaving)intensity=initialLight*(1-smooth(p))
-  else{
-   intensity=mix(initialLight,1,smooth(p/.33))*(1-smooth((p-.6)/.4))
-   particles=mix(initialDust,+dust(target),smooth((p-(dust(target)?.09:.59))/.29))
-  }
-  const shower=dust(source)&&dust(target)
-  const white=Math.max(.011,1.48/r)
-  opacity=1
+
+ // One horizontal sweep joins aligned strokes. The seam on each half of
+ // the lattice and each quarter of a thread uses the same position clock.
+ function join(p){
+  light=.61*smooth(p/.34)*smooth((1-p)/.36)
   for(let i=0;i<8;i++){
-   const a=start[i],b=end[i],line=pose[i]
-   const side=i<4?-1:1
-   const lag=folding?0:paired?Math.floor(i/2)*.038:(i%4)*.036
-   const phase=smooth((p-.075-lag)/.709)
-   const glow=intensity*(.79+.15*cos((paired?i>>1:i)*3.5))
-   if(!leaving)for(let j=0;j<=count;j++){
-    const k=2*j,u=j/count
-    // Neighbouring half-rows of the lattice share a tangent at the join.
-    const v=folding?(i%4+u)*.25:paired?(i%2+u)*.5:u
-    const sweep=.096*(side<0?v:1-v)
-    let q=smooth((p-.064-lag-sweep)/.63)
-    // Let the line break into lights before they diverge. Never connect
-    // unrelated stars with straight chords, even on a slow frame.
-    if(dust(target))q=smooth((p-.38-lag-sweep)/.42)
-    else if(initialDust===1)q=smooth((p-.012-lag-sweep)/.37)
-    const arc=sin(PI*q)
+   const a=start[i],b=end[order[i]],curve=pose[i],side=i<4?-1:1
+   for(let j=0;j<=count;j++){
+    const k=j*2,u=j/count,m=reverse[i]?2*count-k:k
+    const v=folding?(i%4+u)/4:paired?(i%2+u)/2:u
+    const q=smooth((p-.058-.105*(folding?Math.abs(2*v-1):v))/.779)
     if(folding){
-     // Hold the four folds on each strand together until the petal
-     // stems separate. Both sides of a seam follow the same clock.
-     const qFlower=target===6?q:1-q
-     const tuck=1-(1-smooth((qFlower-.78)/.22))*cos(PI*u)**8
-     const bow=side*arc*(.12+.21*sin(PI*u)**2)
-     for(let axis=k;axis<=k+1;axis++){
-      const flower=target===6?b[axis]:a[axis]
-      const thread=target===6?a[axis]:b[axis]
-      line[axis]=mix(thread,flower*tuck,qFlower)
-     }
-     line[k+1]+=bow
-     continue
+     // Relax the winding in the silk before opening the two sides
+     // of the flower. The petal rows follow a single outward breath.
+     const t=target===6?q:1-q,thread=target===6?a:b,flower=target===6?b:a
+     const open=smooth((t-.35)/.65),bow=sin(PI*t)**2
+     curve[k]=thread[k]*(1-smooth(t/.89))+flower[k]*open
+     curve[k+1]=thread[k+1]*(1-smooth(t/.59))+flower[k+1]*open+
+      side*bow*(.15+.17*sin(PI*v)**2+.07*sin(PI*u)**2)
+    }else{
+     curve[k]=mix(a[k],b[m],q)
+     curve[k+1]=mix(a[k+1],b[m+1],q)+side*.104*sin(PI*q)*sin(PI*v)**2
     }
-    const lift=arc*(.083+.12*sin(PI*v))*side
-    line[k]=mix(a[k],b[k],q)+lift*.44*cos(paired?i>>1:i)
-    line[k+1]=mix(a[k+1],b[k+1],q)+lift
-   }
-   if(particles<1){
-    // Keep the outermost lines quieter than the inner pair.
-    const fade=paired?1-.28*(i<2||i>5):1
-    pen.beginPath()
-    for(let j=0;j<=count;j++)pen.lineTo(line[2*j],line[2*j+1])
-    const alpha=glow*(1-particles)*fade
-    stroke(alpha*.88,1.16)
-    const t=phase*count,j=Math.min(count-1,Math.floor(t))
-    const x=mix(line[j*2],line[j*2+2],t-j),y=mix(line[j*2+1],line[j*2+3],t-j)
-    const shine=alpha*sin(PI*phase)
-    if(shine>.01){
-     pen.beginPath()
-     for(let m=Math.max(0,j-5);m<=j;m++)pen.lineTo(line[2*m],line[2*m+1])
-     pen.lineTo(x,y)
-     stroke(shine*.54,1.47)
-     nib(x,y,white*1.39,shine)
-    }
-   }
-   if(!particles)continue
-   for(const j of knots){
-    const k=2*j
-    const seed=.5+.5*sin(i*35+j*19)
-    let x=line[k],y=line[k+1]
-    const alpha=particles*glow*(.48+.52*seed)
-    if(shower&&!leaving){
-     // Every star keeps its own column until contact. Reverse gravity
-     // for the return journey, tracing each ring back to its first drop.
-     const down=target===13
-     const v=(down?p:1-p)-.21*seed
-     const t=Math.max(0,Math.min(1,(v-.09)/.51))
-     const h=(v-.6)/.24
-     const X=down?a[k]:b[k],Y=down?a[k+1]:b[k+1]
-     const depth=.13+.65*(.5+.5*cos(i*17+j))
-     x=line[k]=X+.16*t*t
-     y=line[k+1]=mix(Y,depth,t*t)
-     if(h>0){
-      const d=.016+.22*(1-(1-smooth(h))**2)
-      ellipse(x,y,d,d*.21,alpha*(1-smooth(h)))
-      continue
-     }
-     stageInk.line(x,y,x-.014*t,y-.107*t,alpha*t,1.12)
-    }
-    nib(x,y,white*(.64+.49*seed),alpha)
    }
   }
  }
+ // Dissimilar drawings keep their horizontal registration. Only the
+ // height bends towards the same shallow curve, like a reflection on water.
+ function bridge(p){
+  const reveal=p>.5,mesh=reveal?end:start
+  const id=reveal?target:source
+  const t=reveal?1-p:p
+  const bend=smooth((t-.035)/.47)
+  const ease=smooth(p/.47)
+  const reach=id=>[4,5,6,8,9].includes(id)?1.14:id===3||id===15?1.68:2.57
+  const wide=Math.min(width*.38/r,mix(reach(source),reach(target),smooth(p)))
+  span=mix(initialSpan||wide,wide,ease)
+  const tilt=target===12||target===6?-.49:target===13||target===14?.5:0
+  phase=mix(initialPhase,tilt+.78*(p-.5),ease)
+  arcLight=mix(initialArc,.78,smooth((p-.09)/.4))*smooth((1-p)/.43)
+  // Stars appear in their final columns. Never connect unrelated points.
+  const dustSide=dust(id)||id===null
+  light=(reveal?0:initialLight)*(1-bend)
+  if(!dustSide)light+=.34*sin(PI*bend)**2
+  for(let i=0;i<8;i++){
+   const curve=pose[i],a=mesh[i]
+   for(let k=0;k<curve.length;k+=2){
+    curve[k]=a[k]
+    curve[k+1]=mix(a[k+1],wave(a[k]/span),bend)
+   }
+  }
+ }
+ function wave(u){
+  return .19*sin(2.9*u+phase)*cos(1.57*Math.min(1,Math.abs(u)))**2
+ }
+ function crest(){
+  if(!arcLight)return
+  // Fade the extremities and let one glint run through the whole drawing.
+  const tint=pen.createLinearGradient(-span,0,span,0)
+  for(const [u,a] of [[0,0],[.18,.56],[.5,1],[.82,.56],[1,0]])
+   tint.addColorStop(u,'rgba(255,255,255,'+a+')')
+  pen.strokeStyle=tint
+  path(u=>[span*(2*u-1),wave(2*u-1)],arcLight,1.25)
+  pen.strokeStyle='#fff'
+  const x=phase*.64
+  nib(x*span,wave(x),Math.max(.011,1.6/r),arcLight)
+ }
+ function outlines(){
+  if(light<.001)return
+  for(const curve of pose){
+   let length=0
+   pen.beginPath()
+   for(let k=0;k<curve.length;k+=2){
+    pen.lineTo(curve[k],curve[k+1])
+    if(k&&k%12===0)length+=Math.hypot(curve[k]-curve[k-12],curve[k+1]-curve[k-11])
+   }
+   stroke(light*Math.min(1,2.24/Math.max(1,length)),1.11)
+  }
+ }
+ function rain(p){
+  const down=target===13,sky=down?start:end
+  const intensity=smooth(p/.29)*smooth((1-p)/.34)
+  const white=Math.max(.009,1.34/r)
+  for(let i=0;i<8;i++)for(const j of knots){
+   const k=2*j,seed=.5+.5*sin(i*35+j*19)
+   const alpha=intensity*(.42+.42*seed)
+   const v=(down?p:1-p)-.21*seed
+   const t=Math.max(0,Math.min(1,(v-.09)/.51))
+   const h=(v-.6)/.24
+   const X=sky[i][k],Y=sky[i][k+1]
+   const depth=.13+.65*(.5+.5*cos(i*17+j))
+   const x=X+.09*t*t,y=mix(Y,depth,t*t)
+   if(h>0){
+    const d=.016+.22*(1-(1-smooth(h))**2)
+    ellipse(x,y,d,d*.21,alpha*(1-smooth(h)))
+   }else{
+    line(x,y,x-.008*t,y-.096*t,alpha*t,1.12)
+    nib(x,y,white*(.72+.51*seed),alpha)
+   }
+  }
+ }
+ function draw(){
+  buffer=null
+  if(progress===1)return
+  if(pending&&!leaving){
+   pending=false
+   if(direct&&!paired&&!folding)match()
+  }
+  opacity=1
+  if(leaving){
+   light=initialLight*(1-smooth(progress))
+   arcLight=initialArc*(1-smooth(progress))
+  }else if(shower){
+   light=arcLight=0
+   rain(progress)
+  }else if(direct){
+   arcLight=0
+   join(progress)
+  }else bridge(progress)
+  outlines()
+  crest()
+ }
  return {begin,advance,capture,trace,draw,get active(){return progress<1},
-  get paired(){return paired},get folding(){return folding},get taking(){return !!buffer},origin(){root=pen.getTransform()}}
+  get paired(){return paired},get folding(){return folding},get taking(){return !!buffer},
+  origin(){root=pen.getTransform()}}
 }
 
 </script>
@@ -8454,23 +8541,6 @@ const room=(()=>{
   }
   notice=setTimeout(expire,7000)
  }
- function launchGlyph(el){
-  if(still||!el||el.offsetWidth===0)return
-  const box=el.getBoundingClientRect()
-  if(box.right<0||box.left>innerWidth)return
-  const glyph=el.querySelector('svg').cloneNode(true)
-  glyph.setAttribute('class','launch')
-  body.append(glyph)
-  const x=box.left+box.width/2-18,y=box.top+box.height/2-18
-  const end='translate('+(cx-18)+'px,'+(cy-18)+'px)'
-  const a=glyph.animate([
-   {transform:'translate('+x+'px,'+y+'px)',opacity:0},
-   {offset:.18,opacity:.64},
-   {offset:.73,transform:end+' scale(1.5)',opacity:.46},
-   {transform:end+' scale(2.6)',opacity:0}
-  ],{duration:680,easing:'cubic-bezier(.29,.02,.2,1)'})
-  a.onfinish=()=>glyph.remove()
- }
  let view=null,history=[],trial=null
  const back=$('#panelBack')
  function close(){
@@ -8862,7 +8932,7 @@ const room=(()=>{
   window.addEventListener('pagehide',()=>{checkpoint();remember();saveChoice()})
  }
  return {init,sync,progress,stopTrial,leaveToModes,beforeSession,remember,returnBar,resize,duration,saveDuration,elapsed,left,icon,clearAction,
-  launchGlyph,close,firstTake,failed}
+  close,firstTake,failed}
 })()
 
 </script>
@@ -8949,7 +9019,6 @@ const miniPlayer=(()=>{
   if(i!==mainIndex()||record&&!record.direct){
    room.clearAction()
    selectMode(i,false)
-   room.launchGlyph(buttons.get(i))
   }
   resetIdle()
  }
@@ -8993,10 +9062,20 @@ const miniPlayer=(()=>{
  const marker=document.createElement('i')
  marker.setAttribute('aria-hidden','true')
  rail.append(marker)
+ let lastCenter
  function position(animate){
   const el=buttons.get(active)
   if(!el)return
   const center=el.offsetLeft+el.offsetWidth/2
+  // Keep the selection inside the rail. Long jumps should not light up
+  // every intervening mode as the pointer crosses the screen.
+  const jump=animate&&Math.abs(center-lastCenter)>el.offsetWidth*2.5
+  lastCenter=center
+  if(jump&&!still){
+   marker.getAnimations().forEach(a=>a.cancel())
+   marker.style.transition='none'
+   marker.animate([{opacity:0,clipPath:'inset(0 35%)'},{opacity:1,clipPath:'inset(0 0%)'}],{duration:340,easing:'ease-out'})
+  }else marker.style.transition=''
   marker.style.transform='translateX('+center+'px)'
   rail.scrollTo({left:center-rail.clientWidth/2,behavior:animate&&!still?'smooth':'instant'})
  }
@@ -9014,9 +9093,9 @@ const miniPlayer=(()=>{
   if(!still&&animate){
    const title=$('#modeTitle')
    const running=title.getAnimations()
-   const intensity=running.length ? .86 : .56
+   const intensity=running.length ? .93 : .69
    running.forEach(a=>a.cancel())
-   title.animate([{opacity:intensity,translate:'0 3px'},{opacity:1,translate:'0 0'}],{duration:280,easing:'ease-out'})
+   title.animate([{opacity:intensity,translate:'0 1.5px'},{opacity:1,translate:'0 0'}],{duration:280,easing:'ease-out'})
   }
  }
  function edges(){
