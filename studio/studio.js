@@ -176,7 +176,11 @@ function repairScenario(b,spots){
 }
 async function sample(t,loop=true){
  const key=t.file+(loop?'loop':'raw')
- if(cache.has(key))return cache.get(key)
+ if(cache.has(key)){
+  const hit=cache.get(key)
+  cache.delete(key);cache.set(key,hit)
+  return hit
+ }
  const result=(async()=>{
   const r=await fetch((globalThis.sonaStudioRoot||'')+'audio/'+t.file)
   if(!r.ok)throw Error('Нет записи')
@@ -205,7 +209,19 @@ async function sample(t,loop=true){
  })()
  if(cache.size>=10)cache.delete(cache.keys().next().value)
  cache.set(key,result)
- try{return await result}catch(e){if(cache.get(key)===result)cache.delete(key);throw e}
+ try{
+  const decoded=await result
+  // Bound retained PCM independently of clip length. Playing sources retain
+  // their own buffers and can finish normally after cache eviction.
+  result.bytes=decoded.length*decoded.numberOfChannels*4
+  let size=0
+  for(const [name,clip] of Array.from(cache).reverse()){
+   if(!clip.bytes)continue
+   if(size+clip.bytes>64*1024*1024)cache.delete(name)
+   else size+=clip.bytes
+  }
+  return decoded
+ }catch(e){if(cache.get(key)===result)cache.delete(key);throw e}
 }
 // Queue the incoming excerpt on the audio clock, before the current one ends.
 // Avoid reusing the same session or matched fragments when possible.
@@ -357,8 +373,9 @@ function init(){
  window.sonaStage?.continuity?.observe()
  cutoff=ctx.createGain();analysis.connect(master).connect(protect).connect(cutoff).connect(ctx.destination)
 }
-function retire(u,before=0){
- if(!u)return
+function retire(u,before=0,blend=0){
+ if(!u||u.dead)return
+ u.upcoming=null
  u.dead=true;u.request?.abort();u.startup?.abort()
  const now=ctx.currentTime
  const end=before?Math.max(now,before-.01):now+1.7
@@ -368,6 +385,11 @@ function retire(u,before=0){
   gain.cancelScheduledValues(now)
   gain.setValueAtTime(gain.value,now)
   gain.linearRampToValueAtTime(0,end)
+ }else if(blend){
+  const gain=u.bus.gain
+  gain.cancelScheduledValues(now)
+  gain.setValueAtTime(gain.value,now)
+  gain.linearRampToValueAtTime(0,now+blend)
  }else ramp(u.bus.gain,0,.21)
 
  const clock=ctx.createConstantSource()
@@ -428,6 +450,8 @@ async function build(session){
  resumeSession=session
  const serial=++revision,selection=record,m=mode
  const scene=selection?null:m
+ const queue=window.sonaStage?.sequences
+ const staged=queue?.takePrepared(unit)
  const longSet=extended[scene!==null?groups.indexOf(originals[m]):selection?.direct?selection.i:-1]
  loading=serial;show()
  const u={serial,index:mainIndex(),scene,startup:request,pool:[],bus:ctx.createGain(),sources:[],layers:[],loading:new Set(),values:nature}
@@ -436,7 +460,7 @@ async function build(session){
   if(selection?.g.sound){
    selection.g.sound(u,selection.t)
   }else if(selection?.session||selection?.interval){
-   await sessionSound(u,selection)
+   await sessionSound(u,selection,staged)
   }else if(scene===0&&focusProfile==='deep'){
    await loadFocus(request.signal)
    if(serial!==revision)return
@@ -450,7 +474,7 @@ async function build(session){
   }else if(longSet){
    await prepareGuide(u,mainIndex(),longSet)
    if(serial!==revision)return
-   await landscape(u,longSet,request.signal)
+   await landscape(u,longSet,request.signal,u.guide?null:staged)
   }else if(scene!==null){
    const g=originals[m],t=g.takes[positions[m]]
    u.low=ctx.createGain()
@@ -476,9 +500,14 @@ async function build(session){
   }
   if(serial!==revision){retire(u);return}
   const switching=!!unit
-  retire(unit,u.deep||u.original?u.anchor:0);unit=u;u.bus.connect(analysis);ramp(u.bus.gain,1,switching?.26:.055)
+  // Let the outgoing scene cover the rising attack of the incoming one.
+  // A cold start and reference recordings retain their original envelopes.
+  const blend=longSet ? 1.24 : (selection?.session||selection?.interval) ? .62 : 0
+  retire(unit,u.deep||u.original?u.anchor:0,blend)
+  unit=u;u.bus.connect(analysis);ramp(u.bus.gain,1,switching?.26:.055)
   if(selection?.session||selection?.interval)sessionEnvelope(u)
   if(armed&&playing)resetClock(limit,false,selection?.offset||0)
+  queue?.planAhead(u)
   resumeSession=undefined
   loading=0;show()
  }catch(e){retire(u);if(serial===revision){console.error(e);pause();if(window.sonaStage?.failed)return window.sonaStage.failed();toast('Не удалось загрузить звук. Нажми ▶ для повтора или открой плеер в Chrome.')}}
@@ -663,5 +692,5 @@ const timerControl=$('#timer')||document.createElement('button')
 timerControl.id='timer'
 if(!nav)timerControl.innerHTML='<span id="time">Таймер</span>'+svg('chevron')
 timerControl.onclick=timerPanel
-setInterval(tick,250)
+setInterval(()=>{if(limit||playing&&!window.sonaStage)tick()},250)
 show()
