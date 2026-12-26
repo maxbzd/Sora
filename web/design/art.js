@@ -49,7 +49,11 @@ function size(){
 }
 // A canvas resize clears it immediately. Resize and paint in the same frame.
 let resizePending=false
-function invalidateSize(){resizePending=true}
+let scheduledFrame=null
+function requestPaint(){
+ if(scheduledFrame===null)scheduledFrame=requestAnimationFrame(render)
+}
+function invalidateSize(){resizePending=true;requestPaint()}
 addEventListener('resize',invalidateSize)
 size();new ResizeObserver(invalidateSize).observe(bounds)
 space.onpointermove=e=>{tx=(e.clientX-cx)/width;ty=(e.clientY-cy)/height}
@@ -141,7 +145,7 @@ function sessionClock(i,t,dt){
  return t+dt+Math.max(-.14*dt,Math.min(.14*dt,delta*(1-exp(-5*dt))))
 }
 function render(now,mirror=false){
- if(!mirror)requestAnimationFrame(render)
+ if(!mirror)scheduledFrame=null
  if(resizePending){resizePending=false;size()}
  const id=mainIndex(), active=playing&&!loading&&unit?.serial===revision
  const cinema=+(document.body.classList.contains("cinema")||document.body.classList.contains("listening")&&!document.body.classList.contains("keepTime"))
@@ -158,6 +162,7 @@ function render(now,mirror=false){
   last=now;debt=0;cadence=0
   return
  }
+ if(!mirror)requestPaint()
  const dt=frameTime(now)
  // A new scene assembles independently. Pausing keeps its current pose.
  if(id!==identity){
@@ -3008,4 +3013,8 @@ const pictures=(()=>{
  return [instrument,flow,tunnel,study,odyssey,orbit,calm,recovery,hibernate,shapes,nature,noise,night,rain,horizon,lullaby,
   ...lengths.map((_,i)=>sessionArt[i+16]),resonance]
 })()
-requestAnimationFrame(render)
+// No idle animation loop. Only UI state, media and layout changes wake it.
+new MutationObserver(requestPaint).observe(document.body,{attributes:true,attributeFilter:['class']})
+document.addEventListener('fullscreenchange',invalidateSize)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)invalidateSize()})
+requestPaint()

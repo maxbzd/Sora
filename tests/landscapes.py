@@ -90,7 +90,7 @@ with sync_playwright() as pw:
            const get=fetch
            let n=0
            window.fetch=(url,opts)=>{
-             if(url.startsWith('audio/')&&++n===2){
+             if(url.includes('/audio/')&&++n===2){
                window.missing=url
                if(stall)return new Promise(()=>{})
                return Promise.resolve(new Response('',{status:503}))

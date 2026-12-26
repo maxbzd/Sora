@@ -15,6 +15,7 @@ const room=(()=>{
  const media=matchMedia('(prefers-reduced-motion: reduce)')
  function apply(){
   still=media.matches
+  requestPaint()
   body.classList.toggle('reduce',still)
   resetIdle()
  }
@@ -245,6 +246,7 @@ const room=(()=>{
  }
  let waiting
  function sync(){
+  requestPaint()
   const i=mainIndex()
   if(i!==lastMode?.i&&lastMode&&!timed())firstFile=null
   if(!timed()&&horizonModes.includes(i))saveChoice()

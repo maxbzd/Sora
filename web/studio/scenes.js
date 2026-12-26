@@ -364,10 +364,12 @@ function followScene(u,id,current,step,retry=true){
  })
 }
 
-async function sessionSound(u,item){
- const raw=await sample(item.t,false)
+async function prepareSession(item){
+ return sustain(await sample(item.t,false),item.i,true)
+}
+async function sessionSound(u,item,prepared){
+ const {data,loopStart}=prepared||await prepareSession(item)
  if(u.serial!==revision)return
- const {data,loopStart}=sustain(raw,item.i,true)
  const t=item.offset||0
  const position=(time,{data,loopStart})=>time<data.duration?time:
   loopStart+(time-loopStart)%(data.duration-loopStart)

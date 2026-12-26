@@ -302,8 +302,18 @@ async function readLead(item,signal){
    const bytes=await new Blob(chunks).arrayBuffer()
    return ctx.decodeAudioData(bytes)
   }
-  async function finish(){
-   while(await read()){}
+  // The long reference intro has a repair near 23 s that needs samples
+  // from 39 s. Start before that region, then extend the same HTTP stream
+  // once the repair is safe, while the remainder continues downloading.
+  const bridgeBytes=1250000
+  async function finish(take){
+   while(await read()){
+    if(!take||n<bridgeBytes)continue
+    const part=repair(await decode())
+    if(part.numberOfChannels===2&&part.duration>47)
+     take.extend?.(part,part.duration-offset-.35)
+    take=null
+   }
    return complete(await decode())
   }
   // A fast local/cache hit needs only one decode. On slower links estimate
@@ -314,7 +324,8 @@ async function readLead(item,signal){
   while(await read()){
    const elapsed=(performance.now()-start)/1000
    if(n>size*.78||elapsed<.15||n<196608)continue
-   const reserve=2+1.5*elapsed*(size-n)/n
+   const bridge=reference&&size>bridgeBytes*2&&n<bridgeBytes&&elapsed*bridgeBytes/n<10
+   const reserve=2+1.5*elapsed*((bridge?bridgeBytes:size)-n)/n
    let needed=offset+reserve
    for(const [a,b,from] of patches){
     if(base+a/48000<offset+reserve)
@@ -335,13 +346,15 @@ async function readLead(item,signal){
     if(base+Math.max(b,from+b-a)/48000>buffer.duration-.25)end=Math.min(end,base+a/48000)
    }
    if(buffer.numberOfChannels!==2||end-offset<reserve)break
-   const full=finish().catch(async e=>{
+   const take={buffer,lead:Math.min(end-offset,step-1)}
+   const full=finish(bridge?take:null).catch(async e=>{
     if(signal.aborted)throw e
     // A dropped connection may be retried, but never splice a different codec.
     return complete(await ctx.decodeAudioData(await soundBytes(url,signal)))
    })
    full.catch(()=>{}) // The parallel metadata request may still be pending.
-   return {buffer,full,lead:Math.min(end-offset,step-1)}
+   take.full=full
+   return take
   }
   return {buffer:await finish()}
  }catch(e){
@@ -354,9 +367,10 @@ async function readLead(item,signal){
 // over with complementary linear gains (the two signals are identical).
 function startTake(u,take,input,at,offset,duration){
  const {buffer,full,lead}=take
- const play=(buf,when,skip,length)=>{
+ const play=(buf,when,skip,length,initial=1)=>{
   const source=ctx.createBufferSource(),level=ctx.createGain()
   source.buffer=buf
+  level.gain.value=initial
   source.connect(level).connect(input)
   source.start(when,skip,length)
   u.sources.push(source)
@@ -366,40 +380,55 @@ function startTake(u,take,input,at,offset,duration){
   }
   return {source,gain:level.gain}
  }
- const head=play(buffer,at,offset,full?lead:duration)
+ let head=play(buffer,at,offset,full?lead:duration)
  if(!full)return
- const end=at+lead
- head.gain.setValueAtTime(1,end-.4)
- head.gain.linearRampToValueAtTime(0,end)
+ let end=at+lead,available=0
  // Watch the audio clock, not wall time. Pause suspends this deadline too.
  const deadline=ctx.createConstantSource()
  deadline.offset.value=0
  deadline.connect(input)
  deadline.start(at)
- deadline.stop(end)
+ function guard(){
+  head.gain.setValueAtTime(1,end-.4)
+  head.gain.linearRampToValueAtTime(0,end)
+  deadline.stop(end)
+ }
+ guard()
  deadline.onended=()=>{deadline.disconnect();loadingFailed(u)}
  const clear=()=>{
   deadline.onended=null
   deadline.disconnect()
   deadline.stop()
  }
- return full.then(buf=>{
-  clear()
+ function handoff(buf,span){
   if(u.dead||revision!==u.serial)return
   // Keep the two offsets an exact integer number of sample frames apart.
-  if(buf.numberOfChannels!==2||buf.duration<offset+duration)throw Error('Неполная стереозапись')
-  const elapsed=Math.ceil((Math.max(0,ctx.currentTime-at)+.1)*ctx.sampleRate)/ctx.sampleRate
+  if(buf.numberOfChannels!==2||buf.duration<offset+span)throw Error('Неполная стереозапись')
+  const elapsed=Math.ceil(Math.max(available,ctx.currentTime-at+.1,.1)*ctx.sampleRate)/ctx.sampleRate
+  available=elapsed+.05
   const when=at+elapsed
   if(when>=end-.45||elapsed>=duration-.1)throw Error('Истекло время загрузки записи')
-  const tail=play(buf,when,offset+elapsed,duration-elapsed)
+  // Start muted even if the source renders a sample before the gain event.
+  const tail=play(buf,when,offset+elapsed,span-elapsed,0)
   tail.gain.setValueAtTime(0,when)
   tail.gain.linearRampToValueAtTime(1,when+.04)
   head.gain.cancelScheduledValues(when)
   head.gain.setValueAtTime(1,when)
   head.gain.linearRampToValueAtTime(0,when+.04)
   head.source.stop(when+.05)
+  head=tail
   take.buffer=buf
- },error=>{clear();throw error})
+ }
+ take.extend=(buf,span)=>{
+  if(span<=lead||span>=duration||u.dead||revision!==u.serial)return
+  handoff(buf,span)
+  end=at+span
+  guard()
+ }
+ return full.then(buf=>{
+  clear()
+  handoff(buf,duration)
+ },error=>{clear();throw error}).finally(()=>{delete take.extend})
 }
 
 function loadingFailed(u){
@@ -604,7 +633,8 @@ async function deepStart(u,session,signal){
    !start||plan.matches?.opening===opening?null:loadCurves(plan.entry,signal)])
   return audio
  }
- const b=start?.full?null:await body()
+ const deferBody=start&&(start.full||entry.span>60)
+ const b=deferBody?null:await body()
  if(!active())return
  const anchor=ctx.currentTime+.08
  u.anchor=anchor
@@ -686,8 +716,8 @@ async function deepStart(u,session,signal){
   }
  }
  u.part=start?'Вход':'Глубина'
- if(!ready)schedule(first,b,firstAt,!!start)
- else ready.then(async()=>{
+ if(!deferBody)schedule(first,b,firstAt,!!start)
+ else Promise.resolve(ready).then(async()=>{
   if(!active())return
   // A stalled body must not leave the player silently running.
   const limit=ctx.createConstantSource()
@@ -807,14 +837,13 @@ class SleepPlan {
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{FlowPlan,SleepPlan})
 
-// Keep only the current excerpt and the following one decoded.
-async function landscape(u,items,signal){
- const active=()=>!u.dead&&u.serial===revision
+// Planning a break must not advance history or create any playing nodes.
+async function prepareLandscape(items,signal,guide,preload=false){
  const previous=unit?.current
  const relax=items===extended[6]
  const sleep=items===extended[12]
  const flow=items===extended[1]
- const historyKey=u.guide?'sona.v6.history.'+u.guide.mode:sleep?'sona.sleep.v1':relax?'sona.relax.v1':flow?'sona.flow.v1':
+ const historyKey=guide?'sona.v6.history.'+guide.mode:sleep?'sona.sleep.v1':relax?'sona.relax.v1':flow?'sona.flow.v1':
   'sona.channel.'+items[0].channel+'.v1'
  let history=[]
  try{
@@ -825,12 +854,21 @@ async function landscape(u,items,signal){
  if(current>=0&&current!==history.at(-1))history.push(current)
  // Sleep only consults the transition matrix from the second clip on.
  if(!sleep)await loadMode(items,signal)
- if(!active())return
+ if(signal?.aborted)throw signal.reason
  const played=new HeardPairs(items.length,(sleep||flow||relax)?historyKey+'.pairs':null)
  const Planner=sleep?SleepPlan:FlowPlan
- const plan=new Planner(items,history,Math.random,played,u.guide)
- const first=plan.next(window.sonaStage?.firstTake?.())
- const [take]=await Promise.all([readLead(first,signal),sleep?loadMode(items,signal):null])
+ const plan=new Planner(items,history,Math.random,played,guide)
+ const first=plan.next(preload?null:window.sonaStage?.firstTake?.())
+ const [take]=await Promise.all([
+  preload?readDeep(first,signal).then(buffer=>({buffer})):readLead(first,signal),
+  sleep?loadMode(items,signal):null])
+ return {sleep,history,historyKey,played,plan,first,take}
+}
+async function landscape(u,items,signal,prepared){
+ const active=()=>!u.dead&&u.serial===revision
+ const entry=prepared||await prepareLandscape(items,signal,u.guide)
+ const {sleep,historyKey,played,plan,first,take}=entry
+ let history=entry.history
  if(!active())return
  u.current=first
  u.low=ctx.createBiquadFilter();u.low.type='lowshelf';u.low.frequency.value=250
@@ -852,7 +890,7 @@ async function landscape(u,items,signal){
   }
   // A fractional start can produce one sample before the gain curve begins.
   fade.gain.value=0
-  const attack=sleep&&item.start===0?1:overlap/2
+  const attack=!prior&&unit?1.2:sleep&&item.start===0?1:overlap/2
   fade.gain.setValueCurveAtTime(fadeIn,at,prior?overlap:attack)
   fade.gain.setValueCurveAtTime(fadeOut,at+step,overlap)
   const ready=startTake(u,take,volume,at,item.offset??.15,step+overlap)

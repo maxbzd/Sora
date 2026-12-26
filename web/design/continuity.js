@@ -38,7 +38,9 @@ const continuity=(()=>{
   if('mediaSession' in navigator){
    try{
     const media=navigator.mediaSession
-    const title=titles[i]
+    const title=sequences.focus&&!sequences.done
+     ? titles[18]+' · '+sequences.phaseName()
+     : i===solfeggio.id?titles[i]+' · '+record.t.label:titles[i]
     if(media.metadata?.title!==title)media.metadata=new MediaMetadata({
      title,artist:'Sona',artwork:[{src:new URL('../design/sona.svg',document.baseURI).href,type:'image/svg+xml'}]
     })
@@ -80,27 +82,43 @@ const continuity=(()=>{
   }catch{return false}
   finally{clearTimeout(timer)}
  }
- let waking=false
+ let waking=false, wakeTimer
  async function wake(){
   if(!ctx||!playing||waking||ctx.state==='running')return
+  const ticket=revision
   waking=true
   try{
    master.gain.cancelScheduledValues(ctx.currentTime)
    master.gain.value=0
    const ok=await resume()
-   if(!playing)return
+   if(!playing||ticket!==revision)return
    if(!ok)throw Error()
    ramp(master.gain,level,.14)
   }catch{
-   if(playing){pause();toast('Воспроизведение на паузе. Нажмите ▶')}
+   if(playing&&ticket===revision){pause();toast('Воспроизведение на паузе. Нажмите ▶')}
   }finally{waking=false}
  }
  function observe(){
   ctx.addEventListener('statechange',()=>{
-   if(playing&&ctx.state!=='running')setTimeout(wake,300)
+   clearTimeout(wakeTimer)
+   if(playing&&ctx.state!=='running')wakeTimer=setTimeout(wake,300)
   })
  }
- for(const event of ['pageshow','focus','online'])addEventListener(event,wake)
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()})
+ function reconcile(){
+  // A frozen tab may miss timer ticks. Reconcile with the audio clock, and
+  // never resume a paused session or one another tab has taken over.
+  try{
+   const owner=localStorage.getItem(ownerKey)
+   if(playing&&owner&&owner!==claimId){yieldTo(owner);return}
+  }catch{}
+  if(limit)tick()
+  wake()
+ }
+ for(const event of ['pageshow','focus','online'])addEventListener(event,reconcile)
+ document.addEventListener('resume',reconcile)
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(limit)room.progress()}
+  else reconcile()
+ })
  return {sync,saveMix,volume,claim,observe,resume}
 })()

@@ -32,6 +32,37 @@ const sequences=(()=>{
  const phaseName=()=>index%2?'Перерыв':'Фокус'
  const cycleLabel=()=>'Цикл '+cycle()+' из '+cycleCount()
  const hasNext=()=>!!run&&!done&&index+1<run.steps.length
+ // One stage ahead, on the audio clock. A paused tab cannot use up the
+ // preparation window. The active graph owns both cue and pending request.
+ function planAhead(u){
+  if(!run?.focus||!hasNext())return
+  const next=run.steps[index+1],id=next[0]
+  const cue=ctx.createConstantSource()
+  cue.offset.value=0
+  cue.connect(u.bus)
+  cue.start()
+  cue.stop(Math.max(ctx.currentTime+.05,deadline-30))
+  u.sources.push(cue)
+  cue.onended=async()=>{
+   cue.disconnect()
+   u.sources=u.sources.filter(s=>s!==cue)
+   if(u.dead||u.serial!==revision||run?.steps[index+1]!==next)return
+   try{
+    const data=id===18?await prepareSession({i:id,t:groups[id].takes[0]}):
+     await prepareLandscape(extended[id],u.startup.signal,null,true)
+    if(!u.dead&&u.serial===revision)u.upcoming={step:next,data}
+   }catch{
+    // A failed speculative load must never interrupt playback. The regular
+    // startup path retries on demand when the user actually reaches the step.
+   }
+  }
+ }
+ function takePrepared(u){
+  if(!u?.upcoming||u.upcoming.step!==run?.steps[index])return
+  const data=u.upcoming.data
+  u.upcoming=null
+  return data
+ }
  // Align the live track with the interval strip shown in the setup dialog.
  function markIntervals(){
   const track=$('#progress .track')
@@ -382,6 +413,6 @@ const sequences=(()=>{
   root.querySelector('.now')?.scrollIntoView({block:'nearest'})
  }
  link.onclick=list
- return {focusPlan,focusSummary,get focus(){return !!run?.focus},phaseName,get active(){return !!run},get done(){return done},hasNext,advance,progress,status,leave,repeat,snapshot,restore,
+ return {planAhead,takePrepared,focusPlan,focusSummary,get focus(){return !!run?.focus},phaseName,get active(){return !!run},get done(){return done},hasNext,advance,progress,status,leave,repeat,snapshot,restore,
   init(fn){home=fn}}
 })()

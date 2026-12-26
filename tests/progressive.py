@@ -26,9 +26,17 @@ with sync_playwright() as pw:
    ref.start(at,offset)
    let resolve
    const full=new Promise(r=>resolve=r)
-   const done=startTake(u,{buffer:head,full,lead:7.5},ctx.destination,at,offset,12)
+   const take={buffer:head,full,lead:i?7.5:3}
+   const done=startTake(u,take,ctx.destination,at,offset,12)
+   const bridge=i?null:await ctx.decodeAudioData(data.slice(0,1250000))
+   const early=i?null:ctx.suspend(1.5)
    const stop=ctx.suspend(4.25)
    const render=ctx.startRendering()
+   if(early){
+     await early
+     take.extend(bridge,7.5)
+     await ctx.resume()
+   }
    await stop
    resolve(raw)
    await done
@@ -58,7 +66,7 @@ with sync_playwright() as pw:
    window.requests=0
    window.cancelled=false
    window.fetch=async (file,opts)=>{
-    if(file!==url)return original(file,opts)
+    if(!file.endsWith('/'+url))return original(file,opts)
     if(++requests>1){
      if(action==='failure')throw Error('Offline')
      return original(file,opts)

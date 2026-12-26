@@ -23,7 +23,11 @@ with sync_playwright() as pw:
               analysis.getFloatTimeDomainData(samples)
               if(samples.some(y=>Math.abs(y)>.0001)){
                 if(!window.heard)window.heard=Math.round(performance.now()-start)
-              }else if(window.heard)window.silence++
+              }else if(window.heard && samples.every(y=>Math.abs(y)<1e-7)){
+                // Sleep fades in below the onset threshold. Check for a
+                // digital dropout across the entire 2048-sample window.
+                window.silence++
+              }
             },25)
           },{once:true,capture:true})
         }""")
@@ -31,7 +35,7 @@ with sync_playwright() as pw:
         page.wait_for_function('window.heard')
         ms = page.evaluate('heard')
         print(mode, 'first signal (ms)', ms, flush=True)
-        assert ms < (10000 if mode==0 else 5500), ms
+        assert ms < (4800 if mode==0 else 5500), ms
         page.wait_for_function("""unit && !loading && unit.sources.filter(s=>s.buffer).length===2
            && unit.sources.some(s=>s.buffer?.duration>(mainIndex()===0?190:57))
            && (mainIndex()===0?unit.sources.some(s=>s.buffer?.duration<60):!unit.pending)""",
