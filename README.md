@@ -16,6 +16,8 @@ python3 tools/serve_player.py
 
 ### Сборка GitHub Pages
 
+После изменения плеера в `main` [Publish Sona](https://github.com/maxbzd/Sona/actions/workflows/pages.yml) проверяет планы воспроизведения, собирает сайт и обновляет `gh-pages`. При повторном запуске для той же сборки новый коммит не создаётся.
+
 Запустите `python3 tools/build_pages.py scratch/site/Sona` с новым или пустым каталогом для сборки. Для локальной проверки выполните `python3 -m http.server 3112 --directory scratch/site` и откройте [корневую страницу](http://localhost:3112/Sona/). Сборка включает интерфейс и публичные ресурсы движка. Личные записи, материалы для сравнения и файлы вне Git в неё не входят.
 
 ## Звук
