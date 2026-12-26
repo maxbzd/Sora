@@ -11,7 +11,6 @@
   if(i!==mainIndex()||record&&!record.direct){
    room.clearAction()
    selectMode(i,false)
-   room.launchGlyph(buttons.get(i))
   }
   resetIdle()
  }
@@ -55,10 +54,20 @@
  const marker=document.createElement('i')
  marker.setAttribute('aria-hidden','true')
  rail.append(marker)
+ let lastCenter
  function position(animate){
   const el=buttons.get(active)
   if(!el)return
   const center=el.offsetLeft+el.offsetWidth/2
+  // Keep the selection inside the rail. Long jumps should not light up
+  // every intervening mode as the pointer crosses the screen.
+  const jump=animate&&Math.abs(center-lastCenter)>el.offsetWidth*2.5
+  lastCenter=center
+  if(jump&&!still){
+   marker.getAnimations().forEach(a=>a.cancel())
+   marker.style.transition='none'
+   marker.animate([{opacity:0,clipPath:'inset(0 35%)'},{opacity:1,clipPath:'inset(0 0%)'}],{duration:340,easing:'ease-out'})
+  }else marker.style.transition=''
   marker.style.transform='translateX('+center+'px)'
   rail.scrollTo({left:center-rail.clientWidth/2,behavior:animate&&!still?'smooth':'instant'})
  }
@@ -76,9 +85,9 @@
   if(!still&&animate){
    const title=$('#modeTitle')
    const running=title.getAnimations()
-   const intensity=running.length ? .86 : .56
+   const intensity=running.length ? .93 : .69
    running.forEach(a=>a.cancel())
-   title.animate([{opacity:intensity,translate:'0 3px'},{opacity:1,translate:'0 0'}],{duration:280,easing:'ease-out'})
+   title.animate([{opacity:intensity,translate:'0 1.5px'},{opacity:1,translate:'0 0'}],{duration:280,easing:'ease-out'})
   }
  }
  function edges(){

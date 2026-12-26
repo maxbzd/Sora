@@ -21,6 +21,13 @@ with sync_playwright() as pw:
     p.route('**/reference.mp3', lambda route: pending.append(route))
     p.click('#play')
     p.wait_for_selector('#play.pending')
+    p.wait_for_function('''()=>{
+        const el=document.querySelector('#play')
+        const ring=el.querySelector('svg')
+        return getComputedStyle(ring).opacity==='1' &&
+          ring.getBoundingClientRect().width>el.clientWidth*.7 &&
+          getComputedStyle(el,'::after').clipPath!=='none'
+    }''')
     p.click('#play')
     assert p.evaluate('!playing && !loading && !unit')
     pending.pop().abort()

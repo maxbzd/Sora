@@ -11,6 +11,7 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(url)
+    page.wait_for_selector('#launch', state='detached')
     page.wait_for_function('identity===0 && !playing')
     result = page.evaluate("""()=>{
       // Step the actual renderer while keeping the audio transport paused.
@@ -35,9 +36,14 @@ with sync_playwright() as pw:
         render(time+=ms,true)
         check(weights.every(w=>w>=0&&w<=1),'bad opacity')
       }
+      function choose(id){
+        document.querySelector('#modes [data-index="'+id+'"]').click()
+        check(mainIndex()===id,'button did not select '+id)
+        check(!document.querySelector('.launch'),'detached icon over scene')
+      }
       function go(id){
         const pair=identity+'>'+id
-        selectMode(id,false)
+        choose(id)
         lines=0
         step(45)
         check(weave.active&&lines===16,'missing contours '+pair+' '+lines)
@@ -54,8 +60,33 @@ with sync_playwright() as pw:
         go(modes[i+1])
       }
       for(let i=modes.length-2;i>=0;i--)go(modes[i])
+      // Compare integrated light, not individual antialiased pixels. A
+      // long wave used to double in brightness as it picked up the tones.
+      const probe=document.createElement('canvas')
+      probe.width=192;probe.height=96
+      const ctx=probe.getContext('2d',{willReadFrequently:true})
+      ctx.imageSmoothingQuality='medium'
+      function light(){
+        ctx.drawImage(canvas,0,0,960,480,0,0,192,96)
+        const rgba=ctx.getImageData(0,0,192,96).data
+        let sum=0
+        for(let k=0;k<rgba.length;k+=4)sum+=rgba[k]
+        return sum
+      }
+      for(const id of [1,33,1,12,0]){
+        const pair=identity+'>'+id, samples=[light()]
+        choose(id)
+        do{
+          step(1000/60)
+          samples.push(light())
+          check(samples.length<110,'stalled '+pair)
+        }while(weave.active)
+        const a=samples[0],b=samples.at(-1)
+        check(Math.min(...samples)>.55*Math.min(a,b),'blackout '+pair)
+        check(Math.max(...samples)<1.65*Math.max(a,b),'flash '+pair)
+      }
       for(const i of [1,6,12,13,12,0,1,0,1,6,33]){
-        selectMode(i,false)
+        choose(i)
         step(45);step();step()
         check(weave.active,'interrupted transition')
       }
@@ -67,5 +98,5 @@ with sync_playwright() as pw:
     }""")
     assert result == [272, 17], result
     assert not errors, errors
-    print('272 mode transitions, rapid retargeting and reduced motion passed')
+    print('272 mode transitions, light levels, rapid retargeting and reduced motion passed')
     browser.close()

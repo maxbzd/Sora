@@ -308,23 +308,6 @@ const room=(()=>{
   }
   notice=setTimeout(expire,7000)
  }
- function launchGlyph(el){
-  if(still||!el||el.offsetWidth===0)return
-  const box=el.getBoundingClientRect()
-  if(box.right<0||box.left>innerWidth)return
-  const glyph=el.querySelector('svg').cloneNode(true)
-  glyph.setAttribute('class','launch')
-  body.append(glyph)
-  const x=box.left+box.width/2-18,y=box.top+box.height/2-18
-  const end='translate('+(cx-18)+'px,'+(cy-18)+'px)'
-  const a=glyph.animate([
-   {transform:'translate('+x+'px,'+y+'px)',opacity:0},
-   {offset:.18,opacity:.64},
-   {offset:.73,transform:end+' scale(1.5)',opacity:.46},
-   {transform:end+' scale(2.6)',opacity:0}
-  ],{duration:680,easing:'cubic-bezier(.29,.02,.2,1)'})
-  a.onfinish=()=>glyph.remove()
- }
  let view=null,history=[],trial=null
  const back=$('#panelBack')
  function close(){
@@ -716,5 +699,5 @@ const room=(()=>{
   window.addEventListener('pagehide',()=>{checkpoint();remember();saveChoice()})
  }
  return {init,sync,progress,stopTrial,leaveToModes,beforeSession,remember,returnBar,resize,duration,saveDuration,elapsed,left,icon,clearAction,
-  launchGlyph,close,firstTake,failed}
+  close,firstTake,failed}
 })()
