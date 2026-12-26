@@ -41,16 +41,27 @@ with sync_playwright() as pw:
         check(mainIndex()===id,'button did not select '+id)
         check(!document.querySelector('.launch'),'detached icon over scene')
       }
+      let entrances=0
       function go(id){
         const pair=identity+'>'+id
         choose(id)
         lines=0
         step(45)
-        check(weave.active&&lines===16,'missing contours '+pair+' '+lines)
-        for(let i=0;i<6;i++)step()
+        // Only related silhouettes should borrow strokes. The old universal
+        // bridge forced every other drawing to its final frame immediately.
+        const native=lines===0
+        check(weave.active&&(native||lines===16),'partial contours '+pair+' '+lines)
+        if(native)entrances++
+        let before=phases[id]
+        for(let i=0;i<6;i++){
+          step()
+          if(native)check(phases[id]>=before&&phases[id]<2,'skipped entrance '+pair)
+          before=phases[id]
+        }
+        if(native)check(before>.25&&lines===0,'missing native movement '+pair)
         check(weave.active,'ended too soon')
         for(let i=0;i<9;i++)step()
-        check(!weave.active&&weights[id]===1&&weights.filter(Boolean).length===1,'did not settle')
+        check(!weave.active&&phases[id]===2&&weights[id]===1&&weights.filter(Boolean).length===1,'did not settle')
         seen.add(pair)
       }
       // Walk out and back for each unordered pair. The last trip advances
@@ -60,6 +71,7 @@ with sync_playwright() as pw:
         go(modes[i+1])
       }
       for(let i=modes.length-2;i>=0;i--)go(modes[i])
+      check(entrances===244,'unexpected number of native transitions '+entrances)
       // Compare integrated light, not individual antialiased pixels. A
       // long wave used to double in brightness as it picked up the tones.
       const probe=document.createElement('canvas')
@@ -85,6 +97,21 @@ with sync_playwright() as pw:
         check(Math.min(...samples)>.55*Math.min(a,b),'blackout '+pair)
         check(Math.max(...samples)<1.65*Math.max(a,b),'flash '+pair)
       }
+      // Interrupt a morph at the midpoint, when the original pictures have
+      // both faded. Its last strokes must survive until the new mode appears.
+      choose(1)
+      for(let i=0;i<6;i++)step()
+      const mid=light(),samples=[]
+      choose(6)
+      do{step(1000/60);samples.push(light())}while(weave.active)
+      check(Math.min(...samples)>.4*Math.min(mid,samples.at(-1)),'blank on interruption')
+      choose(8)
+      for(let i=0;i<5;i++)step()
+      const partial=phases[8]
+      choose(10);step(55)
+      const retreat=phases[8]
+      choose(8);step(40)
+      check(partial<2&&phases[8]>=retreat&&phases[8]<2,'restarted interrupted crystal')
       for(const i of [1,6,12,13,12,0,1,0,1,6,33]){
         choose(i)
         step(45);step();step()

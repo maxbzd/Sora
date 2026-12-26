@@ -1,6 +1,6 @@
 // A score lends eight contours to the next one. Sample in stage space so
 // local transforms (including the lake's absolute coordinates) cancel out.
-function createWeave({smooth,nib,ellipse,path,line}){
+function createWeave({smooth,nib,ellipse,line}){
  const count=48, knots=[4,14,24,34,44]
  const mesh=()=>Array.from({length:8},()=>new Float32Array(2*(count+1)))
  const start=mesh(),end=mesh(),pose=mesh()
@@ -8,8 +8,11 @@ function createWeave({smooth,nib,ellipse,path,line}){
  const dust=id=>id===12||id===13
  let root,buffer,source,target,elapsed,duration,base,progress=1
  let paired=false,folding=false,light=0,initialLight=0,leaving=false
- let direct,shower,arcLight=0,initialArc=0,span,initialSpan,phase,initialPhase
- const rows=id=>[0,1,3,11,14,33].includes(id)
+ let direct,shower,held,initialPhases
+ const rows=id=>[0,1,3,11,33].includes(id)
+ // Time of the last entrance stroke in each drawing, in its own local clock.
+ const lengths=[.98,1.32,1.46,1.62,1.36,1.32,1.87,1.95,1.95,1.18,1.98,1.92,1.47,1.33,1.94,1.98]
+ const extent=id=>lengths[id]??1.3
  // Pick the shortest correspondence only once, at the instant of a click.
  // Re-solving during playback would make moving curves swap neighbours.
  let pending,order,reverse
@@ -48,53 +51,71 @@ function createWeave({smooth,nib,ellipse,path,line}){
  }
  function begin(from,to){
   if(still){progress=1;return}
-  if(!horizonModes.includes(from)||!horizonModes.includes(to)){
-   if(progress<1&&!leaving){
-    leaving=true;elapsed=0;duration=.27;progress=0;initialLight=light;initialArc=arcLight
-   }
-   return
-  }
-  // Retarget the visible geometry, even if almost none of the destination
-  // has appeared yet. There is only ever one live set of strokes.
   const resume=progress<1
-  if(resume)pose.forEach((path,i)=>start[i].set(path))
-  pending=true
-  order=[0,1,2,3,4,5,6,7]
-  reverse=[]
-  source=resume?null:from
-  paired=!resume&&from+to===1
-  folding=!resume&&((from===1&&to===6)||(from===6&&to===1))
+  if(resume&&shower)held={sky:target===13?start:end,down:target===13,p:progress,alpha:1}
+  else if(resume&&held)held.alpha*=remainingInk()
+  if(!resume)held=null
+  initialLight=resume?light:0
+  leaving=!horizonModes.includes(from)||!horizonModes.includes(to)
+  if(leaving&&!resume)return
+  const pair=(a,b)=>from===a&&to===b||from===b&&to===a
+  source=from
   target=to
   base=weights.slice()
-  // A page and a tunnel share a vanishing point. A pair of parallel
-  // scores can also join directly. Other shapes need a common resting line.
-  direct=!resume&&(folding||(rows(from)&&rows(to))||
-   (from===2&&to===3)||(from===3&&to===2))
+  initialPhases=phases.slice()
+  // Match only drawings that actually share a structure. A page and a
+  // tunnel share a vanishing point, a mobile and pendulums share strings.
+  paired=!resume&&pair(0,1)
+  folding=!resume&&pair(1,6)
+  direct=!resume&&(folding||rows(from)&&rows(to)||pair(2,3)||pair(7,15))
   shower=!resume&&dust(from)&&dust(to)
-  initialLight=resume?light:0
-  initialArc=resume?arcLight:0
-  initialSpan=resume&&arcLight?span:0
-  initialPhase=resume&&arcLight?phase:0
-  duration=resume?1.14:(dust(to)||dust(from)?1.72:1.48)
+  pending=direct
+  order=[0,1,2,3,4,5,6,7]
+  reverse=[]
+  duration=leaving?.27:resume?1.18:shower?1.72:direct?1.48:1.22+.22*extent(to)
   progress=elapsed=0
-  leaving=false
  }
  function advance(dt){
   if(still)progress=1
   if(progress===1)return false
   progress=Math.min(1,(elapsed+=dt)/duration)
   if(leaving)return false
-  const overlap=direct?.58:shower?.68:.76
-  const out=1-smooth(progress/overlap)
-  const into=smooth((progress-1+overlap)/overlap)
+  const p=progress
+  if(!direct&&!shower){
+   // Run each score's own entrance and rewind the departing drawing.
+   // Retarget from the visible strokes and opacity, even on a fast reversal.
+   const opening=extent(target)
+   const fast=opening<1.5
+   const arrive=smooth(p/(fast?.63:.59))
+   const release=smooth(p/(fast?.79:.86))
+   for(let i=0;i<base.length;i++){
+    if(i===target||!base[i])continue
+    weights[i]=base[i]*(1-release)
+    const end=extent(i)
+    const retreat=i===6?.28:i===8?.48:.37
+    phases[i]=Math.min(initialPhases[i],end)*(1-retreat*smooth(p/.82))
+   }
+   const u=fast?Math.max(0,(p-.07)/.93):p
+   const time=opening*u*(1.4-.4*u)
+   const previous=base[target]>.001?initialPhases[target]:0
+   // Reversing a click completes the unfinished drawing without restarting it.
+   const phase=time+(2-opening)*smooth((p-.88)/.12)
+   phases[target]=mix(previous,2,phase/2)
+   weights[target]=Math.max(.001,mix(base[target],1,arrive))
+   if(p===1){phases[target]=2;weights[target]=1}
+   return true
+  }
+  const overlap=direct?.58:.68
+  const out=1-smooth(p/overlap)
+  const into=smooth((p-1+overlap)/overlap)
   for(let i=0;i<weights.length;i++)weights[i]=base[i]*out
-  // Keep the destination clock running while its first lines unfold.
+  phases[target]=2
   weights[target]=Math.max(.001,weights[target]+into)
   return true
  }
  function capture(id){
   buffer=null
-  if(progress===1||leaving)return
+  if(progress===1||leaving||!direct&&!shower)return
   if(id===source)buffer=start
   if(id===target)buffer=end
  }
@@ -137,47 +158,6 @@ function createWeave({smooth,nib,ellipse,path,line}){
    }
   }
  }
- // Dissimilar drawings keep their horizontal registration. Only the
- // height bends towards the same shallow curve, like a reflection on water.
- function bridge(p){
-  const reveal=p>.5,mesh=reveal?end:start
-  const id=reveal?target:source
-  const t=reveal?1-p:p
-  const bend=smooth((t-.035)/.47)
-  const ease=smooth(p/.47)
-  const reach=id=>[4,5,6,8,9].includes(id)?1.14:id===3||id===15?1.68:2.57
-  const wide=Math.min(width*.38/r,mix(reach(source),reach(target),smooth(p)))
-  span=mix(initialSpan||wide,wide,ease)
-  const tilt=target===12||target===6?-.49:target===13||target===14?.5:0
-  phase=mix(initialPhase,tilt+.78*(p-.5),ease)
-  arcLight=mix(initialArc,.78,smooth((p-.09)/.4))*smooth((1-p)/.43)
-  // Stars appear in their final columns. Never connect unrelated points.
-  const dustSide=dust(id)||id===null
-  light=(reveal?0:initialLight)*(1-bend)
-  if(!dustSide)light+=.34*sin(PI*bend)**2
-  for(let i=0;i<8;i++){
-   const curve=pose[i],a=mesh[i]
-   for(let k=0;k<curve.length;k+=2){
-    curve[k]=a[k]
-    curve[k+1]=mix(a[k+1],wave(a[k]/span),bend)
-   }
-  }
- }
- function wave(u){
-  return .19*sin(2.9*u+phase)*cos(1.57*Math.min(1,Math.abs(u)))**2
- }
- function crest(){
-  if(!arcLight)return
-  // Fade the extremities and let one glint run through the whole drawing.
-  const tint=pen.createLinearGradient(-span,0,span,0)
-  for(const [u,a] of [[0,0],[.18,.56],[.5,1],[.82,.56],[1,0]])
-   tint.addColorStop(u,'rgba(255,255,255,'+a+')')
-  pen.strokeStyle=tint
-  path(u=>[span*(2*u-1),wave(2*u-1)],arcLight,1.25)
-  pen.strokeStyle='#fff'
-  const x=phase*.64
-  nib(x*span,wave(x),Math.max(.011,1.6/r),arcLight)
- }
  function outlines(){
   if(light<.001)return
   for(const curve of pose){
@@ -190,9 +170,8 @@ function createWeave({smooth,nib,ellipse,path,line}){
    stroke(light*Math.min(1,2.24/Math.max(1,length)),1.11)
   }
  }
- function rain(p){
-  const down=target===13,sky=down?start:end
-  const intensity=smooth(p/.29)*smooth((1-p)/.34)
+ function rain(p,down,sky,fade=1){
+  const intensity=fade*smooth(p/.29)*smooth((1-p)/.34)
   const white=Math.max(.009,1.34/r)
   for(let i=0;i<8;i++)for(const j of knots){
    const k=2*j,seed=.5+.5*sin(i*35+j*19)
@@ -212,26 +191,27 @@ function createWeave({smooth,nib,ellipse,path,line}){
    }
   }
  }
+ // Keep the last visible contours until the next drawing has taken shape.
+ function remainingInk(){
+  return 1-smooth(leaving?progress:progress/.74)
+ }
  function draw(){
   buffer=null
   if(progress===1)return
-  if(pending&&!leaving){
+  if(pending){
    pending=false
-   if(direct&&!paired&&!folding)match()
+   if(!paired&&!folding)match()
   }
   opacity=1
-  if(leaving){
-   light=initialLight*(1-smooth(progress))
-   arcLight=initialArc*(1-smooth(progress))
-  }else if(shower){
-   light=arcLight=0
-   rain(progress)
-  }else if(direct){
-   arcLight=0
-   join(progress)
-  }else bridge(progress)
+  if(direct)join(progress)
+  else{
+   const fade=remainingInk()
+   light=initialLight*fade
+   if(shower)rain(progress,target===13,target===13?start:end)
+   if(held&&fade)rain(held.p,held.down,held.sky,held.alpha*fade)
+   else held=null
+  }
   outlines()
-  crest()
  }
  return {begin,advance,capture,trace,draw,get active(){return progress<1},
   get paired(){return paired},get folding(){return folding},get taking(){return !!buffer},

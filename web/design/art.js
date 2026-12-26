@@ -171,7 +171,7 @@ function render(now,mirror=false){
   if(identity===-1&&(id===10||id===11||id===13||id===14||id===15))entrance=0
  }
  const weaving=weave.advance(dt)
- entrance=still||weaving?2:Math.min(2,entrance+dt)
+ entrance=still?2:weaving?phases[id]:Math.min(2,entrance+dt)
  frame=shape;identity=id;wasStill=still
  const ease=(a,b,k)=>still||Math.abs(a-b)<.001?b:b+(a-b)*exp(-dt*k)
  immersion=still?cinema:Math.min(1,Math.max(0,immersion+(cinema?1:-1)*dt/.84))
@@ -1885,7 +1885,6 @@ const pictures=(()=>{
   for(let j=0;j<3;j++){
    const h=rise(.15*j,1.05),phase=t*.86+j*.27
    const at=u=>[1.08*sin(tau*u),(.53+.1*f0)*sin(2*tau*u+.55*sin(phase)+.12*j)]
-   if(!j)weave.trace(0,8,(i,u)=>at((i+u)/8))
    path(v=>at(v*h),h*(.66-.21*j),1,160)
    const end=.16*t+j/3
    trace(at,end-.16*h,end,h,1.85)
@@ -1900,9 +1899,6 @@ const pictures=(()=>{
     const z=.85*sin(v),k=1/(1-.23*z)
     return [.96*k*cos(v),k*sin(v)*(.27+.13*cos(t*.43+i)),z]
    }
-   const n=i===1?2:3
-   const first=[0,3,5][i]
-   weave.trace(first,n,(j,u)=>at(a-(j-first+u)*tau/n))
    path(u=>at(a-u*tau*h),.38*h)
    const [x,y,z]=at(a)
    path(u=>at(a-.84*h*u),.96*h,1.65)
@@ -1938,7 +1934,8 @@ const pictures=(()=>{
     return petal(i>3?1-v:v)
    })
    if(join<.001){pen.restore();continue}
-   pen.translate((1-join)*1.82,0)
+   // Open from the fold. The tips stay inside the final flower.
+   pen.scale(.53+.47*join,.28+.72*join)
    // Each contour runs from the inner fold to the outer rim and back.
    // The two families exchange prominence with every breath.
    const ink=pen.createLinearGradient(0,0,length,0)
@@ -1959,7 +1956,7 @@ const pictures=(()=>{
    }
    for(let j=2;j>=0;j--){
     const alpha=j===0?1:j===1?.31:.12
-    path(u=>petal(.5+(u-.5)*join,j),join*light*alpha,j?1:1.43,100)
+    path(u=>petal(.5+(u-.5)*join,j),Math.sqrt(join)*light*alpha,j?1:1.43,100)
    }
    if(i%2===0){
     const u=loop(t/8+(i%4)/4+.29)
@@ -2152,11 +2149,6 @@ const pictures=(()=>{
    }
   }
   pen.scale(scale,scale)
-  weave.trace(0,8,(i,u)=>{
-   const j=i-(i>0?1:0)-(i>4?1:0)
-   const v=j%3===0?(i%4+u)*.5:u
-   return polar(-PI/2+(index%2)*PI/6+j*PI/3,.04+.86*v)
-  })
   for(let n=index-1;n<=index;n++){
    const age=time-period*n
    if(age>=period+14)continue
@@ -2210,11 +2202,11 @@ const pictures=(()=>{
   const blend=(a,b,u)=>[mix(a[0],b[0],u),mix(a[1],b[1],u)]
   const white='#fff'
   pen.scale(sign*scale,scale)
-  const alpha=rise(0,.68)
+  const alpha=rise(0,.68),length=rise(0,1.18)
   function rail(fn,lo,hi,power,w=1.35){
    if(hi<=lo||power<.002)return
    pen.strokeStyle=white
-   path(u=>fn(mix(lo,hi,u)),alpha*power,w,64)
+   path(u=>fn(mix(lo,hi,u*length)),alpha*power,w,64)
   }
   function impact(x,y,age){
    if(age<0||age>.58)return
@@ -2268,8 +2260,6 @@ const pictures=(()=>{
   const disk=.48*S(10.9,12.38)*(1-S(14.1,15.52))
   const end=[-2.42,.01]
   const lane=(u,j)=>[mix(end[0],2.04,u),.01+j*(alternate?.72:.76)*bell(u)*(alternate?cos(tau*u):1)]
-  weave.trace(0,8,(i,u)=>blend(loopAt((i+u)/8),lane((i%4+u)/4,i<4?-1:1),
-   S(6,9)*(1-S(17,20))))
   // Preserve momentum through the split and reunion.
   const split=u=>.74*u+.26*smooth(u)
   const launch=(2.04-end[0])*.74/3.8
@@ -2516,11 +2506,6 @@ const pictures=(()=>{
      X+=length/16*sin(a);Y-=length/16*cos(a)
      pen.lineTo(X,Y)
     }
-    if(weave.taking&&layer){
-     const i=Math.floor(j*8/count)
-     if(j===Math.round((i+.5)*count/8))
-      weave.trace(i,1,(_,v)=>[x+(X-x)*v*v,y+(Y-y)*v])
-    }
     pen.lineWidth=(layer?.82+.34*rand(key+10):.77)/r
     const margin=smooth((1.1-Math.abs(X)/span)/.26)
     pen.globalAlpha=opacity*clamp(power)*margin;pen.stroke()
@@ -2637,8 +2622,8 @@ const pictures=(()=>{
    // Ease the lowest folds into the space just above the controls.
    if(y>floor-.25)y=floor-.25+.25*Math.tanh((y-floor+.25)*4)
    const flight=1-grow
-   x+=dot.x*span*flight
-   y+=dot.y*flight+.19*sin(PI*flight)*cos(q)
+   x+=dot.x*span*flight*.18
+   y+=dot.y*flight*.29+.065*sin(PI*flight)*cos(q)
    const light=.49+.21*depth+.21*fold*fold+.11*sin(b+phase)+.18*shimmer
    const alpha=clamp(light+.13*cos(q+phase*1.4)+air*.17)*edge*grow*smooth((width/(2*r)-Math.abs(x))/.26)
    if(alpha<.013)continue
@@ -2784,7 +2769,6 @@ const pictures=(()=>{
   // Keep the waterline anchored as the pointer moves across the player.
   pen.translate(-px*.08,-py*.08)
   pen.scale(scale,scale)
-  weave.trace(0,8,(i,u)=>[(u*2-1)*reach*(.42+.53*rand(i+6)),(i-3.5)*.082])
   // Integrate a soft edge over each physical pixel. A moving hairline
   // shares its light between adjacent rows instead of snapping to one.
   const transform=pen.getTransform()

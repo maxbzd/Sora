@@ -117,15 +117,18 @@ window.moonLake=(()=>{
   // Use a fixed number of segments so a changing phase never changes
   // the tessellation of the two fine arcs between consecutive frames.
   pen.beginPath()
+  // The two arcs start at the same tip and meet at the other one.
+  const draw=ease(entering/1.47)
   for(let i=0;i<=128;i++){
-   const a=outerAngle+(tau-2*outerAngle)*i/128
+   const a=outerAngle+(tau-2*outerAngle)*draw*i/128
    pen.lineTo(R*cos(a),R*sin(a))
   }
+  pen.moveTo(offset+inner*cos(innerAngle),inner*sin(innerAngle))
   for(let i=1;i<=128;i++){
-   const a=-innerAngle-(tau-2*innerAngle)*i/128
+   const a=innerAngle+(tau-2*innerAngle)*draw*i/128
    pen.lineTo(offset+inner*cos(a),inner*sin(a))
   }
-  pen.closePath();alpha(.9);pen.stroke()
+  alpha(.9);pen.stroke()
   pen.restore()
  }
  return function lake(t){
