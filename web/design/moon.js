@@ -14,6 +14,8 @@ window.moonLake=(()=>{
    paths:[[0,1,2,3,4,5,6,3]]}
  ]
  const stars=Array.from({length:85},()=>[rand()-.5,rand(),rand(),rand()*6])
+ // These stars stay above the water throughout the first ascent.
+ const highStars=stars.filter(([,y])=>y>.06&&y<.84)
  const seeds=Array.from({length:7},()=>[rand(),rand(),rand(),rand()*6])
  const ripples=Array.from({length:162},(_,i)=>({
   depth:(i+rand())/162,phase:rand()*6,speed:.39+rand()*.56,
@@ -135,7 +137,7 @@ window.moonLake=(()=>{
   const tide=t%42
   const sink=ease((tide-37)/2.5)*ease((42-tide)/2.5)
   const rise=ease(t/3.9)
-  const x=travel[12]*Math.min(w*.32,h*.32)-side*Math.max(0,R*1.26-w*.082)*ease(u/5)*ease((17-u)/5)
+  const x=-side*Math.max(0,R*1.26-w*.082)*ease(u/5)*ease((17-u)/5)
   const y=sky-R*1.08-(Math.min(h*(.15+.023*expansion),R*1.94)-R*1.08)*rise+R*.037*sin(t*.37)+R*3.08*sink
   pen.setTransform(dpr,0,0,dpr,w*dpr/2,0)
   pen.strokeStyle=pen.fillStyle='#fff'
@@ -149,6 +151,10 @@ window.moonLake=(()=>{
   }
   pen.save()
   pen.beginPath();pen.rect(-w/2,0,w,sky);pen.clip()
+  weave.trace(0,8,(i,u)=>{
+   const [a,b,s]=highStars[5*i+Math.min(4,Math.floor(5*u))]
+   return [a*w*.88,((b+t*(.032+.046*s))%1)*sky]
+  })
   for(const [a,b,s,p] of stars){
    const v=(b+t*(.032+.046*s))%1
    const X=a*w*.88,Y=v*sky

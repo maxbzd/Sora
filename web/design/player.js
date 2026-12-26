@@ -398,12 +398,7 @@
   origin=null
  }
  space.onpointercancel=()=>origin=null
- window.sonaStage={...room,continuity,sequences,direction(from,to){
-  const a=sequence.indexOf(from),b=sequence.indexOf(to)
-  if(a<0||b<0)return 0
-  const delta=b-a
-  return Math.sign(Math.abs(delta)===sequence.length-1?-delta:delta)
- },browse:browseSounds,openInitialMenu,configure(i){
+ window.sonaStage={...room,continuity,sequences,browse:browseSounds,openInitialMenu,configure(i){
   browseSounds()
   plan(i)
  },draw(){

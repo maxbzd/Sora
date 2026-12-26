@@ -60,8 +60,6 @@ space.onpointermove=e=>{tx=(e.clientX-cx)/width;ty=(e.clientY-cy)/height}
 space.onpointerleave=()=>{tx=ty=0}
 const weights=titles.map((_,i)=>+(i===0)), clocks=titles.map(()=>0)
 const phases=titles.map(()=>2)
-// Keep independent travel offsets so quick reversals start where each drawing is.
-const travel=titles.map(()=>0),destinations=titles.map(()=>0)
 let entrance=2, entering=2, sparkPeak=0, shimmer=0, highFloor=0
 let identity=-1, energy=0, wasStill=false
 function band(a,b){
@@ -157,25 +155,23 @@ function render(now,mirror=false){
  }
  sceneRecord=record
  if((id===11||id===solfeggio.id)&&record?.t!==lastNoise){lastNoise=record?.t;frame=-1}
- if(expansion===target&&immersion===cinema&&frame===shape&&identity===id&&still===wasStill&&
+ if(!weave.active&&expansion===target&&immersion===cinema&&frame===shape&&identity===id&&still===wasStill&&
     (still||(!active&&energy===0&&weights[id]===1&&entrance>=2))){
   last=now;debt=0;cadence=0
   return
  }
  if(!mirror)requestPaint()
  const dt=frameTime(now)
- // A new scene assembles independently. Pausing keeps its current pose.
+ // Mode changes share their outlines. Scenarios keep their timed entrances.
  if(id!==identity){
-  const direction=window.sonaStage?.direction?.(identity,id)||0
-  if(identity>=0)destinations[identity]=-direction
-  if(weights[id]<.001)travel[id]=direction
-  destinations[id]=0
+  weave.begin(identity,id)
   if(id===12&&window.moonLake&&weights[id]<.001)clocks[id]=0
   if(identity===-1){weights.fill(0);weights[id]=1}
   entrance=identity===-1?2:weights[id]>.12?phases[id]:0
   if(identity===-1&&(id===10||id===11||id===13||id===14||id===15))entrance=0
  }
- entrance=still?2:Math.min(2,entrance+dt)
+ const weaving=weave.advance(dt)
+ entrance=still||weaving?2:Math.min(2,entrance+dt)
  frame=shape;identity=id;wasStill=still
  const ease=(a,b,k)=>still||Math.abs(a-b)<.001?b:b+(a-b)*exp(-dt*k)
  immersion=still?cinema:Math.min(1,Math.max(0,immersion+(cinema?1:-1)*dt/.84))
@@ -183,7 +179,7 @@ function render(now,mirror=false){
  energy=ease(energy,active?1:0,active?3.6:5)
  // Keep the previous silhouette visible while the first strokes of a new phase arrive.
  const blend=window.sonaStage?.sequences?.focus?2.75:5
- for(let i=0;i<weights.length;i++)weights[i]=ease(weights[i],+(id===i),blend)
+ if(!weaving)for(let i=0;i<weights.length;i++)weights[i]=ease(weights[i],+(id===i),blend)
  if(analysis&&active&&!still)analysis.getByteFrequencyData(freq)
  else freq.fill(0)
  f0=ease(f0,band(1,7),5);f1=ease(f1,band(8,44),4);f2=ease(f2,band(45,310),6)
@@ -207,9 +203,10 @@ function render(now,mirror=false){
  pen.scale(r,r)
  pen.strokeStyle=pen.fillStyle='#fff'
  pen.lineCap='round'
+ if(weave.active)weave.origin()
  pictures.forEach((draw,i)=>{
   if(weights[i]<.001)return
-  travel[i]=ease(travel[i],destinations[i],4.8)
+  weave.capture(i)
   if(i===id)phases[i]=entrance
   entering=phases[i]
   opacity=weights[i]*(i===id?.28+.72*Math.min(1,entering*3):1)
@@ -217,7 +214,6 @@ function render(now,mirror=false){
   pen.save()
   const locked=i===solfeggio.id||sessionArt[i]||i===1||i===2||i===3||i===6||i===7||i===8||i===9||i===10||i===11||i===13||i===14||i===15
   const zoom=sceneScale(i)*(locked?1:.83+.15*energy+(i===0?0:.025*f0))
-  if(travel[i])pen.translate(travel[i]*Math.min(1.65,width*.32/r),0)
   pen.scale(zoom,zoom)
   // Let ordinary scenes come to rest over the output ramp without altering
   // the elapsed-time clock of a timed recording.
@@ -234,6 +230,7 @@ function render(now,mirror=false){
   else draw(clocks[i])
   pen.restore()
  })
+ weave.draw()
  pen.restore()
  window.sonaStage?.draw(now)
 }
@@ -289,6 +286,7 @@ function drawingTools(pen,mini=false){
  return {alphaScale,stroke,line,ring,point,loop,bell,tilt,path,ellipse,clamp,smooth,rise,polar,nib}
 }
 const stageInk=drawingTools(pen)
+const weave=createWeave(stageInk)
 const {stroke,line,ring,point}=stageInk
 function cross(x,y,d,a){
  line(x-d,y,x+d,y,a);line(x,y-d,x,y+d,a)
@@ -308,6 +306,7 @@ function instrument(){
  const cycle=Math.floor(focusTime/15)
  const t=focusTime%15
  const c=Math.min(.65,width/(5.2*r))
+ weave.trace(0,8,(i,u)=>[(u+i%2-1)*width*.395/r,(Math.floor(i/2)-1.5)*c])
  const clamp=x=>Math.min(1,Math.max(0,x))
  const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
  const mix=(a,b,u)=>a+(b-a)*u
@@ -1500,6 +1499,7 @@ const pictures=(()=>{
    return depth*core*(.81*cos(x*PI*n+layer*1.35+drift)*(.65+.35*beat)+
     .27*sin(PI*x*2-t*.48+layer*2)+layer*.29)
   }
+  weave.trace(0,8,(i,u)=>[(2*u-1)*span,bend(2*u-1,(i-4)*.2)])
   for(let k=-10;k<=10;k++){
    const layer=k/10,lead=k===0||Math.abs(k)===10
    const h=rise(Math.abs(k)*.034,.94)
@@ -1585,6 +1585,11 @@ const pictures=(()=>{
    const y=free*axis+side*(tension*spread+ridge)
    return [half*x,A*y]
   }
+  weave.trace(0,8,(i,u)=>{
+   const side=i<4?-1:1
+   if(weave.paired)return thread(i%2+u-1,side,i<2||i>5?.21:0)
+   return thread((i%4+u)*.5-1,side)
+  })
   function drawCurve(fn,start,end,color,strength,weight,count){
    if(end<=start||strength<=.001)return
    pen.strokeStyle=color
@@ -1668,6 +1673,10 @@ const pictures=(()=>{
    for(const [at,a] of stops)g.addColorStop(at,white(a))
    return g
   }
+  weave.trace(0,8,(i,u)=>{
+   const d=.08+.81*u,[x,y]=section(d)[i]
+   return [x*d*W,y*d*H]
+  })
   const travel=time*.64+.43
   const light=loop(time)
   const pulse=bell(light)**.65*(.77+.23*f0)
@@ -1791,6 +1800,7 @@ const pictures=(()=>{
    }
   }
   const left=sheet(1),right=sheet(0)
+  weave.trace(0,8,(i,u)=>(i%2?right:left)(.13+.73*(i%2?u:1-u),.15+.232*Math.floor(i/2)))
   function contour(page){
    pen.beginPath()
    for(let j=0;j<=steps;j++)pen.lineTo(...page(j/steps,0))
@@ -1875,6 +1885,7 @@ const pictures=(()=>{
   for(let j=0;j<3;j++){
    const h=rise(.15*j,1.05),phase=t*.86+j*.27
    const at=u=>[1.08*sin(tau*u),(.53+.1*f0)*sin(2*tau*u+.55*sin(phase)+.12*j)]
+   if(!j)weave.trace(0,8,(i,u)=>at((i+u)/8))
    path(v=>at(v*h),h*(.66-.21*j),1,160)
    const end=.16*t+j/3
    trace(at,end-.16*h,end,h,1.85)
@@ -1889,6 +1900,9 @@ const pictures=(()=>{
     const z=.85*sin(v),k=1/(1-.23*z)
     return [.96*k*cos(v),k*sin(v)*(.27+.13*cos(t*.43+i)),z]
    }
+   const n=i===1?2:3
+   const first=[0,3,5][i]
+   weave.trace(first,n,(j,u)=>at(a-(j-first+u)*tau/n))
    path(u=>at(a-u*tau*h),.38*h)
    const [x,y,z]=at(a)
    path(u=>at(a-.84*h*u),.96*h,1.65)
@@ -1911,7 +1925,6 @@ const pictures=(()=>{
   for(let i=0;i<8;i++){
    const group=i%2?1:-1
    const join=rise((i%4)*.13,1.48)
-   if(join<.001)continue
    const depth=group*shift
    const length=(.735+.399*breath)*(1-.095*(1-depth))
    const breadth=.235+.105*breath+.07*group*sin(phase/2)
@@ -1919,6 +1932,12 @@ const pictures=(()=>{
    const light=.74+.16*depth+.085*f0+.075*shimmer
    pen.save()
    pen.rotate(i*PI/4-PI/2+group*.105*sin(phase))
+   // Map each strand into the petal on the same side of the flower.
+   weave.trace([2,3,7,6,5,4,0,1][i],1,(_,u)=>{
+    const v=weave.folding?smooth(u):u
+    return petal(i>3?1-v:v)
+   })
+   if(join<.001){pen.restore();continue}
    pen.translate((1-join)*1.82,0)
    // Each contour runs from the inner fold to the outer rim and back.
    // The two families exchange prominence with every breath.
@@ -1975,6 +1994,10 @@ const pictures=(()=>{
    const perspective=1/(1-.045*(vertical*forward*z-pitch*y))
    const X=(x+lateral*z)*perspective
    const Y=(.22+drop+(vertical*y+pitch*forward*z)*perspective)*scale
+   weave.trace(i>3?i+1:i,i===3?2:1,(j,u)=>{
+    const v=i===3?(j-3+u)*.5:u
+    return [x+(X-x)*v,Y*v+(pivot+drop)*scale*(1-v)]
+   })
    const depth=.5+.8*z
    const radius=(.061+.012*z)*(.5+.5*scale)
    const thread=pen.createLinearGradient(x,(pivot+drop)*scale,X,Y)
@@ -2129,6 +2152,11 @@ const pictures=(()=>{
    }
   }
   pen.scale(scale,scale)
+  weave.trace(0,8,(i,u)=>{
+   const j=i-(i>0?1:0)-(i>4?1:0)
+   const v=j%3===0?(i%4+u)*.5:u
+   return polar(-PI/2+(index%2)*PI/6+j*PI/3,.04+.86*v)
+  })
   for(let n=index-1;n<=index;n++){
    const age=time-period*n
    if(age>=period+14)continue
@@ -2240,6 +2268,8 @@ const pictures=(()=>{
   const disk=.48*S(10.9,12.38)*(1-S(14.1,15.52))
   const end=[-2.42,.01]
   const lane=(u,j)=>[mix(end[0],2.04,u),.01+j*(alternate?.72:.76)*bell(u)*(alternate?cos(tau*u):1)]
+  weave.trace(0,8,(i,u)=>blend(loopAt((i+u)/8),lane((i%4+u)/4,i<4?-1:1),
+   S(6,9)*(1-S(17,20))))
   // Preserve momentum through the split and reunion.
   const split=u=>.74*u+.26*smooth(u)
   const launch=(2.04-end[0])*.74/3.8
@@ -2486,6 +2516,11 @@ const pictures=(()=>{
      X+=length/16*sin(a);Y-=length/16*cos(a)
      pen.lineTo(X,Y)
     }
+    if(weave.taking&&layer){
+     const i=Math.floor(j*8/count)
+     if(j===Math.round((i+.5)*count/8))
+      weave.trace(i,1,(_,v)=>[x+(X-x)*v*v,y+(Y-y)*v])
+    }
     pen.lineWidth=(layer?.82+.34*rand(key+10):.77)/r
     const margin=smooth((1.1-Math.abs(X)/span)/.26)
     pen.globalAlpha=opacity*clamp(power)*margin;pen.stroke()
@@ -2567,6 +2602,10 @@ const pictures=(()=>{
    }
   }
   const lift=.96+.15*open+.065*f0
+  weave.trace(0,8,(i,v)=>{
+   const u=1.74*(v-.5),z=(i-3.5)*.22,b=3.3*u-1.41*phase-2.64*z
+   return [span*u,lift*(.31*z+amp*sin(freq*u+phase+z*1.78+.56*sin(b))+.195*cos(b))]
+  })
   const floor=(frostLimit-cy)/r-.12+.75*open
   for(const dot of threads){
    const {u,z,side,edge,seed,phase:q}=dot
@@ -2644,6 +2683,10 @@ const pictures=(()=>{
   const top=-1.23-.39*open
   const wind=.14+.052*sin(t*.76)+.18*smooth((sin(.59*t)-.36)/.64)*sin(t*1.35)
   const rand=n=>loop(sin(57.73*n+13.8)*41651.34)
+  weave.trace(0,8,(i,u)=>{
+   const n=i*5+Math.floor(u*5)
+   return [span*(1.84*rand(n+1)-.92),far+(near-far)*rand(n+59)]
+  })
   const light=.94+.18*shimmer+.08*f2
   // Depth changes both the footprint of a drop and the viewing angle of its rings.
   function splash(x,y,z,age,alpha,brush=false){
@@ -2741,6 +2784,7 @@ const pictures=(()=>{
   // Keep the waterline anchored as the pointer moves across the player.
   pen.translate(-px*.08,-py*.08)
   pen.scale(scale,scale)
+  weave.trace(0,8,(i,u)=>[(u*2-1)*reach*(.42+.53*rand(i+6)),(i-3.5)*.082])
   // Integrate a soft edge over each physical pixel. A moving hairline
   // shares its light between adjacent rows instead of snapping to one.
   const transform=pen.getTransform()
@@ -2932,6 +2976,7 @@ const pictures=(()=>{
    const lean=.087*cos(.86*freq*t+i)
    const d=length*drop
    const p=project(a.x/a.k+d*sin(angle)*cos(lean),a.y/a.k-.12*a.z+d*cos(angle)*cos(lean),a.z+d*sin(lean))
+   if(i<8)weave.trace(i,1,(_,v)=>[a.x+(p.x-a.x)*v,a.y+(p.y-a.y)*v])
    const radius=size*p.k*drop
    const weight=clamp(.65+.31*p.z+(i===8?.26:0))
    const age=t-(c.flash??-10),progress=age/1.09
