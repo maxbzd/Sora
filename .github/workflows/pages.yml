@@ -1,0 +1,52 @@
+name: Publish Sona
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/design/**'
+      - 'web/studio/**'
+      - 'tools/build_pages.py'
+      - 'tools/pack-player.py'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: sona-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            web/design
+            web/studio
+            tools
+            tests
+      - run: |
+          node tests/plan.cjs
+          node tests/flow.cjs
+          node tests/relax.cjs
+          node tests/sleep.cjs
+          python3 tools/build_pages.py _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
