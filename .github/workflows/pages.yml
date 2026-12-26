@@ -6,6 +6,7 @@ on:
       - 'web/design/**'
       - 'web/studio/**'
       - 'tools/build_pages.py'
+      - 'tools/pages-tree.sh'
       - 'tools/pack-player.py'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -15,7 +16,8 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
+  pages: write
 
 jobs:
   build:
@@ -23,7 +25,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
           sparse-checkout: |
             web/design
             web/studio
@@ -35,18 +36,18 @@ jobs:
           node tests/relax.cjs
           node tests/sleep.cjs
           python3 tools/build_pages.py _site
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
-    steps:
-      - id: publish
-        uses: actions/deploy-pages@v4
+      - name: Update the configured Pages source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags --depth=1 origin refs/heads/gh-pages
+          previous=$(git rev-parse FETCH_HEAD)
+          tree=$(bash tools/pages-tree.sh _site)
+          if [[ "$tree" != "$(git rev-parse "$previous^{tree}")" ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            release=$(git commit-tree "$tree" -p "$previous" -m "Publish Sona from $GITHUB_SHA")
+            git push origin "$release:refs/heads/gh-pages"
+          fi
+          # A push via GITHUB_TOKEN does not automatically start a Pages build.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
